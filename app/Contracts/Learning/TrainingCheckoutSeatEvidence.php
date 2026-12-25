@@ -17,6 +17,7 @@ final readonly class TrainingCheckoutSeatEvidence implements JsonSerializable
         public int $courseNodeId,
         public string $expiresAt,
         public string $digest,
+        public string $consentDigest,
     ) {}
 
     /** @return array{} */

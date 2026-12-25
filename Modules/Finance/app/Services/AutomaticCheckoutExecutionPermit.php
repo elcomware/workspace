@@ -65,7 +65,8 @@ final readonly class AutomaticCheckoutExecutionPermit implements JsonSerializabl
         $execution = new AutomaticCheckoutExecution([
             'organization_id' => $org->id, 'policy_id' => $policy->id, 'order_id' => $orderId, 'order_line_id' => $order->lineId,
             'seller_id' => $order->sellerId, 'account_id' => $order->accountId, 'buyer_user_id' => $buyer->id,
-            'policy_binding' => $policy->binding, 'snapshot_digest' => $current['digital']->accepted->snapshotDigest,
+            'policy_binding' => $policy->binding, 'snapshot_digest' => $current['snapshotDigest'],
+            'purpose' => $order->origin, 'training_seat_digest' => $current['trainingSeatDigest'],
             'issue_date' => $today->toDateString(), 'due_date' => $today->copy()->addDays($policy->due_days)->toDateString(),
             'locale' => $policy->locale, 'prepared_at' => $today,
         ]);

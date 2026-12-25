@@ -37,6 +37,6 @@ final readonly class CheckoutTrainingEvidence
         $evidence = $user === null ? null : $this->seats->lock($org, $user, $order);
 
         return $evidence !== null && $evidence->organizationId === $org->id && $evidence->orderId === $order->orderId
-            && $evidence->lineId === $order->lineId && preg_match('/\A[a-f0-9]{64}\z/', $evidence->digest) === 1 ? $evidence : null;
+            && $evidence->lineId === $order->lineId && hash_equals($accepted->digest, $evidence->consentDigest) && preg_match('/\A[a-f0-9]{64}\z/', $evidence->digest) === 1 ? $evidence : null;
     }
 }

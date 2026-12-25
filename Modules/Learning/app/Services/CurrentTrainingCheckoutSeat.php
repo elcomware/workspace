@@ -44,6 +44,6 @@ final readonly class CurrentTrainingCheckoutSeat implements TrainingCheckoutSeat
             'policy' => $consumed->paidPolicyId, 'seat' => $seat->reference, 'expires' => $expires,
         ], JSON_THROW_ON_ERROR));
 
-        return new TrainingCheckoutSeatEvidence($org->id, $order->orderId, $order->lineId, $consumed->offeringId, $consumed->releaseId, $consumed->courseNodeId, $expires, $digest);
+        return new TrainingCheckoutSeatEvidence($org->id, $order->orderId, $order->lineId, $consumed->offeringId, $consumed->releaseId, $consumed->courseNodeId, $expires, $digest, $consumed->digest);
     }
 }
