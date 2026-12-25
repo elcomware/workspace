@@ -2,7 +2,7 @@ import { ClientShell } from '../../Components/ClientShell';
 import { Button } from '@/components/design-system/Button';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { Panel } from '@/components/design-system/Panel';
-import { RichEditor } from '@/components/design-system/RichEditor';
+import { RichEditor, RichText } from '@/components/design-system/RichEditor';
 import { Link, router, useForm } from '@inertiajs/react';
 import {
     ArrowLeft,
@@ -10,8 +10,12 @@ import {
     Clock3,
     Upload,
     Download,
+    FileText,
+    MessageSquareText,
+    ListChecks,
+    CheckCircle2,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT, msg } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import '@Modules/Portal/resources/css/learning-player.css';
@@ -31,6 +35,23 @@ type Section = {
     questions: Question[];
 };
 type Evidence = { key: string; question: string; name: string; bytes: number };
+type ReleasedReview = {
+    locale: string;
+    startedAt: string;
+    submittedAt: string | null;
+    releasedAt: string | null;
+    correctedAt: string | null;
+    questions: {
+        id: string;
+        section: string;
+        prompt: string;
+        type: Question['type'];
+        answer: string | null;
+        answers: string[];
+        file: Evidence | null;
+        criteria: { label: string; weight: number; score: number | null }[];
+    }[];
+};
 type Attempt = {
     id: number;
     number: number;
@@ -43,6 +64,7 @@ type Attempt = {
     draftAnswers?: Record<string, string | string[]>;
     draftRevision?: number;
     gradeRevision?: number;
+    review?: ReleasedReview;
     evidenceFiles?: Evidence[];
 };
 type Assessment = {
@@ -484,6 +506,201 @@ function AttemptForm({
         </form>
     );
 }
+function ReleasedAttempt({
+    attempt,
+    base,
+    summary,
+}: {
+    attempt: Attempt;
+    base: string;
+    summary: ReactNode;
+}) {
+    const { t } = useT(),
+        f = useFormat();
+    const review = attempt.review;
+    if (!review) return null;
+    const timeline = [
+        { label: t('Attempt started'), time: review.startedAt },
+        { label: t('Submitted'), time: review.submittedAt },
+        { label: t('Results released'), time: review.releasedAt },
+        { label: t('Corrected result'), time: review.correctedAt },
+    ].filter((event) => event.time !== null);
+    const hasCriteria = review.questions.some(
+        (question) => question.criteria.length > 0,
+    );
+    return (
+        <div className="learning-release-grid">
+            <div className="learning-release-rail">
+                {summary}
+                <Panel
+                    title={
+                        <span className="learning-review-title">
+                            <span data-tone="green">
+                                <FileText size={19} />
+                            </span>
+                            {t('Your submission')}
+                        </span>
+                    }
+                    actions={<small>{f.dateTime(review.submittedAt)}</small>}
+                >
+                    <div
+                        lang={review.locale}
+                        className="learning-review-submissions"
+                    >
+                        {review.questions.map((question) => (
+                            <article key={question.id}>
+                                <small>{question.section}</small>
+                                <h3>{question.prompt}</h3>
+                                {question.type === 'rich' &&
+                                question.answer !== null ? (
+                                    <RichText value={question.answer} />
+                                ) : question.answer !== null ? (
+                                    <p className="learning-review-plain">
+                                        {question.answer}
+                                    </p>
+                                ) : null}
+                                {question.answers.length > 0 && (
+                                    <ul>
+                                        {question.answers.map(
+                                            (answer, index) => (
+                                                <li key={index}>{answer}</li>
+                                            ),
+                                        )}
+                                    </ul>
+                                )}
+                                {question.file && (
+                                    <a
+                                        className="learning-review-file"
+                                        href={
+                                            base +
+                                            '/attempts/' +
+                                            attempt.id +
+                                            '/evidence/' +
+                                            question.file.key
+                                        }
+                                    >
+                                        <FileText size={19} />
+                                        <span>{question.file.name}</span>
+                                        <Download size={16} />
+                                    </a>
+                                )}
+                            </article>
+                        ))}
+                    </div>
+                </Panel>
+            </div>
+            <aside className="learning-release-rail">
+                <Panel
+                    title={
+                        <span className="learning-review-title">
+                            <span data-tone="purple">
+                                <MessageSquareText size={19} />
+                            </span>
+                            {t('Instructor feedback')}
+                        </span>
+                    }
+                >
+                    {attempt.feedback ? (
+                        <p className="learning-review-plain">
+                            {attempt.feedback}
+                        </p>
+                    ) : (
+                        <p className="learning-review-muted">
+                            {t('No written feedback')}
+                        </p>
+                    )}
+                </Panel>
+                {hasCriteria && (
+                    <Panel
+                        title={
+                            <span className="learning-review-title">
+                                <span data-tone="green">
+                                    <ListChecks size={19} />
+                                </span>
+                                {t('Rubric results')}
+                            </span>
+                        }
+                    >
+                        <div
+                            className="learning-review-rubric"
+                            lang={review.locale}
+                        >
+                            {review.questions
+                                .filter((q) => q.criteria.length > 0)
+                                .map((q) => (
+                                    <div key={q.id}>
+                                        <h3>{q.prompt}</h3>
+                                        {q.criteria.map((criterion, index) => (
+                                            <div
+                                                className="learning-review-criterion"
+                                                key={index}
+                                            >
+                                                <span>
+                                                    {criterion.label}
+                                                    <small>
+                                                        {t('Weight')}:{' '}
+                                                        {f.number(
+                                                            criterion.weight /
+                                                                100,
+                                                        )}
+                                                        %
+                                                    </small>
+                                                </span>
+                                                {criterion.score === null ? (
+                                                    <span>—</span>
+                                                ) : (
+                                                    <>
+                                                        <progress
+                                                            max={10000}
+                                                            value={
+                                                                criterion.score
+                                                            }
+                                                            aria-label={
+                                                                criterion.label
+                                                            }
+                                                        />
+                                                        <strong>
+                                                            {f.number(
+                                                                criterion.score /
+                                                                    100,
+                                                            )}
+                                                            %
+                                                        </strong>
+                                                    </>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                ))}
+                        </div>
+                    </Panel>
+                )}
+                <Panel
+                    title={
+                        <span className="learning-review-title">
+                            <span data-tone="gold">
+                                <Clock3 size={19} />
+                            </span>
+                            {t('Submission timeline')}
+                        </span>
+                    }
+                >
+                    <ol className="learning-review-timeline">
+                        {timeline.map((event) => (
+                            <li key={event.label}>
+                                <CheckCircle2 size={17} />
+                                <span>
+                                    {event.label}
+                                    <small>{f.dateTime(event.time)}</small>
+                                </span>
+                            </li>
+                        ))}
+                    </ol>
+                </Panel>
+            </aside>
+        </div>
+    );
+}
 export default function LearningAssessment({
     assessment,
     projects,
@@ -501,6 +718,81 @@ export default function LearningAssessment({
             '/assessments/' +
             assessment.versionId;
     const attempt = assessment.attempt;
+    const summary = (
+        <Panel
+            className="learning-assessment-summary"
+            title={
+                <span className="client-learning-title">
+                    <ClipboardCheck size={21} />
+                    {t(kinds[assessment.kind])}
+                </span>
+            }
+            description={assessment.instructions}
+        >
+            <div className="client-learning-facts learning-assessment-facts">
+                <span>
+                    {t('Maximum attempts')}: {assessment.maxAttempts}
+                </span>
+                {assessment.timeLimit !== null && (
+                    <span>
+                        {t('Time limit')}: {assessment.timeLimit} {t('Minutes')}
+                    </span>
+                )}
+                {assessment.passThreshold !== null && (
+                    <span>
+                        {t('Pass threshold')}: {assessment.passThreshold / 100}%
+                    </span>
+                )}
+            </div>
+            {attempt?.state === 'pending_marking' && (
+                <p>{t('Submitted. Awaiting marking.')}</p>
+            )}
+            {attempt?.state === 'graded' && !attempt.released && (
+                <p>{t('Marked. Awaiting results release.')}</p>
+            )}
+            {attempt?.state === 'expired' && (
+                <p>{t('This attempt has expired.')}</p>
+            )}
+            {attempt?.released && (
+                <div className="client-learning-result">
+                    <strong>
+                        {attempt.score == null
+                            ? '—'
+                            : f.number(attempt.score / 100) + '%'}
+                    </strong>
+                    {attempt.passed !== null && (
+                        <span>
+                            {t(attempt.passed ? 'Passed' : 'Not passed')}
+                        </span>
+                    )}
+                    {(attempt.gradeRevision ?? 0) > 0 && (
+                        <span>{t('Corrected result')}</span>
+                    )}
+                    {!attempt.review && attempt.feedback && (
+                        <p>{attempt.feedback}</p>
+                    )}
+                </div>
+            )}
+            {assessment.canStart && (
+                <div className="client-learning-actions">
+                    <Button
+                        variant="primary"
+                        onClick={() =>
+                            router.post(base + '/start', {
+                                locale: assessment.locale,
+                            })
+                        }
+                    >
+                        {t(
+                            attempt
+                                ? 'Start another attempt'
+                                : 'Start assessment',
+                        )}
+                    </Button>
+                </div>
+            )}
+        </Panel>
+    );
     return (
         <ClientShell
             title={assessment.title}
@@ -526,80 +818,14 @@ export default function LearningAssessment({
                     </Link>
                     <h1>{assessment.title}</h1>
                 </div>
-                <Panel
-                    title={
-                        <span className="client-learning-title">
-                            <ClipboardCheck size={21} />
-                            {t(kinds[assessment.kind])}
-                        </span>
-                    }
-                    description={assessment.instructions}
-                >
-                    <div className="client-learning-facts">
-                        <span>
-                            {t('Maximum attempts')}: {assessment.maxAttempts}
-                        </span>
-                        {assessment.timeLimit !== null && (
-                            <span>
-                                {t('Time limit')}: {assessment.timeLimit}{' '}
-                                {t('Minutes')}
-                            </span>
-                        )}
-                        {assessment.passThreshold !== null && (
-                            <span>
-                                {t('Pass threshold')}:{' '}
-                                {assessment.passThreshold / 100}%
-                            </span>
-                        )}
-                    </div>
-                    {attempt?.state === 'pending_marking' && (
-                        <p>{t('Submitted. Awaiting marking.')}</p>
-                    )}
-                    {attempt?.state === 'graded' && !attempt.released && (
-                        <p>{t('Marked. Awaiting results release.')}</p>
-                    )}
-                    {attempt?.state === 'expired' && (
-                        <p>{t('This attempt has expired.')}</p>
-                    )}
-                    {attempt?.released && (
-                        <div className="client-learning-result">
-                            <strong>
-                                {f.number((attempt.score ?? 0) / 100)}%
-                            </strong>
-                            {attempt.passed !== null && (
-                                <span>
-                                    {t(
-                                        attempt.passed
-                                            ? 'Passed'
-                                            : 'Not passed',
-                                    )}
-                                </span>
-                            )}
-                            {(attempt.gradeRevision ?? 0) > 0 && (
-                                <span>{t('Corrected result')}</span>
-                            )}
-                            {attempt.feedback && <p>{attempt.feedback}</p>}
-                        </div>
-                    )}
-                    {assessment.canStart && (
-                        <div className="client-learning-actions">
-                            <Button
-                                variant="primary"
-                                onClick={() =>
-                                    router.post(base + '/start', {
-                                        locale: assessment.locale,
-                                    })
-                                }
-                            >
-                                {t(
-                                    attempt
-                                        ? 'Start another attempt'
-                                        : 'Start assessment',
-                                )}
-                            </Button>
-                        </div>
-                    )}
-                </Panel>
+                {attempt?.released && attempt.review && (
+                    <ReleasedAttempt
+                        attempt={attempt}
+                        base={base}
+                        summary={summary}
+                    />
+                )}
+                {(!attempt?.released || !attempt.review) && summary}
                 {attempt?.state === 'started' && (
                     <AttemptForm
                         key={attempt.id}

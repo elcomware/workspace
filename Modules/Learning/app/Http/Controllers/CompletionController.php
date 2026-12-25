@@ -18,6 +18,7 @@ use Modules\Learning\Actions\WithdrawLearningCredential;
 use Modules\Learning\Models\LearningCompletionRecord;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
+use Modules\Learning\Services\CertificateDesk;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\CredentialDirectory;
 use Modules\Learning\Services\LearningRegister;
@@ -38,6 +39,21 @@ final readonly class CompletionController
             return response()->json($rows)->withHeaders($headers);
         }
         $response = Inertia::render('learning/records', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name], 'register' => $rows])->toResponse($request);
+        $response->headers->add($headers);
+
+        return $response;
+    }
+
+    public function certificates(Request $request, Organization $organization, CertificateDesk $desk): Response
+    {
+        $this->actor($request, $organization);
+        $valid = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'state' => ['nullable', 'in:all,unissued,pending,failed,ready,withdrawn'], 'page' => ['nullable', 'integer', 'min:1', 'max:1000'], 'grant' => ['nullable', 'integer', 'min:1']]);
+        $data = $desk->load($organization, trim($valid['search'] ?? ''), $valid['state'] ?? 'all', (int) ($valid['page'] ?? 1), isset($valid['grant']) ? (int) $valid['grant'] : null);
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex'];
+        if ($request->expectsJson()) {
+            return response()->json($data)->withHeaders($headers);
+        }
+        $response = Inertia::render('learning/certificates', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name], 'desk' => $data])->toResponse($request);
         $response->headers->add($headers);
 
         return $response;
@@ -95,7 +111,7 @@ final readonly class CompletionController
     {
         $this->actor($request, $organization);
         $record = LearningCompletionRecord::query()->where('organization_id', $organization->id)->where('grant_id', (int) $grant)->firstOrFail();
-        $response = $credentials->download($record, (int) $credential);
+        $response = $credentials->download($record, (int) $credential, $request->boolean('preview'));
         abort_if($response === null, 404);
 
         return $response;

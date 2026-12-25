@@ -181,6 +181,40 @@ final class CertificatePdf
         return $width;
     }
 
+    /** Extract the exact issued image from our own deterministic PDF wrapper. */
+    public function preview(string $pdf): ?string
+    {
+        if (strlen($pdf) > PrivateLearningArtifacts::CERTIFICATE_MAX_BYTES || ! str_starts_with($pdf, "%PDF-1.4\n")) {
+            return null;
+        }
+        $marker = "5 0 obj\n<< /Type /XObject /Subtype /Image /Width ".self::WIDTH.' /Height '.self::HEIGHT.' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ';
+        $position = strpos($pdf, $marker);
+        if ($position === false) {
+            return null;
+        }
+        $start = $position + strlen($marker);
+        $boundary = strpos($pdf, " >>\nstream\n", $start);
+        if ($boundary === false || $boundary - $start > 8) {
+            return null;
+        }
+        $length = substr($pdf, $start, $boundary - $start);
+        if (! ctype_digit($length) || (int) $length < 1 || (int) $length > PrivateLearningArtifacts::CERTIFICATE_MAX_BYTES) {
+            return null;
+        }
+        $jpeg = substr($pdf, $boundary + strlen(" >>\nstream\n"), (int) $length);
+        // The original verified file must equal precisely the PDF we produce for
+        // these image bytes. Never parse or serve arbitrary PDF streams.
+        if (! hash_equals($pdf, $this->pdf($jpeg))) {
+            return null;
+        }
+        $shape = @getimagesizefromstring($jpeg);
+        if ($shape === false || $shape[0] !== self::WIDTH || $shape[1] !== self::HEIGHT || $shape[2] !== IMAGETYPE_JPEG) {
+            return null;
+        }
+
+        return $jpeg;
+    }
+
     private function pdf(string $jpeg): string
     {
         $paint = 'q 842 0 0 595 0 0 cm /Certificate Do Q';

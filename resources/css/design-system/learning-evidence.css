@@ -109,3 +109,65 @@
 .learning-transcript-facts {
     color: var(--quiet);
 }
+.learning-record-desk {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+    min-width: 0;
+}
+.learning-record-desk > .learning-evidence-comparison {
+    grid-template-columns: minmax(0, 1fr);
+}
+.learning-record-certificates {
+    grid-template-columns: minmax(0, 1fr);
+}
+.learning-record-summary .learning-record-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.85rem;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    overflow-wrap: anywhere;
+}
+.learning-certificate-preview {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0 0 0.75rem;
+    align-items: center;
+}
+.learning-certificate-preview img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 57rem;
+    margin-inline: auto;
+    box-shadow: var(--cut-frame);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-xs);
+    background: #f8f6f0;
+}
+.learning-certificate-preview figcaption {
+    text-align: center;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.learning-certificate-unavailable {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 1.1rem;
+    color: var(--quiet);
+    background: var(--chip);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+}
+.learning-evidence-item strong {
+    overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+    .learning-record-desk {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

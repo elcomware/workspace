@@ -609,5 +609,20 @@
     "Your registration is awaiting approval.": "Your registration is awaiting approval.",
     "Your registration was not approved.": "Your registration was not approved.",
     "for meeting the requirements of the learning programme": "for meeting the requirements of the learning programme",
-    "min": "min"
+    "min": "min",
+    "Attempt started": "Attempt started",
+    "Your submission": "Your submission",
+    "Instructor feedback": "Instructor feedback",
+    "No written feedback": "No written feedback",
+    "Rubric results": "Rubric results",
+    "Submission timeline": "Submission timeline",
+    "Certificate preview": "Certificate preview",
+    "Certificate preview unavailable": "Certificate preview unavailable",
+    "Rendered": "Rendered",
+    "Not issued": "Not issued",
+    "Search learners or courses": "Search learners or courses",
+    "Manage certificate": "Manage certificate",
+    "Certificate record": "Certificate record",
+    "Certificate register": "Certificate register",
+    "No certificate records found": "No certificate records found"
 }

@@ -609,5 +609,20 @@
     "Your registration is awaiting approval.": "Votre inscription est en attente.",
     "Your registration was not approved.": "Votre inscription n’a pas été validée.",
     "for meeting the requirements of the learning programme": "pour avoir satisfait aux exigences de la formation",
-    "min": "min"
+    "min": "min",
+    "Attempt started": "Tentative commencée",
+    "Your submission": "Votre réponse",
+    "Instructor feedback": "Retour du formateur",
+    "No written feedback": "Aucun commentaire",
+    "Rubric results": "Critères évalués",
+    "Submission timeline": "Historique",
+    "Certificate preview": "Aperçu du certificat",
+    "Certificate preview unavailable": "Aperçu indisponible",
+    "Rendered": "Rendu",
+    "Not issued": "Non délivré",
+    "Search learners or courses": "Chercher une personne ou un cours",
+    "Manage certificate": "Gérer le certificat",
+    "Certificate record": "Fiche du certificat",
+    "Certificate register": "Registre des certificats",
+    "No certificate records found": "Aucun certificat trouvé"
 }

@@ -48,7 +48,7 @@ final class NullClientLearning implements ClientLearning
         return null;
     }
 
-    public function certificate(User $user, int $recordId, int $credentialId): ?Response
+    public function certificate(User $user, int $recordId, int $credentialId, bool $preview = false): ?Response
     {
         return null;
     }
