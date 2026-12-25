@@ -1,0 +1,69 @@
+<?php
+
+namespace Modules\Learning\Services;
+
+use App\Models\Organization;
+use Illuminate\Support\Facades\DB;
+use Modules\Learning\Models\CurriculumRelease;
+use Modules\Learning\Models\LearningAssessment;
+use Modules\Learning\Models\LearningAssessmentVersion;
+use Modules\Learning\Models\LearningAttempt;
+use Modules\Learning\Models\LearningOffering;
+
+final class AssessmentWorkspace
+{
+    /** @return array<string,mixed> */
+    public function author(Organization $org, ?int $root, ?int $lesson, ?int $assessmentId, int $page): array
+    {
+        $list = DB::table('learning_assessments')->where('organization_id', $org->id)->orderByDesc('id')->paginate(15, ['id', 'title', 'kind', 'state', 'revision'], 'page', $page);
+        $selected = null;
+        $creation = null;
+        if ($assessmentId !== null) {
+            $row = LearningAssessment::query()->where('organization_id', $org->id)->whereKey($assessmentId)->firstOrFail();
+            $release = CurriculumRelease::query()->where('organization_id', $org->id)->whereKey($row->release_id)->firstOrFail();
+            $selected = ['id' => $row->id, 'releaseId' => $row->release_id, 'lessonId' => $row->lesson_node_id, 'revision' => $row->revision, 'state' => $row->state, 'definition' => $row->definition, 'locales' => $release->locales];
+        } elseif ($root !== null && $lesson !== null) {
+            $release = CurriculumRelease::query()->where('organization_id', $org->id)->where('root_node_id', $root)->orderByDesc('revision')->firstOrFail();
+            $node = collect($release->snapshot)->firstWhere('id', $lesson);
+            abort_unless($node !== null && $node['kind'] === 'lesson', 404);
+            $creation = ['releaseId' => $release->id, 'lessonId' => $lesson, 'locales' => $release->locales, 'title' => $node['translations'][$release->locales[0]]['title'], 'locked' => LearningOffering::query()->where('organization_id', $org->id)->where('release_id', $release->id)->where('state', '!=', 'draft')->exists()];
+        }
+
+        return ['assessments' => ['rows' => $list->items(), 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()], 'selected' => $selected, 'creation' => $creation];
+    }
+
+    /** @return array<string,mixed> */
+    public function marking(Organization $org, ?int $attemptId, int $page): array
+    {
+        $list = DB::table('learning_attempts as a')->join('learning_assessment_versions as v', fn ($j) => $j->on('a.organization_id', 'v.organization_id')->on('a.version_id', 'v.id'))
+            ->join('learning_assessments as d', fn ($j) => $j->on('v.organization_id', 'd.organization_id')->on('v.assessment_id', 'd.id'))
+            ->join('users as u', 'a.user_id', '=', 'u.id')->where('a.organization_id', $org->id)->whereIn('a.state', ['pending_marking', 'graded'])
+            ->orderByRaw("CASE WHEN a.state='pending_marking' THEN 0 WHEN a.released_at IS NULL THEN 1 ELSE 2 END")->orderByDesc('a.id')->paginate(20, ['a.id', 'a.state', 'a.locale', 'a.released_at', 'a.submitted_at', 'd.title', 'u.name'], 'page', $page);
+        $selected = null;
+        if ($attemptId !== null) {
+            $attempt = LearningAttempt::query()->where('organization_id', $org->id)->whereIn('state', ['pending_marking', 'graded'])->whereKey($attemptId)->firstOrFail();
+            $version = LearningAssessmentVersion::query()->where('organization_id', $org->id)->whereKey($attempt->version_id)->firstOrFail();
+            $definition = $version->definition;
+            $locale = $attempt->locale;
+            $questions = [];
+            foreach ($definition['sections'] as $section) {
+                foreach ($section['questions'] as $q) {
+                    $answer = $attempt->answers[$q['id']] ?? null;
+                    if (is_array($answer)) {
+                        $labels = [];
+                        foreach ($q['choices'] as $c) {
+                            if (in_array($c['id'], $answer, true)) {
+                                $labels[] = $c['labels'][$locale];
+                            }
+                        }
+                        $answer = implode(', ', $labels);
+                    }
+                    $questions[] = ['id' => $q['id'], 'type' => $q['type'], 'prompt' => $q['prompts'][$locale], 'answer' => $answer, 'rubric' => array_map(fn ($r) => ['id' => $r['id'], 'label' => $r['labels'][$locale], 'weight' => $r['weight']], $q['rubric'])];
+                }
+            }
+            $selected = ['id' => $attempt->id, 'title' => $definition['titles'][$locale], 'state' => $attempt->state, 'locale' => $locale, 'name' => DB::table('users')->where('id', $attempt->user_id)->value('name'), 'questions' => $questions, 'marks' => $attempt->marks, 'feedback' => $attempt->feedback, 'score' => $attempt->score, 'passed' => $attempt->passed, 'released' => $attempt->released_at !== null];
+        }
+
+        return ['queue' => ['rows' => $list->items(), 'total' => $list->total(), 'page' => $list->currentPage(), 'lastPage' => $list->lastPage()], 'selected' => $selected];
+    }
+}
