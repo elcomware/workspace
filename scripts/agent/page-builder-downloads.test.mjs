@@ -5,7 +5,7 @@ import {
     libraryDownload,
 } from '../../Modules/Publishing/resources/js/Components/pages/site-downloads.ts';
 
-test('the page builder accepts its own published document slots', () => {
+await test('the page builder accepts its own published document slots', () => {
     assert.equal(
         libraryDownload('/media/slot/site.download.letterhead-guide.fr')?.id,
         'letterhead-guide',
@@ -16,7 +16,7 @@ test('the page builder accepts its own published document slots', () => {
     );
 });
 
-test('the page builder does not treat arbitrary or preview slots as downloadable documents', () => {
+await test('the page builder does not treat arbitrary or preview slots as downloadable documents', () => {
     for (const path of [
         '/media/slot/site.download.unknown.en',
         '/media/slot/site.download.letterhead.en.preview',

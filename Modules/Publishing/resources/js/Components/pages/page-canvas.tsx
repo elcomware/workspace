@@ -387,7 +387,8 @@ export function PageCanvas({
                                         {copy.text ? (
                                             <Copy_ text={copy.text} />
                                         ) : (
-                                            !custom && (
+                                            !custom &&
+                                            !native?.cards && (
                                                 <p className="pgc-native-note">
                                                     {t(
                                                         'Open preview to see this section on the website.',

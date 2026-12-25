@@ -1860,3 +1860,36 @@ html .ws-root .pg-studio .pg-add button.pg-add-choice {
         height: min(65dvh, 40rem);
     }
 }
+html .ws-root .ws-main .pg-section-tabs > .ew-tab[role='tab'] {
+    min-block-size: 1.875rem;
+    padding: 0.25rem 0.45rem;
+    font-size: var(--fs-xs);
+}
+@media (pointer: coarse) {
+    html .ws-root .ws-main .pg-section-tabs > .ew-tab[role='tab'] {
+        min-block-size: 2.5rem;
+    }
+}
+.pg-entry-picker {
+    width: min(18rem, 100%);
+}
+.pg-entry-context {
+    justify-content: flex-end;
+}
+.pg-workbench[data-inspector='closed'] .pg-split:not(.is-stacked) {
+    grid-template-columns: minmax(0, 1fr) 0.2rem 3.1rem;
+}
+.pg-workbench[data-inspector='closed']
+    .pg-split:not(.is-stacked)
+    .kit-split-handle {
+    visibility: hidden;
+}
+.pgc-download .pgc-media img {
+    object-fit: contain;
+    aspect-ratio: 3 / 4;
+    background: var(--surface);
+}
+.pgc-download .pgc-inner:not(:has(.pgc-media)),
+.pgc-feature .pgc-inner:not(:has(.pgc-media)) {
+    grid-template-columns: minmax(0, 1fr);
+}

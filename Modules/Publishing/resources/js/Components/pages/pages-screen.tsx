@@ -1708,7 +1708,17 @@ function Editor({
                                 nativeContent={(item) => {
                                     const section = info(item);
                                     if (!section?.edit) return undefined;
-                                    const kind = section.edit;
+                                    const kind =
+                                        section.edit === 'cms'
+                                            ? ['band', 'services'].includes(
+                                                  section.id,
+                                              )
+                                                ? 'service'
+                                                : section.id === 'journal'
+                                                  ? 'article'
+                                                  : undefined
+                                            : section.edit;
+                                    if (!kind) return undefined;
                                     const published = entries.filter(
                                         (entry) =>
                                             entry.published &&
@@ -1723,9 +1733,18 @@ function Editor({
                                         first.cover?.url ||
                                         imageURL(first.image, true);
                                     return {
-                                        title: first[lang].title,
-                                        text: first[lang].summary,
-                                        image,
+                                        title:
+                                            published.length === 1
+                                                ? first[lang].title
+                                                : label(item),
+                                        text:
+                                            published.length === 1
+                                                ? first[lang].summary
+                                                : '',
+                                        image:
+                                            published.length === 1
+                                                ? image
+                                                : undefined,
                                         cards:
                                             published.length > 1
                                                 ? published
