@@ -10,6 +10,7 @@ use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Publishing\PublishedEntry;
 use App\Contracts\Publishing\PublishedMenuIcons;
 use App\Contracts\Publishing\PublishedOffers;
+use App\Contracts\Publishing\PublishedPage;
 use App\Contracts\Publishing\PublishedWebsite;
 use App\Contracts\Sales\EnquiryIntake;
 use App\Contracts\Sales\EnquirySubmissionConflict;
@@ -132,6 +133,15 @@ final class WebsiteController
         $path = trim($path, '/');
 
         $path = ['story' => 'about', 'showcases' => 'work', 'brief' => 'contact'][$path] ?? $path;
+        if ($path === 'privacy') {
+            // The existing built-in privacy page remains the safe fallback.
+            // A published Pages-builder page at /privacy supplies the owner's policy.
+            $policy = $this->publishedPrivacyPolicy($lang);
+            if ($policy !== null) {
+                return Inertia::render('site/studio-page', $this->props($lang, $path) + ['article' => $policy])
+                    ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview')));
+            }
+        }
         if (isset(PublicSiteRoutes::TOOLS[$path])) {
             $props = $this->props($lang, $path);
 
@@ -142,6 +152,9 @@ final class WebsiteController
                     ? app(PublishedWebsite::class)->page((int) Organization::where('slug', $this->organizationSlug())->value('id'), $lang, $slug)
                     : null;
                 $preview = $request->has('layout-preview');
+                if ($slug === 'privacy' && $article !== null && ! $preview) {
+                    return new RedirectResponse(PublicSiteSeo::path($lang, 'privacy'), 302);
+                }
                 $builder = Inertia::render(PublicSiteRoutes::TOOLS[$path], $props + ['article' => $article])
                     ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $preview, $article?->publishedLanguages() ?? [], $valid ? $slug : null));
 
@@ -186,6 +199,26 @@ final class WebsiteController
         }
 
         return $this->missing($lang);
+    }
+
+    /** Return only the current locale's published policy. Nothing from draft revisions is exposed. */
+    private function publishedPrivacyPolicy(string $lang): ?PublishedPage
+    {
+        $organizationId = (int) Organization::where('slug', $this->organizationSlug())->value('id');
+        $policy = $organizationId ? app(PublishedWebsite::class)->page($organizationId, $lang, 'privacy') : null;
+
+        return $policy !== null && in_array($lang, $policy->publishedLanguages(), true) ? $policy : null;
+    }
+
+    /** Fetched only when a visitor opens privacy preferences. */
+    public function privacySummary(string $lang): JsonResponse
+    {
+        $policy = $this->publishedPrivacyPolicy($lang);
+
+        return response()->json($policy === null ? null : [
+            'title' => $policy->title,
+            'description' => $policy->description,
+        ])->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex');
     }
 
     private function offer(Request $request, string $lang, string $slug): Response|HttpResponse
@@ -242,6 +275,10 @@ final class WebsiteController
         $organizationId = (int) Organization::where('slug', $this->organizationSlug())->value('id');
         if ($organizationId) {
             foreach (app(PublishedWebsite::class)->sitemapPages($organizationId) as $published) {
+                // The privacy policy has the established localized canonical address.
+                if ($published['slug'] === 'privacy') {
+                    continue;
+                }
                 $canonical = PublicSiteSeo::page($published['language'], 'page', false, [$published['language']], $published['slug'])->canonical;
                 if ($canonical !== null) {
                     $urls[] = $canonical;

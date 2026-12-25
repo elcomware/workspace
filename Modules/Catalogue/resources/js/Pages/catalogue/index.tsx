@@ -1,10 +1,21 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { CMS, type CmsProps } from '@/components/design-system/CMS';
-import type { Entry } from '@/components/design-system/cmsModel';
+import type { Entry, Lang } from '@/components/design-system/cmsModel';
+import { OfferEditorView } from '../../Components/catalogue/OfferEditorView';
+import {
+    OfferCatalogue,
+    type OfferRecord,
+    type OfferGroup,
+} from '../../Components/catalogue/OfferCatalogue';
+import '@Modules/Catalogue/resources/css/offers-premium.css';
 
 type Props = {
     organization: { id: number; name: string; slug: string; currency: string };
     entries: Entry[];
+    offers: OfferRecord[];
+    serviceGroups: OfferGroup[];
+    liveOfferUrls: Record<string, Partial<Record<Lang, string>>>;
+    publicPricingUrls: Partial<Record<Lang, string>>;
     capabilities: { manage: boolean };
 };
 
@@ -12,6 +23,10 @@ type Props = {
 export default function CatalogueIndex({
     organization,
     entries,
+    offers,
+    serviceGroups,
+    liveOfferUrls,
+    publicPricingUrls,
     capabilities,
 }: Props) {
     const page = usePage<{ auth: { user: { id: number } } }>();
@@ -21,14 +36,31 @@ export default function CatalogueIndex({
         : '';
     const open = new URLSearchParams(query).get('open');
 
-    const go: CmsProps['go'] = (_view, id) =>
-        router.get(base, id ? { open: id } : {});
+    const go: CmsProps['go'] = (_view, id) => {
+        const params = new URLSearchParams(query);
+        if (id) params.set('open', id);
+        else params.delete('open');
+        router.get(base + (params.size ? '?' + params.toString() : ''));
+    };
 
     const onSave: CmsProps['onSave'] = ({ id, content, action }) =>
         new Promise((resolve) => {
             const options = {
                 preserveScroll: true,
-                onSuccess: () => resolve(true),
+                onSuccess: (savedPage: { url: string }) => {
+                    const target = new URL(
+                        savedPage.url,
+                        window.location.origin,
+                    );
+                    for (const [key, value] of new URLSearchParams(query))
+                        if (key !== 'open') target.searchParams.set(key, value);
+                    router.replace({
+                        url: target.pathname + target.search,
+                        preserveState: true,
+                        preserveScroll: true,
+                    });
+                    resolve(true);
+                },
                 onError: () => resolve(false),
             };
             if (id)
@@ -40,7 +72,25 @@ export default function CatalogueIndex({
             else router.post(`${base}/entries`, { action, content }, options);
         });
 
-    const site = `/site/${organization.slug}/en-GB/`;
+    const links = liveOfferUrls ?? {};
+    const pricing = publicPricingUrls ?? {};
+
+    if (!open)
+        return (
+            <>
+                <Head title={organization.name} />
+                <OfferCatalogue
+                    entries={entries}
+                    offers={offers}
+                    groups={serviceGroups}
+                    base={base}
+                    query={query}
+                    canManage={capabilities.manage}
+                    liveOfferUrls={links}
+                    publicPricingUrls={pricing}
+                />
+            </>
+        );
 
     return (
         <>
@@ -52,9 +102,9 @@ export default function CatalogueIndex({
                 member={String(page.props.auth.user.id)}
                 go={go}
                 onSave={onSave}
-                liveUrl={() => site}
-                homeUrl={() => site}
-                offersUrl={site}
+                liveUrl={(entry, lang) => links[entry.id]?.[lang] ?? ''}
+                homeUrl={() => ''}
+                offerEditor={OfferEditorView}
                 canPublish={capabilities.manage}
             />
         </>

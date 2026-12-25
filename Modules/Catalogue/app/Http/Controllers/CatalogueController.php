@@ -3,9 +3,13 @@
 namespace Modules\Catalogue\Http\Controllers;
 
 use App\Contracts\Access\AccessControl;
+use App\Contracts\Publishing\PublishedOffers;
+use App\Contracts\Publishing\PublishedWebsite;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Support\CmsPreviewTranslations;
+use App\Support\PublicOfferRoute;
+use App\Support\PublicSiteSeo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -28,9 +32,32 @@ final class CatalogueController
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
 
+        $liveOfferUrls = [];
+        $publicPricingUrls = [];
+        if ($organization->slug === config('app.public_site_organization', 'elcomware-studio')) {
+            $entries = [
+                ...app(PublishedWebsite::class)->entries($organization->id),
+                ...app(PublishedOffers::class)->entries($organization->id),
+            ];
+            foreach (PublicOfferRoute::published($entries) as $entry) {
+                $id = $entry->catalogueId();
+                if ($id === null) {
+                    continue;
+                }
+                foreach (PublicOfferRoute::languages($entry) as $language) {
+                    $liveOfferUrls[(string) $id][$language] = PublicSiteSeo::path($language, 'offers/'.$entry->id);
+                }
+            }
+            foreach (PublicSiteSeo::LANGUAGES as $language) {
+                $publicPricingUrls[$language] = PublicSiteSeo::path($language, 'pricing');
+            }
+        }
+
         return Inertia::render('catalogue/index', [
             ...$data->forOrganization($organization, $membership),
             'cmsPreviewTranslations' => CmsPreviewTranslations::both(),
+            'liveOfferUrls' => $liveOfferUrls,
+            'publicPricingUrls' => $publicPricingUrls,
         ]);
     }
 

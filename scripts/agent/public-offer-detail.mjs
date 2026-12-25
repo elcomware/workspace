@@ -27,10 +27,16 @@ try {
                 const c = await b.newContext({
                     viewport: { width, height: 900 },
                 });
-                await c.addInitScript(
-                    (theme) => localStorage.setItem('ew-theme-v2', theme),
-                    theme,
-                );
+                await c.addInitScript((theme) => {
+                    localStorage.setItem(
+                        'ew-privacy-v1',
+                        JSON.stringify({
+                            version: 1,
+                            rememberAppearance: true,
+                        }),
+                    );
+                    localStorage.setItem('ew-theme-v2', theme);
+                }, theme);
                 await c.route('**/*', (r) =>
                     new URL(r.request().url()).origin === base
                         ? r.continue()
