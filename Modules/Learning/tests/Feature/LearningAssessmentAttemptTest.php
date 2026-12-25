@@ -36,6 +36,7 @@ use Modules\Learning\Actions\SubmitLearningAttempt;
 use Modules\Learning\Actions\WithdrawLearningCredential;
 use Modules\Learning\Jobs\BuildLearningCredential;
 use Modules\Learning\Models\LearningAttemptEvidence;
+use Modules\Learning\Services\CertificatePdf;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\CredentialDirectory;
 use Modules\Learning\Services\LearningPlayer;
@@ -212,6 +213,9 @@ final class LearningAssessmentAttemptTest extends TestCase
         expect(app(IssueLearningCredential::class)->handle($org, $actor, $award->id)->id)->toBe($credential->id);
         $pdfPath = '/portal/learning/records/'.$award->id.'/certificate/'.$credential->id;
         $this->get($pdfPath)->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $preview = $this->get($pdfPath.'?preview=1')->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('X-Content-Type-Options', 'nosniff');
+        expect($preview->getContent())->toBe(app(CertificatePdf::class)->preview($bytes));
+        expect($preview->headers->get('Cache-Control'))->toContain('no-store');
         $this->get('/portal/learning?filter=completed')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.summary.completed', 1)->where('learning.completed.certificateUrl', $pdfPath));
         $verificationPath = '/en/verify/certificate/'.$credential->reference;
         $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'valid')->assertJsonPath('checksum', $credential->checksum)->assertJsonMissingPath('learner')->assertJsonMissingPath('score')->assertJsonMissingPath('course');
@@ -219,6 +223,7 @@ final class LearningAssessmentAttemptTest extends TestCase
         Storage::disk('local')->put($credential->storage_key, str_repeat('x', strlen($bytes)));
         $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'unavailable');
         $this->get($pdfPath)->assertNotFound();
+        $this->get($pdfPath.'?preview=1')->assertNotFound();
         expect(app(CredentialDirectory::class)->forRecord($award)[0]['artifactAvailable'])->toBeFalse()->and(app(CredentialDirectory::class)->forRecord($award)[0]['status'])->toBe('unavailable');
         expect(Artisan::call('learning:artifact-audit', ['--org' => (string) $org->id]))->toBe(1);
         expect(Artisan::output())->toContain('Credentials corrupt: 1');
@@ -232,10 +237,11 @@ final class LearningAssessmentAttemptTest extends TestCase
         Storage::disk('local')->put($credential->storage_key, $bytes);
 
         $this->actingAs($otherLearner)->get($pdfPath)->assertNotFound();
+        $this->get($pdfPath.'?preview=1')->assertNotFound();
         $this->actingAs($learner);
 
         $recordPath = '/portal/learning/records/'.$award->id;
-        $this->get($recordPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-record')->where('record.evidence.assessments.0.score', 9000)->where('record.reviewNeeded', false));
+        $this->get($recordPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-record')->where('record.grantId', $grant->id)->where('record.evidence.assessments.0.score', 9000)->where('record.reviewNeeded', false));
         $this->getJson($transcriptPath)->assertOk()->assertJsonPath('rows.1.score', 9000)->assertJsonPath('rows.1.status', 'passed');
         $this->actingAs($otherLearner)->getJson($transcriptPath)->assertNotFound();
         $this->get($recordPath)->assertNotFound();

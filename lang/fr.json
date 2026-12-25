@@ -1003,6 +1003,8 @@
     "Centre text": "Centrer",
     "Centred": "Centré",
     "Certificate file unavailable": "Fichier du certificat indisponible",
+    "Certificate preview": "Aperçu du certificat",
+    "Certificate preview unavailable": "Aperçu indisponible",
     "Certificate rendering failed": "Échec de génération du certificat",
     "Certificate verification": "Vérification de certificat",
     "Certificates": "Certificats",

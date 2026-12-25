@@ -1,8 +1,9 @@
-import { Download, Award } from 'lucide-react';
+import { Download, Award, ImageOff } from 'lucide-react';
 import { Panel } from '@/components/design-system/Panel';
 import { Button } from '@/components/design-system/Button';
 import { useT, msg } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
+import { useState } from 'react';
 import '@styles/design-system/learning-evidence.css';
 
 export type Credential = {
@@ -33,6 +34,30 @@ const states = {
     failed: msg('Certificate rendering failed'),
     unavailable: msg('Certificate file unavailable'),
 };
+function CertificatePreview({ url }: { url: string }) {
+    const { t } = useT();
+    const [failed, setFailed] = useState(false);
+    return (
+        <figure className="learning-certificate-preview">
+            {failed ? (
+                <div className="learning-certificate-unavailable">
+                    <ImageOff size={24} />
+                    <span>{t('Certificate preview unavailable')}</span>
+                </div>
+            ) : (
+                <img
+                    src={url + '?preview=1'}
+                    alt={t('Certificate preview')}
+                    loading="lazy"
+                    onError={() => setFailed(true)}
+                    width={3508}
+                    height={2480}
+                />
+            )}
+            <figcaption>{t('Certificate preview')}</figcaption>
+        </figure>
+    );
+}
 export function LearningCredentialCards({
     credentials,
     base,
@@ -81,6 +106,13 @@ export function LearningCredentialCards({
                 ) : undefined
             }
         >
+            {latest?.state === 'ready' &&
+                latest.artifactAvailable !== false && (
+                    <CertificatePreview
+                        key={latest.id}
+                        url={base + '/' + latest.id}
+                    />
+                )}
             {!latest && <p>{t('No certificate issued yet.')}</p>}
             {credentials.map((row) => (
                 <div className="learning-evidence-item" key={row.id}>

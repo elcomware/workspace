@@ -1,7 +1,14 @@
 import { Link, router } from '@inertiajs/react';
-import { useEffect } from 'react';
-import { ArrowLeft, GraduationCap } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+    ArrowLeft,
+    GraduationCap,
+    Award,
+    ClipboardCheck,
+    FileText,
+} from 'lucide-react';
 import { ClientShell } from '../../Components/ClientShell';
+import { TabList } from '@/components/design-system/TabList';
 import { Panel } from '@/components/design-system/Panel';
 import {
     LearningCompletionEvidence,
@@ -21,6 +28,7 @@ export default function LearningRecord({
 }: {
     record: {
         id: number;
+        grantId: number;
         reference: string;
         issuer: string;
         learner: string;
@@ -36,6 +44,13 @@ export default function LearningRecord({
 }) {
     const { t } = useT(),
         f = useFormat();
+    const [view, setView] = useState<'results' | 'certificates'>('results');
+    const certs = (
+        <LearningCredentialCards
+            credentials={record.credentials}
+            base={'/portal/learning/records/' + record.id + '/certificate'}
+        />
+    );
     const pending = record.credentials.some((item) => item.state === 'pending');
     useEffect(() => {
         if (!pending) return;
@@ -65,15 +80,31 @@ export default function LearningRecord({
                     <h1>{t('Completion record')}</h1>
                 </div>
                 <Panel
+                    className="learning-record-summary"
                     title={
-                        <span className="client-learning-title">
-                            <GraduationCap size={20} />
+                        <span className="learning-review-title">
+                            <span data-tone="green">
+                                <GraduationCap size={20} />
+                            </span>
                             {record.course}
                         </span>
                     }
                     description={record.learner}
+                    actions={
+                        <Link
+                            className="client-learning-link"
+                            href={
+                                '/portal/learning/' +
+                                record.grantId +
+                                '/transcript'
+                            }
+                        >
+                            <FileText size={17} />
+                            {t('Learning transcript')}
+                        </Link>
+                    }
                 >
-                    <div className="client-learning-facts">
+                    <div className="learning-record-facts">
                         <span>{record.issuer}</span>
                         <span>{record.reference}</span>
                         <span>{f.date(record.recordedAt)}</span>
@@ -84,13 +115,52 @@ export default function LearningRecord({
                         )}
                     </div>
                 </Panel>
-                <LearningCredentialCards
-                    credentials={record.credentials}
-                    base={
-                        '/portal/learning/records/' + record.id + '/certificate'
-                    }
-                />
-                <LearningCompletionEvidence evidence={record.evidence} />
+                <div className="ew-tab-frame">
+                    <TabList
+                        id="learning-record"
+                        attached
+                        label={t('Completion record')}
+                        items={[
+                            {
+                                id: 'results',
+                                label: t('Results'),
+                                icon: ClipboardCheck,
+                                panelId: 'learning-record-panel',
+                            },
+                            {
+                                id: 'certificates',
+                                label: t('Certificates'),
+                                icon: Award,
+                                panelId: 'learning-record-panel',
+                            },
+                        ]}
+                        value={view}
+                        onChange={setView}
+                    />
+                    <div
+                        className={
+                            'ew-tab-panel learning-record-desk ' +
+                            (view === 'certificates'
+                                ? 'learning-record-certificates'
+                                : '')
+                        }
+                        role="tabpanel"
+                        id="learning-record-panel"
+                        aria-labelledby={'learning-record-tab-' + view}
+                    >
+                        {view === 'results' ? (
+                            <>
+                                <LearningCompletionEvidence
+                                    evidence={record.evidence}
+                                    title={t('Recorded evidence')}
+                                />
+                                {certs}
+                            </>
+                        ) : (
+                            certs
+                        )}
+                    </div>
+                </div>
             </div>
         </ClientShell>
     );

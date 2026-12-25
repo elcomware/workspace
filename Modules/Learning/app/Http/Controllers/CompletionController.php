@@ -95,7 +95,7 @@ final readonly class CompletionController
     {
         $this->actor($request, $organization);
         $record = LearningCompletionRecord::query()->where('organization_id', $organization->id)->where('grant_id', (int) $grant)->firstOrFail();
-        $response = $credentials->download($record, (int) $credential);
+        $response = $credentials->download($record, (int) $credential, $request->boolean('preview'));
         abort_if($response === null, 404);
 
         return $response;
