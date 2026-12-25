@@ -1,5 +1,7 @@
 <?php
 
+use App\Contracts\Catalogue\EntitlementWindowAuthority;
+use App\Contracts\Catalogue\PreparedDigitalOffer;
 use App\Contracts\Commerce\VerifiedCommerceIntents;
 use App\Contracts\Sales\AcceptedDigitalOrders;
 use App\Contracts\Sales\AcceptedOrders;
@@ -20,6 +22,7 @@ use Modules\Sales\Models\Account;
 use Modules\Sales\Models\Contact;
 use Modules\Sales\Models\SalesCommerceBuyer;
 use Modules\Sales\Models\SalesOrder;
+use Modules\Sales\Services\DigitalOrderPin;
 use Tests\Support\Commerce\DigitalOrderFixture;
 
 it('does not create a canonical order without a currently authenticated verified buyer intent', function () {
@@ -117,4 +120,36 @@ it('rejects stale prepared policy, wrong current user and rollback when the dura
     app(SaveOfferEntry::class)->handle($org, $actor, $offer, $offer->published_content ?? [], 'publish');
     expect(app(DigitalOrderAcceptance::class)->accept($org, $buyer, $intentId))->toBeNull()
         ->and(SalesOrder::query()->where('organization_id', $org->id)->count())->toBe(0);
+});
+
+it('retains exact v2 reviewed access facts across later publication, while legacy v1 stays readable but ineligible', function () {
+    [$org, $actor, $offer, $prepared, $buyer] = DigitalOrderFixture::create('digital-window-history');
+    $this->actingAs($buyer);
+    $intentId = (string) Str::uuid();
+    app(CommerceIntents::class)->accept($org, $buyer, $intentId, $prepared->purchase->offerCode, 'XOF', $prepared->intentFingerprint(), true);
+    $accepted = app(DigitalOrderAcceptance::class)->accept($org, $buyer, $intentId);
+    expect($accepted?->accessWindow?->nonExpiring)->toBeTrue()
+        ->and($accepted?->accessWindow?->startBasis)->toBe('verified_settlement');
+    $order = $accepted->order;
+    $authority = app(EntitlementWindowAuthority::class);
+    $window = $authority->find($org->id, $order->orderId, $order->lineId);
+    expect($window?->nonExpiring)->toBeTrue()
+        ->and($window?->purchasePolicyId)->toBe($prepared->purchase->id)
+        ->and($window?->snapshotDigest)->toBe($prepared->intentFingerprint())
+        ->and($authority->find($org->id, $order->orderId, $order->lineId + 1))->toBeNull();
+    app(SaveOfferEntry::class)->handle($org, $actor, $offer, $offer->published_content ?? [], 'publish');
+    expect($authority->find($org->id, $order->orderId, $order->lineId)?->policyDigest)->toBe($window?->policyDigest);
+    // Import-shaped test-only fixture: simulate a retained v1 order and policy from the earlier release.
+    // Never runs against a deployed or owner's database; intentionally bypasses application append-only writes only in this synthetic test.
+    $legacy = new PreparedDigitalOffer($prepared->purchase, $prepared->release, null, null, null, null);
+    $legacyPin = DigitalOrderPin::store($legacy);
+    DB::table('sales_order_lines')->where('organization_id', $org->id)->where('id', $order->lineId)->update(['digital_delivery' => json_encode($legacyPin, JSON_THROW_ON_ERROR)]);
+    DB::table('sales_orders')->where('organization_id', $org->id)->where('id', $order->orderId)->update(['request_hash' => $legacy->intentFingerprint()]);
+    DB::table('commerce_verified_intents')->where('organization_id', $org->id)->where('intent_id', $intentId)->update(['snapshot_digest' => $legacy->intentFingerprint()]);
+    $legacyRead = app(AcceptedDigitalOrders::class)->find($org->id, $order->orderId);
+    expect($legacyRead?->snapshotDigest)->toBe($legacy->intentFingerprint())
+        ->and($legacyRead?->accessWindow)->toBeNull()
+        ->and(app(AcceptedOrders::class)->find($org->id, $order->orderId)?->total)->toBe($order->total)
+        ->and($authority->find($org->id, $order->orderId, $order->lineId))->toBeNull()
+        ->and(app(DigitalOrderAcceptance::class)->accept($org, $buyer, $intentId)?->order->orderId)->toBe($order->orderId);
 });

@@ -31,7 +31,7 @@ final class CommerceCheckoutController
         abort_unless(PublicCommerce::enabled() && PublicOfferRoute::validId($offer), 404);
         [$seller, $buyer] = $this->buyer($request);
         $prepared = $this->offers->findCurrent($seller->id, $offer, today()->toDateString());
-        abort_if($prepared === null || str_replace('_', '-', $prepared->purchase->offerCode) !== $offer, 404);
+        abort_if($prepared === null || $prepared->accessWindow === null || ! $prepared->accessWindow->validFor($prepared->purchase->fulfilment, $prepared->durationDays) || str_replace('_', '-', $prepared->purchase->offerCode) !== $offer, 404);
         $purchase = $prepared->purchase;
         $entity = app(LegalEntities::class)->find($seller->id, $purchase->sellerId);
         abort_if($entity === null, 404);
@@ -46,7 +46,7 @@ final class CommerceCheckoutController
                 'termsEn' => $purchase->termsEn, 'termsFr' => $purchase->termsFr, 'termsVersion' => $purchase->termsVersion,
                 'fulfilment' => $purchase->fulfilment->value, 'seller' => $entity->name, 'currency' => $purchase->currency,
                 'minorUnits' => $purchase->minorUnits, 'net' => $purchase->net, 'tax' => $purchase->tax, 'total' => $purchase->total,
-                'durationDays' => $prepared->durationDays, 'outputFormat' => $prepared->outputFormat, 'generationQuota' => $prepared->generationQuota,
+                'durationDays' => $prepared->durationDays, 'accessWindow' => ['durationDays' => $prepared->accessWindow->durationDays, 'nonExpiring' => $prepared->accessWindow->nonExpiring, 'startBasis' => $prepared->accessWindow->startBasis], 'outputFormat' => $prepared->outputFormat, 'generationQuota' => $prepared->generationQuota,
                 'image' => $cover['image'] ?? null, 'icon' => $cover['icon'] ?? 'briefcase'],
             'offerUrl' => '/'.$language.'/offers/'.$offer.'/',
             'acceptUrl' => route('portal.commerce.accept', [], false),

@@ -35,7 +35,7 @@ final class CommerceIntents implements VerifiedCommerceIntents
         // Potential private release metadata I/O before locking. This is a consent witness,
         // not a current order; Sales must resolve the exact prepared offer again before acceptance.
         $offer = $this->offers->find($organization->id, $publicCode, $currency, today()->toDateString());
-        if (! $offer instanceof PreparedDigitalOffer || $offer->purchase->organizationId !== $organization->id || $offer->purchase->mode !== PurchaseMode::Digital || $offer->purchase->currency !== $currency || str_replace('_', '-', $offer->purchase->offerCode) !== $publicCode || ! hash_equals($offer->intentFingerprint(), $presentedDigest)) {
+        if (! $offer instanceof PreparedDigitalOffer || $offer->accessWindow === null || ! $offer->accessWindow->validFor($offer->purchase->fulfilment, $offer->durationDays) || $offer->purchase->organizationId !== $organization->id || $offer->purchase->mode !== PurchaseMode::Digital || $offer->purchase->currency !== $currency || str_replace('_', '-', $offer->purchase->offerCode) !== $publicCode || ! hash_equals($offer->intentFingerprint(), $presentedDigest)) {
             throw self::unavailable();
         }
 

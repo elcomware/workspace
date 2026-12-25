@@ -41,7 +41,7 @@ final class ApprovalDirectory implements Approvals
         return app(DecideApprovalStep::class)->handle($organization, $actor, $request, $request->steps()->sole(), $decision, configurationBinding: $binding)->status;
     }
 
-    public function configurationReviewers(int $organizationId, int $requesterUserId, int $authorUserId): array
+    public function configurationReviewers(int $organizationId, int $requesterUserId, int $authorUserId, ?string $search = null, ?int $limit = null, ?int $onlyId = null): array
     {
         $now = now();
         $rows = DB::table('memberships as member')
@@ -60,6 +60,9 @@ final class ApprovalDirectory implements Approvals
                 ->where('grant.starts', '<=', $now)->where(fn ($dates) => $dates->whereNull('grant.ends')->orWhere('grant.ends', '>=', $now))
                 ->where('permission.code', 'access.manage'))
             ->selectRaw('member.id, COALESCE(profile.display_name, account.name) AS name')
+            ->when($onlyId !== null, fn ($q) => $q->where('member.id', $onlyId))
+            ->when($search !== null && $search !== '', fn ($q) => $q->whereRaw('LOWER(COALESCE(profile.display_name, account.name)) LIKE ?', ['%'.mb_strtolower($search).'%']))
+            ->when($limit !== null, fn ($q) => $q->limit(max(1, min(100, $limit))))
             ->orderBy('name')->orderBy('member.id')->get();
 
         return array_values($rows->map(static fn (object $row): array => ['id' => (int) $row->id, 'name' => (string) $row->name])->all());

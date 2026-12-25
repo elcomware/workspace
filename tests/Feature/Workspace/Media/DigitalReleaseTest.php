@@ -1,9 +1,14 @@
 <?php
 
 use App\Contracts\Access\AccessControl;
+use App\Contracts\Catalogue\FulfilmentKind;
+use App\Contracts\Commerce\DigitalRelease;
 use App\Contracts\Commerce\DigitalReleaseChoices;
 use App\Contracts\Commerce\EligibleDigitalReleases;
 use App\Contracts\Commerce\NullDigitalReleaseChoices;
+use App\Contracts\Commerce\PrivateDigitalDeliveryAuthority;
+use App\Contracts\Commerce\PrivateDigitalDeliveryWitness;
+use App\Contracts\Commerce\PrivateDigitalDownloads;
 use App\Contracts\Media\MediaSpaceDefinition;
 use App\Contracts\Media\MediaSpaces;
 use App\Models\Membership;
@@ -83,7 +88,8 @@ it('denies eligibility when the exact right, latest scan, private bytes or selle
     $wrongTenant = (array) DB::table('media_digital_releases')->where('id', $release->id)->first();
     unset($wrongTenant['id']);
     $wrongTenant['organization_id'] = $outside->id;
-    expect(fn () => DB::table('media_digital_releases')->insert($wrongTenant))->toThrow(QueryException::class);
+    // The expected constraint rejection must roll back its own savepoint on PostgreSQL.
+    expect(fn () => DB::transaction(fn () => DB::table('media_digital_releases')->insert($wrongTenant)))->toThrow(QueryException::class);
     $right->forceFill(['revoked_at' => now()])->save();
     expect($read->find($org->id, $release->id))->toBeNull();
     $right->forceFill(['revoked_at' => null])->save();
@@ -206,4 +212,109 @@ it('reveals no release candidates outside the verified actor permission and curr
         ->and($choices->canSelect($owner, $org, $release->id))->toBeFalse();
     $null = new NullDigitalReleaseChoices;
     expect($null->page($owner, $org)->options)->toBe([])->and($null->canSelect($owner, $org, $release->id))->toBeFalse();
+});
+
+it('prepares only the same verified private release bytes under a current buyer witness', function () {
+    [$org, $owner, $membership, $library, $item, $version, $right] = digitalReleaseFixture();
+    $release = app(ApproveDigitalRelease::class)->handle($org, $membership, $version->id, $right->id, 'Edition 1', true);
+    $buyer = User::factory()->create();
+    $this->actingAs($buyer);
+    $delivery = app(PrivateDigitalDownloads::class);
+    expect($delivery->prepare($org, $buyer, 1))->toBeNull();
+    $pin = app(EligibleDigitalReleases::class)->find($org->id, $release->id);
+    $witness = new PrivateDigitalDeliveryWitness($org->id, $buyer->id, 1, 1, 1, 1, $pin, FulfilmentKind::Template);
+    $authority = Mockery::mock(PrivateDigitalDeliveryAuthority::class);
+    $authority->shouldReceive('current')->with($org, $buyer, 1)->twice()->andReturn($witness);
+    app()->instance(PrivateDigitalDeliveryAuthority::class, $authority);
+    $prepared = app(PrivateDigitalDownloads::class)->prepare($org, $buyer, 1);
+    expect($prepared)->not->toBeNull()->and(json_encode($prepared))->toBe('[]');
+    // Later object replacement cannot change the private bytes already prepared.
+    Storage::disk('local')->put($version->asset->object_key, 'Different payload');
+    $target = fopen('php://temp', 'w+b');
+    expect($prepared->copyTo($target))->toBe(strlen('Original download'))
+        ->and($prepared->copyTo($target))->toBeFalse();
+    rewind($target);
+    expect(stream_get_contents($target))->toBe('Original download');
+    fclose($target);
+});
+
+it('denies missing or corrupted private bytes and a stale or withdrawn grant witness after preparation', function () {
+    [$org, $owner, $membership, $library, $item, $version, $right] = digitalReleaseFixture();
+    $release = app(ApproveDigitalRelease::class)->handle($org, $membership, $version->id, $right->id, 'Edition 1', true);
+    $buyer = User::factory()->create();
+    $this->actingAs($buyer);
+    $pin = app(EligibleDigitalReleases::class)->find($org->id, $release->id);
+    $witness = new PrivateDigitalDeliveryWitness($org->id, $buyer->id, 1, 1, 1, 1, $pin, FulfilmentKind::Template);
+    $authority = Mockery::mock(PrivateDigitalDeliveryAuthority::class);
+    $authority->shouldReceive('current')->with($org, $buyer, 1)->andReturn($witness);
+    app()->instance(PrivateDigitalDeliveryAuthority::class, $authority);
+    $delivery = app(PrivateDigitalDownloads::class);
+    $path = $version->asset->object_key;
+    Storage::disk('local')->put($path, str_repeat('X', $pin->bytes));
+    expect($delivery->prepare($org, $buyer, 1))->toBeNull();
+    Storage::disk('local')->delete($path);
+    expect($delivery->prepare($org, $buyer, 1))->toBeNull();
+    Storage::disk('local')->put($path, 'Original download');
+    $evidence = MediaVersion::with('asset')->where('asset_id', $right->evidence_id)->sole()->asset;
+    Storage::disk('local')->put($evidence->object_key, str_repeat('X', $evidence->bytes));
+    expect($delivery->prepare($org, $buyer, 1))->toBeNull();
+    Storage::disk('local')->put($evidence->object_key, 'Synthetic rights review evidence');
+    config(['commerce-delivery.max_bytes' => 4]);
+    expect($delivery->prepare($org, $buyer, 1))->toBeNull();
+    config(['commerce-delivery.max_bytes' => 1024 * 1024 * 1024]);
+    expect($delivery->prepare($org, $buyer, 1))->toBeNull();
+    config(['commerce-delivery.max_bytes' => 1024]);
+    $stale = Mockery::mock(PrivateDigitalDeliveryAuthority::class);
+    $stale->shouldReceive('current')->with($org, $buyer, 1)->twice()->andReturn($witness, null);
+    app()->instance(PrivateDigitalDeliveryAuthority::class, $stale);
+    expect(app(PrivateDigitalDownloads::class)->prepare($org, $buyer, 1))->toBeNull();
+    $withdrawn = Mockery::mock(PrivateDigitalDeliveryAuthority::class);
+    $withdrawn->shouldReceive('current')->with($org, $buyer, 1)->twice()->andReturnUsing(fn () => $witness, function () use ($org, $membership, $release, $witness) {
+        app(WithdrawDigitalRelease::class)->handle($org, $membership, $release->id);
+
+        return $witness;
+    });
+    app()->instance(PrivateDigitalDeliveryAuthority::class, $withdrawn);
+    expect(app(PrivateDigitalDownloads::class)->prepare($org, $buyer, 1))->toBeNull();
+});
+
+it('allows an approved synthetic installer attachment only for a software release witness', function () {
+    [$org, $owner, $membership, $library, $item, $version, $right] = digitalReleaseFixture();
+    $version->asset->forceFill(['media_type' => 'application/octet-stream', 'original_name' => 'installer.msi'])->save();
+    $release = app(ApproveDigitalRelease::class)->handle($org, $membership, $version->id, $right->id, 'Installer 1', true);
+    $buyer = User::factory()->create();
+    $this->actingAs($buyer);
+    $pin = app(EligibleDigitalReleases::class)->find($org->id, $release->id);
+    $template = new PrivateDigitalDeliveryWitness($org->id, $buyer->id, 1, 1, 1, 1, $pin, FulfilmentKind::Template);
+    $software = new PrivateDigitalDeliveryWitness($org->id, $buyer->id, 1, 1, 1, 1, $pin, FulfilmentKind::Software);
+    $authority = Mockery::mock(PrivateDigitalDeliveryAuthority::class);
+    $authority->shouldReceive('current')->with($org, $buyer, 1)->times(3)->andReturn($template, $software, $software);
+    app()->instance(PrivateDigitalDeliveryAuthority::class, $authority);
+    $delivery = app(PrivateDigitalDownloads::class);
+    expect($delivery->prepare($org, $buyer, 1))->toBeNull();
+    $download = $delivery->prepare($org, $buyer, 1);
+    expect($download)->not->toBeNull()->and($download->mediaType)->toBe('application/octet-stream')->and($download->filename)->toBe('download.msi');
+    $download->close();
+    expect(fn () => serialize($download))->toThrow(LogicException::class);
+    $this->actingAs(User::factory()->create());
+    expect($delivery->prepare($org, $buyer, 1))->toBeNull();
+});
+
+it('rejects wrong buyer, seller and exact release version witnesses before private attachment preparation', function () {
+    [$org, $owner, $membership, $library, $item, $version, $right] = digitalReleaseFixture();
+    $release = app(ApproveDigitalRelease::class)->handle($org, $membership, $version->id, $right->id, 'Edition 1', true);
+    $buyer = User::factory()->create();
+    $this->actingAs($buyer);
+    $pin = app(EligibleDigitalReleases::class)->find($org->id, $release->id);
+    $badVersion = new DigitalRelease($pin->id, $pin->organizationId, $pin->versionId + 1, $pin->assetId, $pin->revision, $pin->sha256, $pin->bytes, $pin->mediaType, $pin->label);
+    $foreign = new PrivateDigitalDeliveryWitness($org->id + 1, $buyer->id, 1, 1, 1, 1, $pin, FulfilmentKind::Template);
+    $otherBuyer = new PrivateDigitalDeliveryWitness($org->id, $owner->id, 1, 1, 1, 1, $pin, FulfilmentKind::Template);
+    $wrongVersion = new PrivateDigitalDeliveryWitness($org->id, $buyer->id, 1, 1, 1, 1, $badVersion, FulfilmentKind::Template);
+    $authority = Mockery::mock(PrivateDigitalDeliveryAuthority::class);
+    $authority->shouldReceive('current')->with($org, $buyer, 1)->times(3)->andReturn($foreign, $otherBuyer, $wrongVersion);
+    app()->instance(PrivateDigitalDeliveryAuthority::class, $authority);
+    $delivery = app(PrivateDigitalDownloads::class);
+    expect($delivery->prepare($org, $buyer, 1))->toBeNull()
+        ->and($delivery->prepare($org, $buyer, 1))->toBeNull()
+        ->and($delivery->prepare($org, $buyer, 1))->toBeNull();
 });

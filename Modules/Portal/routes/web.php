@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Portal\Http\Controllers\CommerceCheckoutController;
+use Modules\Portal\Http\Controllers\CommerceGuestCheckoutController;
 use Modules\Portal\Http\Controllers\PortalController;
 use Modules\Portal\Http\Controllers\PortalInvitationController;
 
@@ -30,6 +31,14 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
     Route::get('/portal/invitation', [PortalInvitationController::class, 'show'])->name('portal.invitation.show');
     Route::post('/portal/invitation', [PortalInvitationController::class, 'accept'])
         ->middleware('throttle:20,1')->name('portal.invitation.accept');
+});
+
+// Guest purchase identity is opt-in, not generic registration or purchase acceptance.
+Route::prefix('/portal/commerce/guest/{offer}')->where(['offer' => '[a-zA-Z0-9-]{1,48}'])->name('portal.commerce.guest.')->group(function (): void {
+    Route::get('/', [CommerceGuestCheckoutController::class, 'show'])->middleware('throttle:30,1,commerce-guest-show:')->block(10, 10)->name('show');
+    Route::post('/request', [CommerceGuestCheckoutController::class, 'requestProof'])->middleware('throttle:10,1,commerce-guest-request:')->block(10, 10)->name('request');
+    Route::post('/verify', [CommerceGuestCheckoutController::class, 'verify'])->middleware('throttle:20,1,commerce-guest-verify:')->block(10, 10)->name('verify');
+    Route::post('/register', [CommerceGuestCheckoutController::class, 'register'])->middleware('throttle:10,1,commerce-guest-register:')->block(10, 10)->name('register');
 });
 
 // Verified signed-in commerce buyers are distinct from project grants and staff.

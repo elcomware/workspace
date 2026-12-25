@@ -2,6 +2,7 @@
 
 namespace Modules\Catalogue\Services;
 
+use App\Contracts\Catalogue\DigitalAccessWindow;
 use App\Contracts\Catalogue\FulfilmentKind;
 use App\Contracts\Catalogue\PurchaseMode;
 use App\Contracts\Commerce\DigitalCapabilities;
@@ -53,15 +54,25 @@ final class DigitalPolicyTerms
      */
     public function approve(int $organizationId, array $draft): array
     {
+        $kind = FulfilmentKind::from($draft['fulfilment']);
+        $mode = $draft['access_window'] ?? null;
+        $days = $kind === FulfilmentKind::Premium ? ($draft['duration_days'] ?? null) : ($draft['access_days'] ?? null);
+        $window = new DigitalAccessWindow('verified_settlement', $days === null ? null : (int) $days, $mode === 'non_expiring');
+        if (! in_array($mode, ['finite', 'non_expiring'], true) || ! $window->validFor($kind, isset($draft['duration_days']) ? (int) $draft['duration_days'] : null)
+            || ($kind === FulfilmentKind::Premium && isset($draft['access_days']))) {
+            throw ValidationException::withMessages(['access_window' => __('Choose an explicit access window.')]);
+        }
+        $windowTerms = ['access_window' => $mode, 'access_days' => $kind === FulfilmentKind::Premium ? null : $window->durationDays, 'reviewed_access_window' => $window->facts()];
         [$release, $capability] = $this->resolve($organizationId, $draft);
         if ($release !== null) {
-            return ['release_id' => $release->id, 'release' => get_object_vars($release)];
+            return ['release_id' => $release->id, 'release' => get_object_vars($release), ...$windowTerms];
         }
         if ($capability !== null) {
             return [
                 'feature_key' => $capability->key,
                 'capability_version' => $capability->version,
                 'capability' => self::capabilityFacts($capability),
+                ...$windowTerms,
                 ...($capability->kind === FulfilmentKind::Premium ? ['duration_days' => (int) $draft['duration_days']] : ['output_format' => (string) $draft['output_format'], 'generation_quota' => 1]),
             ];
         }

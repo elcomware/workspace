@@ -28,6 +28,6 @@ final class SalesAcceptedDigitalOrders implements AcceptedDigitalOrders
         }
 
         return new AcceptedDigitalOrderSnapshot($snapshot, $order->commerceBuyer->user_id, $order->request_id, $order->request_hash,
-            $pin->release, $pin->capability, $pin->durationDays, $pin->outputFormat, $pin->generationQuota);
+            $pin->release, $pin->capability, $pin->durationDays, $pin->outputFormat, $pin->generationQuota, $pin->accessWindow);
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\Catalogue\DigitalAccessWindow;
 use App\Contracts\Catalogue\FulfilmentKind;
 use App\Contracts\Catalogue\PreparedDigitalOffer;
 use App\Contracts\Catalogue\PurchaseMode;
@@ -23,7 +24,7 @@ it('binds exact version, price, terms and release to a stable v1 intent digest',
     $newPublication = new PreparedDigitalOffer(purchaseFingerprintFixture(publication: 'publication-2'), $release, null, null, null, null);
     $newRelease = new PreparedDigitalOffer(purchaseFingerprintFixture(), new DigitalRelease(6, 2, 7, 8, 2, str_repeat('b', 64), 100, 'application/pdf', 'Version 2'), null, null, null, null);
     $digest = $original->intentFingerprint();
-    expect($digest)->toMatch('/^[a-f0-9]{64}$/D')
+    expect($digest)->toBe('228199124a369edd3d2413b7e91119ca8caf605ef4eedc2f5903d7807817f3eb')
         ->and($same->intentFingerprint())->toBe($digest)
         ->and($newPrice->intentFingerprint())->not->toBe($digest)
         ->and($newTerms->intentFingerprint())->not->toBe($digest)
@@ -46,4 +47,18 @@ it('binds capability version, duration, output format and quota independently', 
 
 it('does not invent digital accepted order authority when module is absent', function () {
     expect((new NullAcceptedDigitalOrders)->find(1, 1))->toBeNull();
+});
+
+it('pins explicit v2 access terms without changing the historical v1 protocol', function () {
+    $release = new DigitalRelease(6, 2, 7, 8, 2, str_repeat('a', 64), 100, 'application/pdf', 'Version 2');
+    $purchase = purchaseFingerprintFixture();
+    $v1 = new PreparedDigitalOffer($purchase, $release, null, null, null, null);
+    $finite = new DigitalAccessWindow('verified_settlement', 30, false);
+    $forever = new DigitalAccessWindow('verified_settlement', null, true);
+    $v2 = new PreparedDigitalOffer($purchase, $release, null, null, null, null, $finite);
+    expect($v2->intentFingerprint())->not->toBe($v1->intentFingerprint())
+        ->not->toBe((new PreparedDigitalOffer($purchase, $release, null, null, null, null, $forever))->intentFingerprint())
+        ->and($finite->validFor(FulfilmentKind::Template, null))->toBeTrue()
+        ->and($forever->validFor(FulfilmentKind::Premium, 30))->toBeFalse()
+        ->and(DigitalAccessWindow::read([...$finite->facts(), 'durationDays' => '30'], FulfilmentKind::Template, null))->toBeNull();
 });

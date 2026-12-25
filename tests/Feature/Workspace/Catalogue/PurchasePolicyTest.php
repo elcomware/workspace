@@ -13,6 +13,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
@@ -24,6 +25,7 @@ use Modules\Catalogue\Actions\ToggleOfferStatus;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Models\OfferPurchasePolicy;
 use Modules\Catalogue\Services\PurchasePolicyTerms;
+use Tests\Support\Commerce\DigitalOrderFixture;
 
 /** @return array{Organization,Membership,Offer,array<string,mixed>} */
 function commercePolicyFixture(string $slug): array
@@ -141,7 +143,7 @@ it('prepares a positive digital purchase against a checked exact release without
     $choices = Mockery::mock(DigitalReleaseChoices::class);
     $choices->shouldReceive('canSelect')->withArgs(fn ($user, $organization, $id) => $user->id === $actor->user_id && $organization->id === $org->id && $id === 72)->andReturn(true);
     app()->instance(DigitalReleaseChoices::class, $choices);
-    $draft = app(SavePurchasePolicyDraft::class)->handle($org, $actor, $offer, [...$terms, 'mode' => 'digital', 'fulfilment' => 'template', 'release_id' => 72], null);
+    $draft = app(SavePurchasePolicyDraft::class)->handle($org, $actor, $offer, [...$terms, 'mode' => 'digital', 'fulfilment' => 'template', 'access_window' => 'non_expiring', 'release_id' => 72], null);
     $approved = app(PublishPurchasePolicy::class)->handle($org, $actor, $offer, $draft->id);
     $code = str_replace('_', '-', $offer->code);
     $read = app(PreparedDigitalOffers::class);
@@ -165,7 +167,7 @@ it('requires a strictly positive digital total and refuses unknown or mismatched
     app()->instance(DigitalCapabilities::class, $directory);
     $save = app(SavePurchasePolicyDraft::class);
     $publish = app(PublishPurchasePolicy::class);
-    $digital = [...$terms, 'mode' => 'digital', 'fulfilment' => 'premium', 'feature_key' => 'synthetic-tool', 'capability_version' => 'v1', 'duration_days' => 30];
+    $digital = [...$terms, 'mode' => 'digital', 'fulfilment' => 'premium', 'access_window' => 'finite', 'feature_key' => 'synthetic-tool', 'capability_version' => 'v1', 'duration_days' => 30];
     expect(fn () => $save->handle($org, $actor, $offer, [...$digital, 'capability_version' => 'v2'], null))->toThrow(ValidationException::class);
     $draft = $save->handle($org, $actor, $offer, [...$digital, 'net' => '0'], null);
     expect(fn () => $publish->handle($org, $actor, $offer, $draft->id))->toThrow(ValidationException::class);
@@ -193,7 +195,7 @@ it('pins a single generation quota and allowed output format rather than a clien
     app()->instance(DigitalCapabilities::class, $directory);
     $save = app(SavePurchasePolicyDraft::class);
     $publish = app(PublishPurchasePolicy::class);
-    $digital = [...$terms, 'mode' => 'digital', 'fulfilment' => 'generation', 'feature_key' => 'synthetic-generator', 'capability_version' => 'v1'];
+    $digital = [...$terms, 'mode' => 'digital', 'fulfilment' => 'generation', 'access_window' => 'finite', 'access_days' => 30, 'feature_key' => 'synthetic-generator', 'capability_version' => 'v1'];
     $draft = $save->handle($org, $actor, $offer, [...$digital, 'output_format' => 'exe'], null);
     expect(fn () => $publish->handle($org, $actor, $offer, $draft->id))->toThrow(ValidationException::class);
     $draft = $save->handle($org, $actor, $offer, [...$digital, 'output_format' => 'pdf', 'generation_quota' => 99], $draft->id);
@@ -214,7 +216,7 @@ it('rejects a hidden or changed release before approval when current scope or ex
     app()->instance(EligibleDigitalReleases::class, $directory);
     $save = app(SavePurchasePolicyDraft::class);
     $publish = app(PublishPurchasePolicy::class);
-    $digital = [...$terms, 'mode' => 'digital', 'fulfilment' => 'software', 'release_id' => 11];
+    $digital = [...$terms, 'mode' => 'digital', 'fulfilment' => 'software', 'access_window' => 'non_expiring', 'release_id' => 11];
     expect(fn () => $save->handle($org, $actor, $offer, $digital, null))->toThrow(ValidationException::class);
     $draft = $save->handle($org, $actor, $offer, $digital, null);
     expect(fn () => $publish->handle($org, $actor, $offer, $draft->id))->toThrow(ValidationException::class);
@@ -231,11 +233,47 @@ it('checks visibility once per release on a policy page and hides restricted rel
     $choices = Mockery::mock(DigitalReleaseChoices::class);
     $choices->shouldReceive('canSelect')->withArgs(fn ($user, $organization, $id) => $user->id === $actor->user_id && $organization->id === $org->id && $id === 72)->times(3)->andReturn(true, true, false);
     app()->instance(DigitalReleaseChoices::class, $choices);
-    $draft = app(SavePurchasePolicyDraft::class)->handle($org, $actor, $offer, [...$terms, 'mode' => 'digital', 'fulfilment' => 'template', 'release_id' => 72], null);
+    $draft = app(SavePurchasePolicyDraft::class)->handle($org, $actor, $offer, [...$terms, 'mode' => 'digital', 'fulfilment' => 'template', 'access_window' => 'non_expiring', 'release_id' => 72], null);
     app(PublishPurchasePolicy::class)->handle($org, $actor, $offer, $draft->id);
     $this->withoutVite()->actingAs($actor->user)->get("/work/{$org->slug}/catalogue/offers/{$offer->id}/purchase-policy")->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->component('catalogue/purchase-policy')->where('selectedRelease', null)
             ->missing('latest.terms.release')->missing('latest.terms.release_id')
             ->missing('approved.terms.release')->missing('approved.terms.release_id'));
+});
+
+it('requires an explicit reviewed verified-settlement access window for a new generation policy', function () {
+    [$org, $actor, $offer, $terms] = commercePolicyFixture('commerce-window-generation');
+    $kind = FulfilmentKind::Generation;
+    $capability = new DigitalCapability($kind, 'synthetic-generator', 'v1', 'Test generator', null, ['pdf']);
+    $directory = Mockery::mock(DigitalCapabilities::class);
+    $directory->shouldReceive('find')->with($org->id, $kind, 'synthetic-generator', 'v1')->andReturn($capability);
+    app()->instance(DigitalCapabilities::class, $directory);
+    $save = app(SavePurchasePolicyDraft::class);
+    $publish = app(PublishPurchasePolicy::class);
+    $digital = [...$terms, 'mode' => 'digital', 'fulfilment' => 'generation', 'feature_key' => 'synthetic-generator', 'capability_version' => 'v1', 'output_format' => 'pdf'];
+    $missing = $save->handle($org, $actor, $offer, $digital, null);
+    expect(fn () => $publish->handle($org, $actor, $offer, $missing->id))->toThrow(ValidationException::class);
+    $forever = $save->handle($org, $actor, $offer, [...$digital, 'access_window' => 'non_expiring'], $missing->id);
+    expect(fn () => $publish->handle($org, $actor, $offer, $forever->id))->toThrow(ValidationException::class);
+    $finite = $save->handle($org, $actor, $offer, [...$digital, 'access_window' => 'finite', 'access_days' => 30], $forever->id);
+    $approved = $publish->handle($org, $actor, $offer, $finite->id);
+    $prepared = app(PreparedDigitalOffers::class)->find($org->id, str_replace('_', '-', $offer->code), 'XOF', '2026-06-01');
+    expect($prepared?->purchase->id)->toBe($approved->id)
+        ->and($prepared?->accessWindow?->durationDays)->toBe(30)
+        ->and($prepared?->accessWindow?->startBasis)->toBe('verified_settlement')
+        ->and($prepared?->accessWindow?->nonExpiring)->toBeFalse();
+});
+
+it('does not offer a retained legacy approved v1 policy for new purchase until its access window is reviewed', function () {
+    [$org, $actor, $offer, $prepared] = DigitalOrderFixture::create('catalogue-window-legacy');
+    $policy = OfferPurchasePolicy::query()->findOrFail($prepared->purchase->id);
+    $terms = $policy->terms;
+    unset($terms['access_window'], $terms['access_days'], $terms['reviewed_access_window']);
+    // Synthetic import-shaped v1 approved row, not an application edit.
+    DB::table('offer_purchase_policies')->where('id', $policy->id)->update(['terms' => json_encode($terms, JSON_THROW_ON_ERROR)]);
+    $read = app(PreparedDigitalOffers::class);
+    expect($read->find($org->id, $prepared->purchase->offerCode, 'XOF', today()->toDateString()))->toBeNull()
+        ->and($read->reviewCandidate($org->id, $prepared->purchase->offerCode, today()->toDateString()))->toBeFalse()
+        ->and($policy->refresh()->terms)->not->toHaveKey('reviewed_access_window');
 });
