@@ -13,6 +13,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\OrderInvoiceBinding;
+use Modules\Finance\Services\AutomaticCheckoutExecutionPermit;
 use Modules\Finance\Services\OrderInvoiceEvidence;
 use Modules\Finance\Services\ReviewedInvoiceDraftTax;
 
@@ -31,11 +32,27 @@ final class CreateReviewedOrderInvoice
 
     public function handle(Organization $org, Membership $actor, int $orderId, int $activationId, string $dueOn, string $locale = 'en'): Invoice
     {
-        return DB::transaction(function () use ($org, $actor, $orderId, $activationId, $dueOn, $locale): Invoice {
+        return $this->create($org, $actor, $orderId, $activationId, $dueOn, $locale, null);
+    }
+
+    public function handleAutomatic(Organization $org, AutomaticCheckoutExecutionPermit $execution): Invoice
+    {
+        $execution->assertFor($org, $execution->order_id);
+
+        return $this->create($org, null, $execution->order_id, $execution->activationId, $execution->dueOn, $execution->locale, $execution);
+    }
+
+    private function create(Organization $org, ?Membership $actor, int $orderId, int $activationId, string $dueOn, string $locale, ?AutomaticCheckoutExecutionPermit $execution): Invoice
+    {
+        return DB::transaction(function () use ($org, $actor, $orderId, $activationId, $dueOn, $locale, $execution): Invoice {
             Organization::query()->whereKey($org->id)->lockForUpdate()->firstOrFail();
             $order = $this->orders->find($org->id, $orderId);
             $seller = $order === null ? null : $this->entities->lock($org->id, $order->sellerId);
-            $actor = $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
+            if ($actor !== null) {
+                $actor = $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
+            } elseif ($execution === null) {
+                $this->invalid();
+            }
             if (DB::getDriverName() !== 'pgsql' || config('finance-estimates.reviewed_order_invoice_issuance') !== true) {
                 throw ValidationException::withMessages(['invoice' => __('Reviewed order invoice issuance is not available.')]);
             }
@@ -55,7 +72,7 @@ final class CreateReviewedOrderInvoice
                 $applied = DB::table('issued_invoice_tax_snapshots as i')
                     ->join('draft_invoice_tax_applications as a', fn ($j) => $j->on('a.organization_id', '=', 'i.organization_id')->on('a.legal_entity_id', '=', 'i.legal_entity_id')->on('a.invoice_id', '=', 'i.invoice_id')->on('a.id', '=', 'i.application_id'))
                     ->where('i.organization_id', $org->id)->where('i.invoice_id', $invoice->id)->value('a.activation_id');
-                if (! $this->evidence->matches($order, $invoice, $existing->binding) || (int) $applied !== $activationId || $invoice->due_on->toDateString() !== $dueOn) {
+                if ($existing->automatic_execution_id !== $execution?->id || ! $this->evidence->matches($order, $invoice, $existing->binding) || (int) $applied !== $activationId || $invoice->due_on->toDateString() !== $dueOn) {
                     $this->invalid();
                 }
 
@@ -86,6 +103,15 @@ final class CreateReviewedOrderInvoice
             ]);
             $invoice->lines()->create(['organization_id' => $org->id, 'description' => $locale === 'fr' ? $order->titleFr : $order->titleEn,
                 'offer_id' => $order->offerId, 'quantity' => '1.000000', 'unit_price' => $order->net, 'tax_rate' => '0.0000']);
+            if ($execution !== null) {
+                $applied = $this->tax->applyAutomaticOrder($org, $execution, $order, $invoice->id, $treatment);
+                $applicationId = $applied['application']['id'] ?? null;
+                if (! is_int($applicationId)) {
+                    $this->invalid();
+                }
+
+                return $this->issue->handleAutomaticOrder($org, $execution, $invoice->id, $applicationId);
+            }
             $revision = $this->tax->state($org, $actor, $seller->id, $invoice->id)['draftRevision'];
             if (! is_string($revision)) {
                 $this->invalid();

@@ -12,6 +12,7 @@ use Modules\Finance\Models\Concerns\BelongsToLegalEntity;
 /**
  * @property int $id
  * @property int|null $provider_capture_posting_id
+ * @property int|null $automatic_execution_id
  * @property int $organization_id
  * @property int $legal_entity_id
  * @property int $period_id
@@ -30,7 +31,7 @@ use Modules\Finance\Models\Concerns\BelongsToLegalEntity;
  */
 #[Fillable([
     'organization_id', 'legal_entity_id', 'journal_code', 'period_id', 'reference', 'transaction_date', 'description',
-    'currency', 'status', 'posted_by', 'posted_at', 'reversal_of_id', 'kind',
+    'currency', 'status', 'posted_by', 'automatic_execution_id', 'posted_at', 'reversal_of_id', 'kind',
 ])]
 class JournalEntry extends Model
 {
