@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Modules\Learning\Models\LearningCredential;
 use Modules\Learning\Services\CertificatePdf;
+use Modules\Learning\Services\PrivateLearningArtifacts;
 
 final class BuildLearningCredential implements ShouldQueue
 {
@@ -30,6 +31,9 @@ final class BuildLearningCredential implements ShouldQueue
                     return;
                 }
                 $pdf = $renderer->render($credential);
+                if (strlen($pdf) > PrivateLearningArtifacts::CERTIFICATE_MAX_BYTES || ! str_starts_with($pdf, '%PDF-')) {
+                    throw new \RuntimeException('Certificate output is invalid.');
+                }
                 $path = 'learning-certificates/'.$credential->organization_id.'/'.$credential->reference.'-'.Str::ulid().'.pdf';
                 if (! Storage::disk('local')->put($path, $pdf)) {
                     throw new \RuntimeException('Certificate storage unavailable.');

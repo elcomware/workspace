@@ -9,6 +9,7 @@ use App\Contracts\Learning\FacilitatorNavigation;
 use App\Contracts\Learning\LearningRegistrationPortal;
 use App\Contracts\Learning\PublicCredentialVerification;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Modules\Learning\Console\LearningArtifactAudit;
 use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\CurriculumTranslation;
 use Modules\Learning\Services\Contracts\LearningSessionCalendarSource;
@@ -42,6 +43,9 @@ class LearningServiceProvider extends ModuleServiceProvider
     public function boot(): void
     {
         parent::boot();
+        if ($this->app->runningInConsole()) {
+            $this->commands([LearningArtifactAudit::class]);
+        }
         Relation::morphMap([
             'learning_curriculum_release' => CurriculumRelease::class,
             'learning_curriculum_translation' => CurriculumTranslation::class,
