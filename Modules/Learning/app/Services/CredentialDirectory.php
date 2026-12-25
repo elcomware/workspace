@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class CredentialDirectory implements PublicCredentialVerification
 {
-    public function __construct(private CompletionEvidence $evidence, private CredentialStatus $status, private PrivateLearningArtifacts $artifacts) {}
+    public function __construct(private CompletionEvidence $evidence, private CredentialStatus $status, private PrivateLearningArtifacts $artifacts, private CertificatePdf $renderer) {}
 
     /** @return list<array<string,mixed>> */
     public function forRecord(LearningCompletionRecord $record): array
@@ -51,7 +51,7 @@ final readonly class CredentialDirectory implements PublicCredentialVerification
         return ['reference' => $credential->reference, 'issuer' => $credential->snapshot['brand']['name'] ?? $credential->snapshot['issuer'], 'status' => $status, 'issued' => $credential->issued_at->format('Y-m-d'), 'checksum' => $credential->checksum];
     }
 
-    public function download(LearningCompletionRecord $record, int $credentialId): ?Response
+    public function download(LearningCompletionRecord $record, int $credentialId, bool $preview = false): ?Response
     {
         $credential = LearningCredential::query()->where('organization_id', $record->organization_id)->where('completion_record_id', $record->id)->where('state', 'ready')->whereKey($credentialId)->first();
         if ($credential === null) {
@@ -60,6 +60,12 @@ final readonly class CredentialDirectory implements PublicCredentialVerification
         $pdf = $this->artifacts->credential($credential, true)['bytes'];
         if ($pdf === null) {
             return null;
+        }
+
+        if ($preview) {
+            $jpeg = $this->renderer->preview($pdf);
+
+            return $jpeg === null ? null : response($jpeg, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex']);
         }
 
         return response($pdf, 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="certificate-'.$credential->reference.'.pdf"', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex']);

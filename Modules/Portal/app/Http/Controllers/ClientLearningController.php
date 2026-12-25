@@ -131,7 +131,7 @@ final readonly class ClientLearningController
 
     public function certificate(Request $request, string $record, string $credential, ClientLearning $learning): Response
     {
-        $response = $learning->certificate($this->user($request), (int) $record, (int) $credential);
+        $response = $learning->certificate($this->user($request), (int) $record, (int) $credential, $request->boolean('preview'));
         abort_if($response === null, 404);
         $response->headers->add(self::HEADERS);
 

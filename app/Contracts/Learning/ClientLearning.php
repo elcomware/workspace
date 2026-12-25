@@ -34,7 +34,7 @@ interface ClientLearning
 
     public function cover(User $user, int $grantId, ?string $locale = null): ?Response;
 
-    public function certificate(User $user, int $recordId, int $credentialId): ?Response;
+    public function certificate(User $user, int $recordId, int $credentialId, bool $preview = false): ?Response;
 
     public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool;
 

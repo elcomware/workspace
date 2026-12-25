@@ -60,11 +60,14 @@ export default function Completion({
         <div className="learning-workspace">
             <Head title={t('Completion record')} />
             <div className="learning-toolbar">
+                <Link className="learning-link" href={base + 'records'}>
+                    <ArrowLeft size={15} />
+                    {t('Learner records')}
+                </Link>
                 <Link
                     className="learning-link"
                     href={base + 'offerings?offering=' + grant.offeringId}
                 >
-                    <ArrowLeft size={15} />
                     {t('Offerings & cohorts')}
                 </Link>
                 <Link
@@ -105,40 +108,46 @@ export default function Completion({
                     </div>
                 )}
             </Panel>
-            <div className="learning-evidence-comparison">
-                {(!record || record.reviewNeeded) && (
-                    <LearningCompletionEvidence
-                        evidence={completion}
-                        title={record ? t('Current evidence') : undefined}
-                    />
-                )}
+            <div
+                className={
+                    record ? 'learning-record-desk' : 'learning-record-single'
+                }
+            >
+                <div className="learning-evidence-comparison">
+                    {(!record || record.reviewNeeded) && (
+                        <LearningCompletionEvidence
+                            evidence={completion}
+                            title={record ? t('Current evidence') : undefined}
+                        />
+                    )}
+                    {record && (
+                        <LearningCompletionEvidence
+                            evidence={record.evidence}
+                            title={t('Recorded evidence')}
+                        />
+                    )}
+                </div>
                 {record && (
-                    <LearningCompletionEvidence
-                        evidence={record.evidence}
-                        title={t('Recorded evidence')}
+                    <LearningCredentialCards
+                        credentials={credentials}
+                        base={base + 'completions/' + grant.id + '/certificate'}
+                        issue={() => setIssue(true)}
+                        issueDisabled={
+                            record.reviewNeeded && credentials.length === 0
+                        }
+                        reissue={(credential) => {
+                            setReason('');
+                            setDecision({ kind: 'reissue', credential });
+                        }}
+                        withdraw={(credential) => {
+                            setReason('');
+                            setDecision({ kind: 'withdraw', credential });
+                        }}
+                        canReissue={completion.eligible}
+                        refresh={() => router.reload({ only: ['credentials'] })}
                     />
                 )}
             </div>
-            {record && (
-                <LearningCredentialCards
-                    credentials={credentials}
-                    base={base + 'completions/' + grant.id + '/certificate'}
-                    issue={() => setIssue(true)}
-                    issueDisabled={
-                        record.reviewNeeded && credentials.length === 0
-                    }
-                    reissue={(credential) => {
-                        setReason('');
-                        setDecision({ kind: 'reissue', credential });
-                    }}
-                    withdraw={(credential) => {
-                        setReason('');
-                        setDecision({ kind: 'withdraw', credential });
-                    }}
-                    canReissue={completion.eligible}
-                    refresh={() => router.reload({ only: ['credentials'] })}
-                />
-            )}
             {decision && (
                 <NativeModalFrame
                     className="learning-modal"

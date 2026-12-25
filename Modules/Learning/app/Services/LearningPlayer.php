@@ -214,7 +214,7 @@ final readonly class LearningPlayer implements ClientLearning
         }
         $record = LearningCompletionRecord::query()->where('user_id', $user->id)->whereKey($recordId)->first();
 
-        return $record === null ? null : ['id' => $record->id, 'reference' => $record->reference, 'issuer' => $record->issuer_name, 'learner' => $record->learner_name, 'course' => $record->course_title, 'locale' => $record->locale, 'recordedAt' => $record->recorded_at->toIso8601String(), 'evidence' => $record->evidence, 'reviewNeeded' => $this->completion->reviewNeeded($record), 'credentials' => $this->credentials->forRecord($record)];
+        return $record === null ? null : ['id' => $record->id, 'grantId' => $record->grant_id, 'reference' => $record->reference, 'issuer' => $record->issuer_name, 'learner' => $record->learner_name, 'course' => $record->course_title, 'locale' => $record->locale, 'recordedAt' => $record->recorded_at->toIso8601String(), 'evidence' => $record->evidence, 'reviewNeeded' => $this->completion->reviewNeeded($record), 'credentials' => $this->credentials->forRecord($record)];
     }
 
     public function cover(User $user, int $grantId, ?string $locale = null): ?Response
@@ -222,14 +222,14 @@ final readonly class LearningPlayer implements ClientLearning
         return $this->covers->learner($user, $grantId, $locale);
     }
 
-    public function certificate(User $user, int $recordId, int $credentialId): ?Response
+    public function certificate(User $user, int $recordId, int $credentialId, bool $preview = false): ?Response
     {
         if (! $user->hasVerifiedEmail()) {
             return null;
         }
         $record = LearningCompletionRecord::query()->where('user_id', $user->id)->whereKey($recordId)->first();
 
-        return $record === null ? null : $this->credentials->download($record, $credentialId);
+        return $record === null ? null : $this->credentials->download($record, $credentialId, $preview);
     }
 
     public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool
