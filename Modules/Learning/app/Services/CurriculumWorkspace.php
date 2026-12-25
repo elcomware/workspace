@@ -72,7 +72,7 @@ final readonly class CurriculumWorkspace
         })->values()->all();
         $selectedTranslations = CurriculumTranslation::query()->where('organization_id', $organization->id)->where('node_id', $selected->id);
         $translations = (clone $selectedTranslations)->whereIn('locale', [$locale, $selected->source_locale])->get();
-        $show = static fn (?CurriculumTranslation $row): ?array => $row === null ? null : ['locale' => $row->locale, 'title' => $row->title, 'notes' => $row->notes, 'revision' => $row->revision, 'state' => $row->state];
+        $show = static fn (?CurriculumTranslation $row): ?array => $row === null ? null : ['locale' => $row->locale, 'title' => $row->title, 'notes' => $row->notes, 'content' => $row->content, 'revision' => $row->revision, 'state' => $row->state];
 
         return [
             'root' => $root->id, 'tree' => $tree, 'locales' => array_values(array_unique(['en', 'fr', ...$locales, $locale])),

@@ -107,7 +107,7 @@ export default function Curriculum({
                     </div>
                     <SplitPane
                         id="learning-curriculum"
-                        defaultSize={36}
+                        defaultSize={29}
                         collapsibleStart
                         startLabel={t('Course structure')}
                         endLabel={t('Content')}

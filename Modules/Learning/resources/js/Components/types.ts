@@ -1,9 +1,16 @@
 export type Organization = { id: number; name: string; slug: string };
 export type Kind = 'programme' | 'course' | 'module' | 'unit' | 'lesson';
+export type TeachingContent = {
+    format: 'plain' | 'rich';
+    outcomes: { level: string; text: string }[];
+    activities: { stage: string; minutes: number; text: string }[];
+    resources: { kind: string; title: string; url: string }[];
+};
 export type Translation = {
     locale: string;
     title: string;
     notes: string;
+    content: TeachingContent | null;
     revision: number;
     state: string;
 };

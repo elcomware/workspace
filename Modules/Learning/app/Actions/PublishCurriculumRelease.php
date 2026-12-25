@@ -36,7 +36,7 @@ final readonly class PublishCurriculumRelease
             $sourceLocales = array_map(fn (CurriculumNode $node): string => $node->source_locale, $nodes);
             $requiredLocales = array_values(array_unique([...$locales, ...$sourceLocales]));
             $translations = CurriculumTranslation::query()->where('organization_id', $organization->id)->whereIn('node_id', $ids)->whereIn('locale', $requiredLocales);
-            $size = (clone $translations)->selectRaw('COALESCE(SUM(LENGTH(title) + LENGTH(notes)), 0) AS total')->value('total');
+            $size = (clone $translations)->selectRaw('COALESCE(SUM(LENGTH(title) + LENGTH(notes) + COALESCE(LENGTH(CAST(content AS TEXT)), 0)), 0) AS total')->value('total');
             if ((int) $size > 500000) {
                 $this->authority->invalid('curriculum', 'This release exceeds the content limit.');
             }
@@ -63,6 +63,9 @@ final readonly class PublishCurriculumRelease
                         'title' => $translation->title,
                         'notes' => $translation->notes,
                     ];
+                    if ($translation->content !== null) {
+                        $versions[$locale]['content'] = $translation->content;
+                    }
                 }
                 $snapshot[] = [
                     'id' => $node->id, 'parent_id' => $node->id === $rootId ? null : $node->parent_id,

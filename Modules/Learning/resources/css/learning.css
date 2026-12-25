@@ -187,3 +187,40 @@
     white-space: normal;
     overflow-wrap: anywhere;
 }
+
+.learning-plan-row {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+}
+.learning-plan-activity {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.65rem;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+}
+.learning-duration {
+    max-width: 8rem;
+}
+.learning-hint {
+    margin: 0;
+    color: var(--quiet);
+}
+@media (max-width: 600px) {
+    .learning-plan-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .learning-plan-row > :first-child {
+        grid-column: 1 / -1;
+    }
+}
+.learning-form > h3 {
+    margin: 0.45rem 0 0;
+}
+.learning-plan-row .vc-combobox {
+    min-width: 0;
+}

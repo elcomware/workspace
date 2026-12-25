@@ -1,12 +1,15 @@
 import { Button } from '@/components/design-system/Button';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
+import { RichEditor, RichText } from '@/components/design-system/RichEditor';
+import { escaped } from '@/components/design-system/documentMarkup';
+import { TeachingPlan, LessonResources, TeachingSummary } from './TeachingPlan';
 import { Panel } from '@/components/design-system/Panel';
 import { TabList } from '@/components/design-system/TabList';
 import { useT } from '@/lib/i18n';
 import { router, useForm } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { kindLabels, stateLabels } from './labels';
-import type { Selected } from './types';
+import type { Selected, TeachingContent } from './types';
 
 export function TranslationEditor({
     selected,
@@ -22,11 +25,20 @@ export function TranslationEditor({
     const { t } = useT();
     const titleId = useId(),
         notesId = useId();
-    const [tab, setTab] = useState<'content' | 'translation'>('content');
+    const [tab, setTab] = useState<
+        'content' | 'teaching' | 'resources' | 'translation'
+    >('content');
+    const emptyContent: TeachingContent = {
+        format: 'plain',
+        outcomes: [],
+        activities: [],
+        resources: [],
+    };
     const form = useForm({
         locale,
         title: selected.translation?.title ?? '',
         notes: selected.translation?.notes ?? '',
+        content: selected.translation?.content ?? emptyContent,
         revision: selected.translation?.revision ?? 0,
     });
     const [pending, setPending] = useState<string | null>(null);
@@ -63,6 +75,26 @@ export function TranslationEditor({
         current &&
         ['draft', 'reviewed'].includes(current.state) &&
         !form.isDirty;
+    const saveDraft = () =>
+        form.put(base + '/nodes/' + selected.id + '/translation', {
+            preserveScroll: true,
+        });
+    const errors = Object.values(form.errors).map((error, i) => (
+        <p key={i} role="alert">
+            {error}
+        </p>
+    ));
+    const detailActions = (
+        <div className="learning-actions">
+            <Button
+                variant="primary"
+                loading={form.processing}
+                onClick={saveDraft}
+            >
+                {t('Save draft')}
+            </Button>
+        </div>
+    );
     return (
         <div className="ew-tab-frame">
             {pending && (
@@ -107,6 +139,16 @@ export function TranslationEditor({
                         id: 'content',
                         label: t('Content'),
                         panelId: 'learning-content',
+                    },
+                    {
+                        id: 'teaching',
+                        label: t('Teaching plan'),
+                        panelId: 'learning-teaching',
+                    },
+                    {
+                        id: 'resources',
+                        label: t('Resources'),
+                        panelId: 'learning-resources',
                     },
                     {
                         id: 'translation',
@@ -154,18 +196,55 @@ export function TranslationEditor({
                             />
                         </div>
                         <div className="learning-field">
-                            <label htmlFor={notesId}>
-                                {t('Learning notes')}
-                            </label>
-                            <textarea
-                                id={notesId}
-                                rows={12}
-                                value={form.data.notes}
-                                onChange={(e) =>
-                                    form.setData('notes', e.target.value)
-                                }
-                                maxLength={16000}
-                            />
+                            {form.data.content.format === 'plain' && (
+                                <label htmlFor={notesId}>
+                                    {t('Learning notes')}
+                                </label>
+                            )}
+                            {form.data.content.format === 'rich' ? (
+                                <RichEditor
+                                    label={t('Learning notes')}
+                                    value={form.data.notes}
+                                    maxLength={16000}
+                                    onChange={(notes) =>
+                                        form.setData('notes', notes)
+                                    }
+                                />
+                            ) : (
+                                <>
+                                    <textarea
+                                        id={notesId}
+                                        rows={12}
+                                        value={form.data.notes}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'notes',
+                                                e.target.value,
+                                            )
+                                        }
+                                        maxLength={16000}
+                                    />
+                                    <div>
+                                        <Button
+                                            size="sm"
+                                            onClick={() =>
+                                                form.setData({
+                                                    ...form.data,
+                                                    notes: escaped(
+                                                        form.data.notes,
+                                                    ),
+                                                    content: {
+                                                        ...form.data.content,
+                                                        format: 'rich',
+                                                    },
+                                                })
+                                            }
+                                        >
+                                            {t('Use rich text')}
+                                        </Button>
+                                    </div>
+                                </>
+                            )}
                         </div>
                         {Object.values(form.errors).map((error, i) => (
                             <p key={i} role="alert">
@@ -206,6 +285,38 @@ export function TranslationEditor({
             <div
                 className="ew-tab-panel"
                 role="tabpanel"
+                id="learning-teaching"
+                aria-labelledby="learning-editor-tabs-tab-teaching"
+                hidden={tab !== 'teaching'}
+            >
+                <Panel title={t('Teaching plan')}>
+                    <TeachingPlan
+                        content={form.data.content}
+                        onChange={(content) => form.setData('content', content)}
+                    />
+                    {errors}
+                    {detailActions}
+                </Panel>
+            </div>
+            <div
+                className="ew-tab-panel"
+                role="tabpanel"
+                id="learning-resources"
+                aria-labelledby="learning-editor-tabs-tab-resources"
+                hidden={tab !== 'resources'}
+            >
+                <Panel title={t('Resources')}>
+                    <LessonResources
+                        content={form.data.content}
+                        onChange={(content) => form.setData('content', content)}
+                    />
+                    {errors}
+                    {detailActions}
+                </Panel>
+            </div>
+            <div
+                className="ew-tab-panel"
+                role="tabpanel"
                 id="learning-translation"
                 aria-labelledby="learning-editor-tabs-tab-translation"
                 hidden={tab !== 'translation'}
@@ -240,7 +351,16 @@ export function TranslationEditor({
                                     {selected.sourceLocale.toUpperCase()}
                                 </strong>
                                 <h3>{selected.source.title}</h3>
-                                <p>{selected.source.notes}</p>
+                                {selected.source.content?.format === 'rich' ? (
+                                    <RichText value={selected.source.notes} />
+                                ) : (
+                                    <p>{selected.source.notes}</p>
+                                )}
+                                {selected.source.content && (
+                                    <TeachingSummary
+                                        content={selected.source.content}
+                                    />
+                                )}
                             </div>
                             <div className="learning-source" lang={locale}>
                                 <strong>
@@ -249,7 +369,16 @@ export function TranslationEditor({
                                 <h3>
                                     {current?.title ?? t('Missing translation')}
                                 </h3>
-                                <p>{current?.notes}</p>
+                                {current?.content?.format === 'rich' ? (
+                                    <RichText value={current.notes} />
+                                ) : (
+                                    <p>{current?.notes}</p>
+                                )}
+                                {current?.content && (
+                                    <TeachingSummary
+                                        content={current.content}
+                                    />
+                                )}
                                 <Button
                                     size="sm"
                                     onClick={() => setTab('content')}
@@ -268,6 +397,9 @@ export function TranslationEditor({
                                         revision: current?.revision ?? 0,
                                         title: selected.source!.title,
                                         notes: selected.source!.notes,
+                                        content:
+                                            selected.source!.content ??
+                                            emptyContent,
                                     });
                                     setTab('content');
                                 }}
