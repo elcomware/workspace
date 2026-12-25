@@ -496,7 +496,10 @@ export function InitiativesSection({
                     onRequestClose={() => setCreateOpen(false)}
                 >
                     <header className="dir-dialog-head">
-                        <h2>{t('New initiative')}</h2>
+                        <h2 className="ew-modal-title">
+                            <Rocket size={18} aria-hidden />
+                            {t('New initiative')}
+                        </h2>
                         <Button
                             variant="icon"
                             size="sm"

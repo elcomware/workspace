@@ -185,3 +185,14 @@ html .ew-native-dialog:modal {
     width: min(36rem, calc(100vw - 1.5rem));
     border: 0;
 }
+
+/* Meaningful feature icons share the heading's compact baseline. */
+.ew-native-dialog .ew-modal-title {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.ew-native-dialog .ew-modal-title > svg {
+    flex: none;
+    color: var(--brand-accent-text);
+}

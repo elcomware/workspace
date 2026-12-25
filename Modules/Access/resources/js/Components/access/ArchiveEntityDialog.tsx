@@ -1,6 +1,6 @@
 import { useT } from '@/lib/i18n';
 import { router } from '@inertiajs/react';
-import { X } from 'lucide-react';
+import { Archive, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
@@ -50,7 +50,10 @@ export function ArchiveEntityDialog({
             }}
         >
             <header className="le-dialog-head">
-                <h2>{t('Archive :name?', { name: target.name })}</h2>
+                <h2 className="ew-modal-title">
+                    <Archive size={18} aria-hidden />
+                    {t('Archive :name?', { name: target.name })}
+                </h2>
                 <Button
                     variant="icon"
                     size="sm"

@@ -591,7 +591,10 @@ export function ReviewsSection({
                     onRequestClose={() => setModalOpen(false)}
                 >
                     <header className="dir-dialog-head">
-                        <h2>{t('Schedule strategy review')}</h2>
+                        <h2 className="ew-modal-title">
+                            <CalendarCheck2 size={18} aria-hidden />
+                            {t('Schedule strategy review')}
+                        </h2>
                         <Button
                             variant="icon"
                             size="sm"

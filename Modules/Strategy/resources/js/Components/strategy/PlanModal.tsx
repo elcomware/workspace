@@ -1,9 +1,10 @@
 import { router } from '@inertiajs/react';
-import { X } from 'lucide-react';
+import { Compass, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { Combobox } from '@/components/design-system/Controls';
+import { useT } from '@/lib/i18n';
 import type { PlanInfo } from './types';
 
 export function PlanModal({
@@ -19,6 +20,7 @@ export function PlanModal({
     choices: string[];
     onClose: () => void;
 }) {
+    const { t } = useT();
     const [name, setName] = useState(plan?.name ?? '');
     const [approach, setApproach] = useState(
         plan?.approach ?? choices[0] ?? 'Differentiation',
@@ -77,42 +79,45 @@ export function PlanModal({
     return (
         <NativeModalFrame
             className="dir-dialog"
-            aria-label={plan ? 'Edit strategic plan' : 'New strategic plan'}
+            aria-label={plan ? t('Edit strategic plan') : t('New plan')}
             onRequestClose={() => {
                 if (!busy) onClose();
             }}
         >
             <header className="dir-dialog-head">
-                <h2>{plan ? 'Edit strategic plan' : 'New strategic plan'}</h2>
+                <h2 className="ew-modal-title">
+                    <Compass size={18} aria-hidden />
+                    {plan ? t('Edit strategic plan') : t('New plan')}
+                </h2>
                 <Button
                     variant="icon"
                     size="sm"
-                    aria-label="Close"
+                    aria-label={t('Close')}
                     onClick={onClose}
+                    disabled={busy}
                 >
                     <X size={15} />
                 </Button>
             </header>
             <form className="dir-form" onSubmit={submit}>
                 <label className="dir-field">
-                    Plan name
+                    {t('Plan name')}
                     <input
                         className="dir-input"
                         required
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="Better work for institutions"
                     />
                 </label>
                 <div className="dir-form-row">
                     <div className="dir-field">
-                        <span>Strategic approach</span>
+                        <span>{t('Strategic approach')}</span>
                         <Combobox
-                            label="Strategic approach"
+                            label={t('Strategic approach')}
                             value={approach}
                             options={choices.map((c) => ({
                                 value: c,
-                                label: c,
+                                label: t(c),
                             }))}
                             onChange={setApproach}
                         />
@@ -120,7 +125,7 @@ export function PlanModal({
                     {!plan && (
                         <>
                             <label className="dir-field">
-                                Start year
+                                {t('Start year')}
                                 <input
                                     className="dir-input"
                                     type="number"
@@ -132,7 +137,7 @@ export function PlanModal({
                                 />
                             </label>
                             <label className="dir-field">
-                                End year
+                                {t('End year')}
                                 <input
                                     className="dir-input"
                                     type="number"
@@ -147,7 +152,7 @@ export function PlanModal({
                     )}
                 </div>
                 <label className="dir-field">
-                    Strategic intent
+                    {t('Strategic intent')}
                     <textarea
                         className="dir-textarea"
                         rows={2}
@@ -157,7 +162,7 @@ export function PlanModal({
                     />
                 </label>
                 <label className="dir-field">
-                    Mission
+                    {t('Mission')}
                     <textarea
                         className="dir-textarea"
                         rows={2}
@@ -166,7 +171,7 @@ export function PlanModal({
                     />
                 </label>
                 <label className="dir-field">
-                    Vision
+                    {t('Vision')}
                     <textarea
                         className="dir-textarea"
                         rows={2}
@@ -175,7 +180,7 @@ export function PlanModal({
                     />
                 </label>
                 <label className="dir-field">
-                    Core values (one per line)
+                    {t('Core values (one per line)')}
                     <textarea
                         className="dir-textarea"
                         rows={3}
@@ -184,9 +189,11 @@ export function PlanModal({
                     />
                 </label>
                 <footer className="dir-dialog-foot">
-                    <Button onClick={onClose}>Cancel</Button>
+                    <Button onClick={onClose} disabled={busy}>
+                        {t('Cancel')}
+                    </Button>
                     <Button type="submit" variant="primary" loading={busy}>
-                        {plan ? 'Save plan' : 'Create plan'}
+                        {plan ? t('Save plan') : t('Create plan')}
                     </Button>
                 </footer>
             </form>

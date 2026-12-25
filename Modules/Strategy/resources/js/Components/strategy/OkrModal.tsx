@@ -1,10 +1,16 @@
 import { router } from '@inertiajs/react';
-import { X } from 'lucide-react';
+import { Target, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { Combobox, MemberPicker } from '@/components/design-system/Controls';
-import type { DirectionData, DirectionObjective, PlanInfo } from './types';
+import { useT } from '@/lib/i18n';
+import {
+    perspectiveLabel,
+    type DirectionData,
+    type DirectionObjective,
+    type PlanInfo,
+} from './types';
 
 export function OkrModal({
     open,
@@ -21,6 +27,7 @@ export function OkrModal({
     base: string;
     onClose: () => void;
 }) {
+    const { t } = useT();
     const [title, setTitle] = useState('');
     const [desc, setDesc] = useState('');
     const [perspId, setPerspId] = useState('');
@@ -88,15 +95,18 @@ export function OkrModal({
     return (
         <NativeModalFrame
             className="dir-dialog"
-            aria-label={editing ? 'Edit objective' : 'New objective'}
+            aria-label={editing ? t('Edit objective') : t('New objective')}
             onRequestClose={onClose}
         >
             <header className="dir-dialog-head">
-                <h2>{editing ? 'Edit objective' : 'New objective'}</h2>
+                <h2 className="ew-modal-title">
+                    <Target size={18} aria-hidden />
+                    {editing ? t('Edit objective') : t('New objective')}
+                </h2>
                 <Button
                     variant="icon"
                     size="sm"
-                    aria-label="Close"
+                    aria-label={t('Close')}
                     onClick={onClose}
                 >
                     <X size={15} />
@@ -104,7 +114,7 @@ export function OkrModal({
             </header>
             <form className="dir-form" onSubmit={submit}>
                 <label className="dir-field">
-                    Title
+                    {t('Title')}
                     <input
                         className="dir-input"
                         required
@@ -113,7 +123,7 @@ export function OkrModal({
                     />
                 </label>
                 <label className="dir-field">
-                    Description
+                    {t('Description')}
                     <textarea
                         className="dir-textarea"
                         rows={2}
@@ -123,21 +133,21 @@ export function OkrModal({
                 </label>
                 <div className="dir-form-row">
                     <div className="dir-field">
-                        <span>Perspective</span>
+                        <span>{t('Perspective')}</span>
                         <Combobox
-                            label="Perspective"
+                            label={t('Perspective')}
                             value={perspId}
                             options={data.perspectives.map((p) => ({
                                 value: String(p.id),
-                                label: p.name,
+                                label: perspectiveLabel(p.code, p.name, t),
                             }))}
                             onChange={setPerspId}
                         />
                     </div>
                     <div className="dir-field">
-                        <span>Business unit</span>
+                        <span>{t('Business unit')}</span>
                         <Combobox
-                            label="Business unit"
+                            label={t('Business unit')}
                             value={unitId}
                             options={data.unitTree.map((u) => ({
                                 value: String(u.id),
@@ -149,23 +159,23 @@ export function OkrModal({
                 </div>
                 <div className="dir-form-row">
                     <div className="dir-field">
-                        <span>Owner</span>
+                        <span>{t('Owner')}</span>
                         <MemberPicker
-                            label="Owner"
+                            label={t('Owner')}
                             value={ownerId}
                             members={data.members}
                             onChange={setOwnerId}
                         />
                     </div>
                     <div className="dir-field">
-                        <span>Level</span>
+                        <span>{t('Level')}</span>
                         <Combobox
-                            label="Level"
+                            label={t('Level')}
                             value={level}
                             options={[
-                                { value: 'company', label: 'Company' },
-                                { value: 'unit', label: 'Business unit' },
-                                { value: 'team', label: 'Team' },
+                                { value: 'company', label: t('Company') },
+                                { value: 'unit', label: t('Business unit') },
+                                { value: 'team', label: t('Team') },
                             ]}
                             onChange={setLevel}
                         />
@@ -173,12 +183,12 @@ export function OkrModal({
                 </div>
                 <div className="dir-form-row">
                     <div className="dir-field">
-                        <span>Aligns under</span>
+                        <span>{t('Aligns under')}</span>
                         <Combobox
-                            label="Parent objective"
+                            label={t('Parent objective')}
                             value={parentId}
                             options={[
-                                { value: '', label: 'None (top level)' },
+                                { value: '', label: t('None (top level)') },
                                 ...data.objectives
                                     .filter((o) => o.id !== editing?.id)
                                     .map((o) => ({
@@ -190,7 +200,7 @@ export function OkrModal({
                         />
                     </div>
                     <label className="dir-field">
-                        Period
+                        {t('Period')}
                         <input
                             className="dir-input"
                             value={period}
@@ -200,7 +210,7 @@ export function OkrModal({
                 </div>
                 {level === 'team' && (
                     <label className="dir-field">
-                        Team name
+                        {t('Team name')}
                         <input
                             className="dir-input"
                             value={teamName}
@@ -209,9 +219,9 @@ export function OkrModal({
                     </label>
                 )}
                 <footer className="dir-dialog-foot">
-                    <Button onClick={onClose}>Cancel</Button>
+                    <Button onClick={onClose}>{t('Cancel')}</Button>
                     <Button type="submit" variant="primary">
-                        {editing ? 'Save objective' : 'Create objective'}
+                        {editing ? t('Save objective') : t('Create objective')}
                     </Button>
                 </footer>
             </form>

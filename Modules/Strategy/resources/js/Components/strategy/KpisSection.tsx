@@ -474,7 +474,10 @@ export function KpisSection({
                     onRequestClose={() => setCsvOpen(false)}
                 >
                     <header className="dir-dialog-head">
-                        <h2>{t('Import indicator readings')}</h2>
+                        <h2 className="ew-modal-title">
+                            <Upload size={18} aria-hidden />
+                            {t('Import indicator readings')}
+                        </h2>
                         <Button
                             variant="icon"
                             size="sm"

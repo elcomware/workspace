@@ -809,7 +809,10 @@ export function StrategyMapSection({
                     onRequestClose={() => setLinkOpen(false)}
                 >
                     <header className="dir-dialog-head">
-                        <h2>{t('Cause and effect links')}</h2>
+                        <h2 className="ew-modal-title">
+                            <Link2 size={18} aria-hidden />
+                            {t('Cause and effect links')}
+                        </h2>
                         <Button
                             variant="icon"
                             size="sm"
