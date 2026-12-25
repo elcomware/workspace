@@ -10,6 +10,7 @@ import {
 } from '../../Components/AssessmentEditor';
 import type { Organization } from '../../Components/types';
 import '@Modules/Learning/resources/css/learning.css';
+import '@Modules/Learning/resources/css/learning-assessment-workbench.css';
 type Row = {
     id: number;
     title: string;
@@ -41,6 +42,12 @@ export default function Assessments({
                     <ArrowLeft size={15} />
                     {t('Learning')}
                 </Link>
+                {(selected || creation) && (
+                    <Link className="learning-link" href={base}>
+                        <ClipboardCheck size={15} />
+                        {t('Assessments')}
+                    </Link>
+                )}
                 <span className="learning-spacer" />
                 <Link
                     className="learning-link"
@@ -49,77 +56,89 @@ export default function Assessments({
                     {t('Programmes & courses')} <ArrowRight size={15} />
                 </Link>
             </div>
-            <div className="learning-assessment-columns">
-                <Panel
-                    title={
-                        <span className="learning-card-title">
-                            <ClipboardCheck size={18} />
-                            {t('Assessments')}
-                        </span>
-                    }
-                >
-                    {assessments.rows.length === 0 ? (
-                        <p>{t('No assessments yet.')}</p>
-                    ) : (
-                        <ul className="learning-offering-list">
-                            {assessments.rows.map((row) => (
-                                <li key={row.id}>
-                                    <Link
-                                        className={
-                                            selected?.id === row.id
-                                                ? 'is-selected'
-                                                : ''
-                                        }
-                                        href={base + '?assessment=' + row.id}
-                                    >
-                                        <strong>
-                                            {row.title ||
-                                                t('Untitled assessment')}
-                                        </strong>
-                                        <small>
-                                            {t(
-                                                row.kind === 'diagnostic'
-                                                    ? 'Diagnostic assessment'
-                                                    : row.kind === 'formative'
-                                                      ? 'Formative assessment'
-                                                      : 'Summative assessment',
-                                            )}{' '}
-                                            ·{' '}
-                                            {t(
-                                                row.state === 'published'
-                                                    ? 'Published'
-                                                    : 'Draft',
-                                            )}
-                                        </small>
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    <div className="learning-actions">
-                        <Button
-                            size="sm"
-                            disabled={assessments.page <= 1}
-                            onClick={() =>
-                                router.get(base, { page: assessments.page - 1 })
-                            }
-                        >
-                            {t('Previous')}
-                        </Button>
-                        <small>
-                            {assessments.page} / {assessments.lastPage}
-                        </small>
-                        <Button
-                            size="sm"
-                            disabled={assessments.page >= assessments.lastPage}
-                            onClick={() =>
-                                router.get(base, { page: assessments.page + 1 })
-                            }
-                        >
-                            {t('Next')}
-                        </Button>
-                    </div>
-                </Panel>
+            <div
+                className={
+                    selected || creation
+                        ? 'learning-assessment-open'
+                        : 'learning-assessment-columns'
+                }
+            >
+                {!(selected || creation) && (
+                    <Panel
+                        title={
+                            <span className="learning-card-title">
+                                <ClipboardCheck size={18} />
+                                {t('Assessments')}
+                            </span>
+                        }
+                    >
+                        {assessments.rows.length === 0 ? (
+                            <p>{t('No assessments yet.')}</p>
+                        ) : (
+                            <ul className="learning-offering-list">
+                                {assessments.rows.map((row) => (
+                                    <li key={row.id}>
+                                        <Link
+                                            href={
+                                                base + '?assessment=' + row.id
+                                            }
+                                        >
+                                            <strong>
+                                                {row.title ||
+                                                    t('Untitled assessment')}
+                                            </strong>
+                                            <small>
+                                                {t(
+                                                    row.kind === 'diagnostic'
+                                                        ? 'Diagnostic assessment'
+                                                        : row.kind ===
+                                                            'formative'
+                                                          ? 'Formative assessment'
+                                                          : 'Summative assessment',
+                                                )}{' '}
+                                                ·{' '}
+                                                {t(
+                                                    row.state === 'published'
+                                                        ? 'Published'
+                                                        : 'Draft',
+                                                )}
+                                            </small>
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        <div className="learning-actions">
+                            <Button
+                                size="sm"
+                                disabled={assessments.page <= 1}
+                                onClick={() =>
+                                    router.get(base, {
+                                        page: assessments.page - 1,
+                                    })
+                                }
+                            >
+                                {t('Previous')}
+                            </Button>
+                            <small>
+                                {assessments.page} / {assessments.lastPage}
+                            </small>
+                            <Button
+                                size="sm"
+                                disabled={
+                                    assessments.page >= assessments.lastPage
+                                }
+                                onClick={() =>
+                                    router.get(base, {
+                                        page: assessments.page + 1,
+                                    })
+                                }
+                            >
+                                {t('Next')}
+                            </Button>
+                        </div>
+                    </Panel>
+                )}
                 {selected || creation ? (
                     creation?.locked ? (
                         <Panel title={creation.title}>

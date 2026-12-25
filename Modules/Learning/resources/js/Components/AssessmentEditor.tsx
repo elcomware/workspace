@@ -6,7 +6,20 @@ import { Combobox } from '@/components/design-system/Controls';
 import { TabList } from '@/components/design-system/TabList';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { useT, msg } from '@/lib/i18n';
-import { Plus, Trash2, CheckCircle2, LibraryBig, Search } from 'lucide-react';
+import {
+    Plus,
+    Trash2,
+    CheckCircle2,
+    LibraryBig,
+    Search,
+    ChevronLeft,
+    ChevronRight,
+    FolderOpen,
+    ClipboardCheck,
+    Target,
+    Scale,
+    Eye,
+} from 'lucide-react';
 
 type Localized = Record<string, string>;
 type Choice = { id: string; labels: Localized };
@@ -240,7 +253,11 @@ function QuestionEditor({
                 <div className="learning-form">
                     <small>{t('Select the correct answer or answers.')}</small>
                     {q.choices.map((c) => (
-                        <div className="learning-choice-row" key={c.id}>
+                        <div
+                            className="learning-choice-row"
+                            data-correct={q.correct.includes(c.id)}
+                            key={c.id}
+                        >
                             <input
                                 aria-label={t('Correct answer') + ' ' + c.id}
                                 type={
@@ -626,13 +643,15 @@ export function AssessmentEditor({
     const { t } = useT();
     const locales = draft?.locales ?? creation!.locales;
     const [locale, setLocale] = useState(locales[0]),
-        [tab, setTab] = useState<'questions' | 'policy' | 'translation'>(
-            'questions',
-        ),
+        [tab, setTab] = useState<
+            'questions' | 'policy' | 'rubric' | 'preview' | 'translation'
+        >('questions'),
         [publish, setPublish] = useState(false),
         [publishError, setPublishError] = useState(''),
         [leave, setLeave] = useState<string | null>(null),
-        [bankSection, setBankSection] = useState<number | null>(null);
+        [bankSection, setBankSection] = useState<number | null>(null),
+        [questionId, setQuestionId] = useState<string | null>(null),
+        [query, setQuery] = useState('');
     const allow = useRef(false);
     const form = useForm({
         release: draft?.releaseId ?? creation!.releaseId,
@@ -643,6 +662,26 @@ export function AssessmentEditor({
     });
     const d = form.data.definition,
         readonly = draft?.state === 'published' || creation?.locked === true;
+    const questions = d.sections.flatMap((section, sectionIndex) =>
+        section.questions.map((q, questionIndex) => ({
+            q,
+            section,
+            sectionIndex,
+            questionIndex,
+        })),
+    );
+    const selected =
+        questions.find((row) => row.q.id === questionId) ?? questions[0];
+    const position = selected ? questions.indexOf(selected) : -1;
+    const matching = (q: Question) =>
+        !query.trim() ||
+        (q.prompts[locale] ?? '')
+            .toLocaleLowerCase()
+            .includes(query.trim().toLocaleLowerCase()) ||
+        q.id.toLowerCase().includes(query.trim().toLowerCase());
+    const select = (index: number) => {
+        if (questions[index]) setQuestionId(questions[index].q.id);
+    };
     const update = (definition: Definition) =>
         form.setData('definition', definition);
     const changeSection = (index: number, section: Section) =>
@@ -693,7 +732,7 @@ export function AssessmentEditor({
         ]),
     ];
     return (
-        <div className="ew-tab-frame">
+        <div className="ew-tab-frame learning-assessment-editor">
             {leave && (
                 <NativeModalFrame
                     className="learning-modal"
@@ -758,6 +797,7 @@ export function AssessmentEditor({
                             ...section,
                             questions: [...section.questions, copied],
                         });
+                        setQuestionId(copied.id);
                         setBankSection(null);
                     }}
                 />
@@ -803,6 +843,42 @@ export function AssessmentEditor({
                     </div>
                 </NativeModalFrame>
             )}
+            <div className="learning-toolbar learning-assessment-tools">
+                <span className="v-icon-tile tone-warning">
+                    <ClipboardCheck size={24} />
+                </span>
+                <span className="learning-assessment-title">
+                    <strong>
+                        {d.titles[locale] || t('Untitled assessment')}
+                    </strong>
+                    <small>
+                        {t(kinds[d.kind])} · {questions.length} {t('Questions')}
+                    </small>
+                </span>
+                <span className="learning-spacer" />
+                <Combobox
+                    label={t('Content language')}
+                    value={locale}
+                    options={locales.map((value) => ({
+                        value,
+                        label: value.toUpperCase(),
+                    }))}
+                    onChange={setLocale}
+                />
+                {readonly && (
+                    <small>
+                        <CheckCircle2 size={14} />{' '}
+                        {draft?.state === 'published'
+                            ? t('Published')
+                            : t('Release already in use')}
+                    </small>
+                )}
+                {!readonly && (
+                    <span className="learning-assessment-status">
+                        {t('Draft')}
+                    </span>
+                )}
+            </div>
             <TabList
                 id="assessment-editor-tabs"
                 label={t('Assessment sections')}
@@ -817,8 +893,18 @@ export function AssessmentEditor({
                     },
                     {
                         id: 'policy',
-                        label: t('Assessment policy'),
+                        label: t('Settings'),
                         panelId: 'assessment-policy',
+                    },
+                    {
+                        id: 'rubric',
+                        label: t('Marking rubric'),
+                        panelId: 'assessment-rubric',
+                    },
+                    {
+                        id: 'preview',
+                        label: t('Preview'),
+                        panelId: 'assessment-preview',
                     },
                     {
                         id: 'translation',
@@ -827,26 +913,6 @@ export function AssessmentEditor({
                     },
                 ]}
             />
-            <div className="learning-toolbar learning-assessment-tools">
-                <Combobox
-                    label={t('Content language')}
-                    value={locale}
-                    options={locales.map((value) => ({
-                        value,
-                        label: value.toUpperCase(),
-                    }))}
-                    onChange={setLocale}
-                />
-                <span className="learning-spacer" />
-                {readonly && (
-                    <small>
-                        <CheckCircle2 size={14} />{' '}
-                        {draft?.state === 'published'
-                            ? t('Published')
-                            : t('Release already in use')}
-                    </small>
-                )}
-            </div>
             <div
                 className="ew-tab-panel"
                 role="tabpanel"
@@ -854,7 +920,496 @@ export function AssessmentEditor({
                 aria-labelledby="assessment-editor-tabs-tab-questions"
                 hidden={tab !== 'questions'}
             >
-                <Panel title={t('Questions')}>
+                <div className="learning-assessment-workbench">
+                    <Panel
+                        className="learning-assessment-outline"
+                        title={
+                            <span className="learning-card-title">
+                                <LibraryBig size={18} />
+                                {t('Questions')}{' '}
+                                <small>{questions.length}</small>
+                            </span>
+                        }
+                    >
+                        <div className="learning-form">
+                            <input
+                                type="search"
+                                aria-label={t('Search questions')}
+                                placeholder={t('Search questions')}
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                            />
+                            <div className="learning-toolbar">
+                                <small>
+                                    {t('Sections')} ·{' '}
+                                    {percent(weightTotal(d.sections))}
+                                </small>
+                                <Button
+                                    size="sm"
+                                    disabled={readonly}
+                                    onClick={() =>
+                                        update({
+                                            ...d,
+                                            sections: equal(d.sections),
+                                        })
+                                    }
+                                >
+                                    {t('Equal weights')}
+                                </Button>
+                            </div>
+                            <div className="learning-question-outline">
+                                {!questions.some((row) => matching(row.q)) && (
+                                    <p className="learning-hint">
+                                        {t('No matching items')}
+                                    </p>
+                                )}
+                                {d.sections.map((section, index) => (
+                                    <details
+                                        className="learning-question-section"
+                                        key={section.id}
+                                        open
+                                    >
+                                        <summary>
+                                            <FolderOpen size={16} />
+                                            <strong>
+                                                {section.titles[locale] ||
+                                                    t('Section') +
+                                                        ' ' +
+                                                        (index + 1)}
+                                            </strong>
+                                            <small>
+                                                {section.questions.length} ·{' '}
+                                                {percent(section.weight)}
+                                            </small>
+                                        </summary>
+                                        {section.questions
+                                            .filter(matching)
+                                            .map((q) => (
+                                                <button
+                                                    type="button"
+                                                    className="learning-question-link"
+                                                    key={q.id}
+                                                    aria-current={
+                                                        selected?.q.id === q.id
+                                                            ? 'true'
+                                                            : undefined
+                                                    }
+                                                    onClick={() =>
+                                                        setQuestionId(q.id)
+                                                    }
+                                                >
+                                                    <ClipboardCheck size={15} />
+                                                    <span>
+                                                        {q.prompts[locale] ||
+                                                            t(
+                                                                'Question prompt',
+                                                            )}
+                                                    </span>
+                                                    <small>
+                                                        {percent(q.weight)}
+                                                    </small>
+                                                </button>
+                                            ))}
+                                    </details>
+                                ))}
+                            </div>
+                            <div className="learning-actions">
+                                <Button
+                                    size="sm"
+                                    disabled={
+                                        readonly ||
+                                        d.sections.length >= 20 ||
+                                        questions.length >= 100
+                                    }
+                                    onClick={() => {
+                                        const id = newId(
+                                            'q',
+                                            questions.map((row) => row.q.id),
+                                        );
+                                        update({
+                                            ...d,
+                                            sections: [
+                                                ...d.sections,
+                                                {
+                                                    id: newId(
+                                                        's',
+                                                        d.sections.map(
+                                                            (s) => s.id,
+                                                        ),
+                                                    ),
+                                                    weight: 0,
+                                                    titles: local(locales),
+                                                    questions: [
+                                                        newQuestion(
+                                                            id,
+                                                            locales,
+                                                            10000,
+                                                        ),
+                                                    ],
+                                                },
+                                            ],
+                                        });
+                                        setQuestionId(id);
+                                    }}
+                                >
+                                    <Plus size={15} />
+                                    {t('Add section')}
+                                </Button>
+                            </div>
+                        </div>
+                    </Panel>
+                    <Panel
+                        className="learning-assessment-question-panel"
+                        title={
+                            <span className="learning-card-title">
+                                <ClipboardCheck size={18} />
+                                {t('Question')} {position + 1} /{' '}
+                                {questions.length}
+                            </span>
+                        }
+                        actions={
+                            <div className="learning-toolbar">
+                                <Button
+                                    variant="icon"
+                                    aria-label={t('Previous question')}
+                                    disabled={position <= 0}
+                                    onClick={() => select(position - 1)}
+                                >
+                                    <ChevronLeft size={17} />
+                                </Button>
+                                <Button
+                                    variant="icon"
+                                    aria-label={t('Next question')}
+                                    disabled={position >= questions.length - 1}
+                                    onClick={() => select(position + 1)}
+                                >
+                                    <ChevronRight size={17} />
+                                </Button>
+                            </div>
+                        }
+                    >
+                        {selected && (
+                            <fieldset
+                                className="learning-form learning-assessment-fieldset"
+                                disabled={readonly}
+                            >
+                                <div className="learning-assessment-section-edit">
+                                    <label>
+                                        {t('Section title')}
+                                        <input
+                                            aria-label={t('Section title')}
+                                            maxLength={180}
+                                            value={
+                                                selected.section.titles[
+                                                    locale
+                                                ] ?? ''
+                                            }
+                                            onChange={(e) =>
+                                                changeSection(
+                                                    selected.sectionIndex,
+                                                    {
+                                                        ...selected.section,
+                                                        titles: {
+                                                            ...selected.section
+                                                                .titles,
+                                                            [locale]:
+                                                                e.target.value,
+                                                        },
+                                                    },
+                                                )
+                                            }
+                                        />
+                                    </label>
+                                    <Weight
+                                        label={t('Weight')}
+                                        value={selected.section.weight}
+                                        onChange={(weight) =>
+                                            changeSection(
+                                                selected.sectionIndex,
+                                                { ...selected.section, weight },
+                                            )
+                                        }
+                                    />
+                                    <Button
+                                        variant="icon"
+                                        aria-label={t('Remove section')}
+                                        disabled={d.sections.length === 1}
+                                        onClick={() => {
+                                            update({
+                                                ...d,
+                                                sections: d.sections.filter(
+                                                    (s) =>
+                                                        s.id !==
+                                                        selected.section.id,
+                                                ),
+                                            });
+                                            setQuestionId(null);
+                                        }}
+                                    >
+                                        <Trash2 size={15} />
+                                    </Button>
+                                </div>
+                                <div className="learning-toolbar">
+                                    <small>
+                                        {t('Question weights')} ·{' '}
+                                        {percent(
+                                            weightTotal(
+                                                selected.section.questions,
+                                            ),
+                                        )}
+                                    </small>
+                                    <span className="learning-spacer" />
+                                    <Button
+                                        size="sm"
+                                        onClick={() =>
+                                            changeSection(
+                                                selected.sectionIndex,
+                                                {
+                                                    ...selected.section,
+                                                    questions: equal(
+                                                        selected.section
+                                                            .questions,
+                                                    ),
+                                                },
+                                            )
+                                        }
+                                    >
+                                        {t('Equal weights')}
+                                    </Button>
+                                </div>
+                                <QuestionEditor
+                                    key={selected.q.id}
+                                    q={selected.q}
+                                    locale={locale}
+                                    locales={locales}
+                                    onChange={(q) =>
+                                        changeSection(selected.sectionIndex, {
+                                            ...selected.section,
+                                            questions:
+                                                selected.section.questions.map(
+                                                    (existing) =>
+                                                        existing.id === q.id
+                                                            ? q
+                                                            : existing,
+                                                ),
+                                        })
+                                    }
+                                    canRemove={
+                                        selected.section.questions.length > 1
+                                    }
+                                    remove={() => {
+                                        changeSection(selected.sectionIndex, {
+                                            ...selected.section,
+                                            questions:
+                                                selected.section.questions.filter(
+                                                    (q) =>
+                                                        q.id !== selected.q.id,
+                                                ),
+                                        });
+                                        setQuestionId(null);
+                                    }}
+                                />
+                                <div className="learning-toolbar">
+                                    <Button
+                                        size="sm"
+                                        disabled={questions.length >= 100}
+                                        onClick={() => {
+                                            const id = newId(
+                                                'q',
+                                                questions.map(
+                                                    (row) => row.q.id,
+                                                ),
+                                            );
+                                            changeSection(
+                                                selected.sectionIndex,
+                                                {
+                                                    ...selected.section,
+                                                    questions: [
+                                                        ...selected.section
+                                                            .questions,
+                                                        newQuestion(
+                                                            id,
+                                                            locales,
+                                                            0,
+                                                        ),
+                                                    ],
+                                                },
+                                            );
+                                            setQuestionId(id);
+                                        }}
+                                    >
+                                        <Plus size={15} />
+                                        {t('Add question')}
+                                    </Button>
+                                    <Button
+                                        size="sm"
+                                        disabled={questions.length >= 100}
+                                        onClick={() =>
+                                            setBankSection(
+                                                selected.sectionIndex,
+                                            )
+                                        }
+                                    >
+                                        <LibraryBig size={15} />
+                                        {t('Question bank')}
+                                    </Button>
+                                </div>
+                            </fieldset>
+                        )}
+                    </Panel>
+                    <Panel
+                        className="learning-assessment-inspector"
+                        title={
+                            <span className="learning-card-title">
+                                <Target size={18} />
+                                {t('Assessment details')}
+                            </span>
+                        }
+                    >
+                        <fieldset
+                            className="learning-form learning-assessment-fieldset"
+                            disabled={readonly}
+                        >
+                            <label>
+                                {t('Assessment type')}
+                                <Combobox
+                                    label={t('Assessment type')}
+                                    value={d.kind}
+                                    options={Object.entries(kinds).map(
+                                        ([value, label]) => ({
+                                            value,
+                                            label: t(label),
+                                        }),
+                                    )}
+                                    onChange={(kind) =>
+                                        update({
+                                            ...d,
+                                            kind: kind as Definition['kind'],
+                                        })
+                                    }
+                                />
+                            </label>
+                            <label>
+                                {t('Maximum attempts')}
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={20}
+                                    value={d.max_attempts}
+                                    onChange={(e) =>
+                                        update({
+                                            ...d,
+                                            max_attempts: Number(
+                                                e.target.value,
+                                            ),
+                                        })
+                                    }
+                                />
+                            </label>
+                            <label>
+                                {t('Time limit')} ({t('Minutes')})
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={1440}
+                                    placeholder={t('Unlimited')}
+                                    value={d.time_limit_minutes ?? ''}
+                                    onChange={(e) =>
+                                        update({
+                                            ...d,
+                                            time_limit_minutes:
+                                                e.target.value === ''
+                                                    ? null
+                                                    : Number(e.target.value),
+                                        })
+                                    }
+                                />
+                            </label>
+                            <label>
+                                {t('Pass threshold')} (%)
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={100}
+                                    step={0.01}
+                                    value={
+                                        d.pass_threshold === null
+                                            ? ''
+                                            : d.pass_threshold / 100
+                                    }
+                                    onChange={(e) =>
+                                        update({
+                                            ...d,
+                                            pass_threshold:
+                                                e.target.value === ''
+                                                    ? null
+                                                    : Math.round(
+                                                          Number(
+                                                              e.target.value,
+                                                          ) * 100,
+                                                      ),
+                                        })
+                                    }
+                                />
+                            </label>
+                            <label>
+                                {t('Results release')}
+                                <Combobox
+                                    label={t('Results release')}
+                                    value={d.feedback}
+                                    options={[
+                                        {
+                                            value: 'immediate',
+                                            label: t('After grading'),
+                                        },
+                                        {
+                                            value: 'reviewed',
+                                            label: t('Explicit release'),
+                                        },
+                                    ]}
+                                    onChange={(feedback) =>
+                                        update({
+                                            ...d,
+                                            feedback:
+                                                feedback as Definition['feedback'],
+                                        })
+                                    }
+                                />
+                            </label>
+                            <p className="learning-hint">
+                                {t(
+                                    'Published weights must total 100% at every level. Summative assessments need an explicit pass threshold.',
+                                )}
+                            </p>
+                        </fieldset>
+                        <div className="learning-assessment-review-mode">
+                            <Scale size={17} />
+                            <span>
+                                <strong>
+                                    {selected &&
+                                    (selected.q.type === 'single' ||
+                                        selected.q.type === 'multiple')
+                                        ? t('Automatically marked')
+                                        : t('Reviewed by staff')}
+                                </strong>
+                                <small>
+                                    {selected
+                                        ? t(types[selected.q.type])
+                                        : t('Question type')}
+                                </small>
+                            </span>
+                        </div>
+                    </Panel>
+                </div>
+            </div>
+            <div
+                className="ew-tab-panel"
+                role="tabpanel"
+                id="assessment-policy"
+                aria-labelledby="assessment-editor-tabs-tab-policy"
+                hidden={tab !== 'policy'}
+            >
+                <Panel title={t('Settings')}>
                     <fieldset
                         className="learning-form learning-assessment-fieldset"
                         disabled={readonly}
@@ -893,350 +1448,102 @@ export function AssessmentEditor({
                                 }
                             />
                         </label>
-                        <div className="learning-toolbar">
-                            <strong>
-                                {t('Sections')} ·{' '}
-                                {percent(weightTotal(d.sections))}
-                            </strong>
-                            <span className="learning-spacer" />
-                            <Button
-                                size="sm"
-                                onClick={() =>
-                                    update({
-                                        ...d,
-                                        sections: equal(d.sections),
-                                    })
-                                }
-                            >
-                                {t('Equal weights')}
-                            </Button>
-                        </div>
-                        {d.sections.map((section, index) => (
-                            <div
-                                className="learning-plan-activity"
-                                key={section.id}
-                            >
-                                <div className="learning-toolbar">
-                                    <strong>
-                                        {t('Section')} {index + 1}
-                                    </strong>
-                                    <span className="learning-spacer" />
-                                    <Weight
-                                        label={t('Weight')}
-                                        value={section.weight}
-                                        onChange={(weight) =>
-                                            changeSection(index, {
-                                                ...section,
-                                                weight,
-                                            })
-                                        }
-                                    />
-                                    <Button
-                                        variant="icon"
-                                        disabled={d.sections.length === 1}
-                                        aria-label={t('Remove section')}
-                                        onClick={() =>
-                                            update({
-                                                ...d,
-                                                sections: d.sections.filter(
-                                                    (_, i) => i !== index,
-                                                ),
-                                            })
-                                        }
-                                    >
-                                        <Trash2 size={15} />
-                                    </Button>
-                                </div>
-                                <input
-                                    aria-label={t('Section title')}
-                                    maxLength={180}
-                                    value={section.titles[locale] ?? ''}
-                                    onChange={(e) =>
-                                        changeSection(index, {
-                                            ...section,
-                                            titles: {
-                                                ...section.titles,
-                                                [locale]: e.target.value,
-                                            },
-                                        })
-                                    }
-                                />
-                                <div className="learning-toolbar">
-                                    <small>
-                                        {t('Question weights')} ·{' '}
-                                        {percent(
-                                            weightTotal(section.questions),
-                                        )}
-                                    </small>
-                                    <span className="learning-spacer" />
-                                    <Button
-                                        size="sm"
-                                        onClick={() =>
-                                            changeSection(index, {
-                                                ...section,
-                                                questions: equal(
-                                                    section.questions,
-                                                ),
-                                            })
-                                        }
-                                    >
-                                        {t('Equal weights')}
-                                    </Button>
-                                </div>
-                                {section.questions.map((q, i) => (
-                                    <QuestionEditor
-                                        key={q.id}
-                                        q={q}
-                                        locale={locale}
-                                        locales={locales}
-                                        onChange={(question) =>
-                                            changeSection(index, {
-                                                ...section,
-                                                questions:
-                                                    section.questions.map(
-                                                        (item, j) =>
-                                                            j === i
-                                                                ? question
-                                                                : item,
-                                                    ),
-                                            })
-                                        }
-                                        canRemove={section.questions.length > 1}
-                                        remove={() =>
-                                            changeSection(index, {
-                                                ...section,
-                                                questions:
-                                                    section.questions.filter(
-                                                        (_, j) => j !== i,
-                                                    ),
-                                            })
-                                        }
-                                    />
-                                ))}
-                                <div>
-                                    <Button
-                                        size="sm"
-                                        disabled={
-                                            d.sections.reduce(
-                                                (sum, s) =>
-                                                    sum + s.questions.length,
-                                                0,
-                                            ) >= 100
-                                        }
-                                        onClick={() =>
-                                            changeSection(index, {
-                                                ...section,
-                                                questions: [
-                                                    ...section.questions,
-                                                    newQuestion(
-                                                        newId(
-                                                            'q',
-                                                            d.sections.flatMap(
-                                                                (s) =>
-                                                                    s.questions.map(
-                                                                        (q) =>
-                                                                            q.id,
-                                                                    ),
-                                                            ),
-                                                        ),
-                                                        locales,
-                                                        0,
-                                                    ),
-                                                ],
-                                            })
-                                        }
-                                    >
-                                        <Plus size={15} />
-                                        {t('Add question')}
-                                    </Button>
-                                    <Button
-                                        size="sm"
-                                        disabled={
-                                            d.sections.reduce(
-                                                (sum, s) =>
-                                                    sum + s.questions.length,
-                                                0,
-                                            ) >= 100
-                                        }
-                                        onClick={() => setBankSection(index)}
-                                    >
-                                        <LibraryBig size={15} />{' '}
-                                        {t('Question bank')}
-                                    </Button>
-                                </div>
-                            </div>
-                        ))}
-                        <div>
-                            <Button
-                                size="sm"
-                                disabled={
-                                    d.sections.length >= 20 ||
-                                    d.sections.reduce(
-                                        (sum, s) => sum + s.questions.length,
-                                        0,
-                                    ) >= 100
-                                }
-                                onClick={() =>
-                                    update({
-                                        ...d,
-                                        sections: [
-                                            ...d.sections,
-                                            {
-                                                id: newId(
-                                                    's',
-                                                    d.sections.map((s) => s.id),
-                                                ),
-                                                weight: 0,
-                                                titles: local(locales),
-                                                questions: [
-                                                    newQuestion(
-                                                        newId(
-                                                            'q',
-                                                            d.sections.flatMap(
-                                                                (s) =>
-                                                                    s.questions.map(
-                                                                        (q) =>
-                                                                            q.id,
-                                                                    ),
-                                                            ),
-                                                        ),
-                                                        locales,
-                                                        10000,
-                                                    ),
-                                                ],
-                                            },
-                                        ],
-                                    })
-                                }
-                            >
-                                <Plus size={15} />
-                                {t('Add section')}
-                            </Button>
-                        </div>
                     </fieldset>
                 </Panel>
             </div>
             <div
                 className="ew-tab-panel"
                 role="tabpanel"
-                id="assessment-policy"
-                aria-labelledby="assessment-editor-tabs-tab-policy"
-                hidden={tab !== 'policy'}
+                id="assessment-rubric"
+                aria-labelledby="assessment-editor-tabs-tab-rubric"
+                hidden={tab !== 'rubric'}
             >
-                <Panel title={t('Assessment policy')}>
-                    <fieldset
-                        className="learning-form learning-assessment-fieldset"
-                        disabled={readonly}
-                    >
-                        <label>
-                            {t('Assessment type')}
-                            <Combobox
-                                label={t('Assessment type')}
-                                value={d.kind}
-                                options={Object.entries(kinds).map(
-                                    ([value, label]) => ({
-                                        value,
-                                        label: t(label),
-                                    }),
-                                )}
-                                onChange={(kind) =>
-                                    update({
-                                        ...d,
-                                        kind: kind as Definition['kind'],
-                                    })
-                                }
-                            />
-                        </label>
-                        <label>
-                            {t('Maximum attempts')}
-                            <input
-                                type="number"
-                                min={1}
-                                max={20}
-                                value={d.max_attempts}
-                                onChange={(e) =>
-                                    update({
-                                        ...d,
-                                        max_attempts: Number(e.target.value),
-                                    })
-                                }
-                            />
-                        </label>
-                        <label>
-                            {t('Time limit')} ({t('Minutes')})
-                            <input
-                                type="number"
-                                min={1}
-                                max={1440}
-                                placeholder={t('Unlimited')}
-                                value={d.time_limit_minutes ?? ''}
-                                onChange={(e) =>
-                                    update({
-                                        ...d,
-                                        time_limit_minutes:
-                                            e.target.value === ''
-                                                ? null
-                                                : Number(e.target.value),
-                                    })
-                                }
-                            />
-                        </label>
-                        <label>
-                            {t('Pass threshold')} (%)
-                            <input
-                                type="number"
-                                min={0}
-                                max={100}
-                                step={0.01}
-                                value={
-                                    d.pass_threshold === null
-                                        ? ''
-                                        : d.pass_threshold / 100
-                                }
-                                onChange={(e) =>
-                                    update({
-                                        ...d,
-                                        pass_threshold:
-                                            e.target.value === ''
-                                                ? null
-                                                : Math.round(
-                                                      Number(e.target.value) *
-                                                          100,
-                                                  ),
-                                    })
-                                }
-                            />
-                        </label>
-                        <label>
-                            {t('Results release')}
-                            <Combobox
-                                label={t('Results release')}
-                                value={d.feedback}
-                                options={[
-                                    {
-                                        value: 'immediate',
-                                        label: t('After grading'),
-                                    },
-                                    {
-                                        value: 'reviewed',
-                                        label: t('Explicit release'),
-                                    },
-                                ]}
-                                onChange={(feedback) =>
-                                    update({
-                                        ...d,
-                                        feedback:
-                                            feedback as Definition['feedback'],
-                                    })
-                                }
-                            />
-                        </label>
-                        <p className="learning-hint">
-                            {t(
-                                'Published weights must total 100% at every level. Summative assessments need an explicit pass threshold.',
-                            )}
-                        </p>
-                    </fieldset>
+                <Panel title={t('Marking rubric')}>
+                    {questions.filter((row) => row.q.rubric.length > 0)
+                        .length === 0 && (
+                        <p>{t('No manual marking criteria.')}</p>
+                    )}
+                    {questions
+                        .filter((row) => row.q.rubric.length > 0)
+                        .map((row) => (
+                            <section
+                                className="learning-question"
+                                key={row.q.id}
+                            >
+                                <div className="learning-toolbar">
+                                    <strong>
+                                        {row.q.prompts[locale] ||
+                                            t('Question prompt')}
+                                    </strong>
+                                    <span className="learning-spacer" />
+                                    <Button
+                                        size="sm"
+                                        onClick={() => {
+                                            setQuestionId(row.q.id);
+                                            setTab('questions');
+                                        }}
+                                    >
+                                        {t('Open question')}
+                                    </Button>
+                                </div>
+                                <ul className="learning-list">
+                                    {row.q.rubric.map((r) => (
+                                        <li key={r.id}>
+                                            <span>
+                                                {r.labels[locale] ||
+                                                    t('Criterion')}
+                                            </span>
+                                            <strong>{percent(r.weight)}</strong>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        ))}
+                </Panel>
+            </div>
+            <div
+                className="ew-tab-panel"
+                role="tabpanel"
+                id="assessment-preview"
+                aria-labelledby="assessment-editor-tabs-tab-preview"
+                hidden={tab !== 'preview'}
+            >
+                <Panel
+                    title={
+                        <span className="learning-card-title">
+                            <Eye size={18} />
+                            {d.titles[locale] || t('Untitled assessment')}
+                        </span>
+                    }
+                >
+                    <p>{d.instructions[locale]}</p>
+                    {d.sections.map((section, index) => (
+                        <section className="learning-question" key={section.id}>
+                            <strong>
+                                {section.titles[locale] ||
+                                    t('Section') + ' ' + (index + 1)}
+                            </strong>
+                            {section.questions.map((q) => (
+                                <div
+                                    key={q.id}
+                                    className="learning-assessment-preview-question"
+                                >
+                                    <p>{q.prompts[locale]}</p>
+                                    {q.choices.length > 0 ? (
+                                        <ul>
+                                            {q.choices.map((c) => (
+                                                <li key={c.id}>
+                                                    {c.labels[locale]}
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <small>{t(types[q.type])}</small>
+                                    )}
+                                </div>
+                            ))}
+                        </section>
+                    ))}
                 </Panel>
             </div>
             <div
@@ -1302,6 +1609,9 @@ export function AssessmentEditor({
                     ))}
                     <div className="learning-actions">
                         <Button
+                            variant={
+                                draft && !form.isDirty ? undefined : 'primary'
+                            }
                             loading={form.processing}
                             onClick={() =>
                                 form.post(base, { preserveScroll: true })
