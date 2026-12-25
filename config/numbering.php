@@ -49,6 +49,14 @@ return [
             'scope_label' => null,
             'source' => ['table' => 'proposals', 'column' => 'reference', 'date' => 'created_at', 'backfill' => false],
         ],
+        'sales_order' => [
+            'label' => 'Sales order',
+            'pattern' => 'ORD-{YYYY}-{SEQ:5}',
+            'reset' => 'yearly',
+            'per_entity' => false,
+            'scope_label' => null,
+            'source' => ['table' => 'sales_orders', 'column' => 'reference', 'date' => 'created_at', 'backfill' => false],
+        ],
         'contract' => [
             'label' => 'Contract',
             'pattern' => 'CTR-{YYYY}-{SEQ:4}',

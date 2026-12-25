@@ -5,6 +5,7 @@ use Modules\Sales\Http\Controllers\ClientShortCodeController;
 use Modules\Sales\Http\Controllers\ContactDuplicateAdvisoryController;
 use Modules\Sales\Http\Controllers\ContactWorkbenchController;
 use Modules\Sales\Http\Controllers\LeadController;
+use Modules\Sales\Http\Controllers\OrdersController;
 use Modules\Sales\Http\Controllers\PublicEnquiryController;
 use Modules\Sales\Http\Controllers\SalesController;
 
@@ -18,6 +19,12 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('sales.')
     ->group(function (): void {
         Route::get('/', [SalesController::class, 'index'])->name('index');
+        Route::get('/orders', [OrdersController::class, 'index'])->name('orders.index');
+        Route::get('/orders/options', [OrdersController::class, 'options'])->middleware('throttle:60,1')->name('orders.options');
+        Route::post('/orders', [OrdersController::class, 'store'])->name('orders.store');
+        Route::patch('/orders/{order}/confirm', [OrdersController::class, 'confirm'])->whereNumber('order')->name('orders.confirm');
+        Route::patch('/orders/{order}/accept', [OrdersController::class, 'accept'])->whereNumber('order')->name('orders.accept');
+        Route::patch('/orders/{order}/cancel', [OrdersController::class, 'cancel'])->whereNumber('order')->name('orders.cancel');
 
         Route::get('/directory/accounts', [ContactWorkbenchController::class, 'accounts'])->name('directory.accounts');
         Route::get('/directory/profile/{record}', [ContactWorkbenchController::class, 'profile'])->where('record', '[aceo][0-9]+')->name('directory.profile');
