@@ -99,6 +99,9 @@ export default function LearningSession({
                                     session.id +
                                     '/ics'
                                 }
+                                title={t(
+                                    'Downloaded calendar events do not update automatically.',
+                                )}
                             >
                                 <Download size={16} />
                                 {t('Add to calendar')}

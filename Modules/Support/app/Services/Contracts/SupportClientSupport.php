@@ -116,6 +116,13 @@ final class SupportClientSupport implements ClientSupport
             ->all());
     }
 
+    public function latestRequestSummary(int $organizationId, int $projectId, int $accessId): ?array
+    {
+        $ticket = $this->scopedTickets($organizationId, $projectId, $accessId)->orderByDesc('created_at')->orderByDesc('id')->first(['id', 'subject', 'status', 'updated_at']);
+
+        return $ticket === null ? null : ['id' => $ticket->id, 'title' => $ticket->subject, 'status' => self::label($ticket->status), 'at' => $ticket->updated_at->toIso8601String()];
+    }
+
     public function visibleReplyPage(int $organizationId, int $projectId, int $accessId, int $ticketId, ?int $before = null): ?array
     {
         $ticket = $this->scopedTickets($organizationId, $projectId, $accessId)->whereKey($ticketId)->first();

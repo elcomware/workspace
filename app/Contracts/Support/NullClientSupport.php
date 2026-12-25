@@ -28,6 +28,11 @@ final class NullClientSupport implements ClientSupport
         return [];
     }
 
+    public function latestRequestSummary(int $organizationId, int $projectId, int $accessId): ?array
+    {
+        return null;
+    }
+
     /** @return array{replies:list<ConversationMessage>,olderBefore:?string}|null */
     public function visibleReplyPage(int $organizationId, int $projectId, int $accessId, int $ticketId, ?int $before = null): ?array
     {
