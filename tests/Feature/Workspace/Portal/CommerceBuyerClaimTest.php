@@ -13,6 +13,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Access\Actions\BootstrapOrganization;
@@ -201,3 +202,26 @@ function commerceBuyerContact(Organization $org, Membership $actor, Account $acc
 {
     return app(CreateContact::class)->handle($org, $actor, ['account_id' => $account->id, 'name' => 'Synthetic buyer', 'email' => $email, 'phone' => null, 'job_title' => null, 'consented' => false]);
 }
+
+it('refuses migration rollback of retained buyer proof even before redemption', function () {
+    [$org, $actor, , $contact, $order] = commerceBuyerFixture('buyer-retention');
+    $proof = app(CommerceBuyerClaims::class)->prepare($org, $actor, $order->id, $contact->id, true);
+    $migration = require base_path('Modules/Portal/database/migrations/2026_12_25_044500_create_commerce_buyer_claims.php');
+    expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'Retained commerce buyer proof or binding history');
+    expect(CommerceBuyerClaim::whereKey($proof->id)->exists())->toBeTrue();
+    $buyer = User::where('email', $contact->email)->sole();
+    $buyer->forceFill(['email_verified_at' => now()])->save();
+    $binding = app(CommerceBuyerClaims::class)->accept($org, $buyer, $order->id, $proof->id, hash('sha256', $proof->token()));
+    expect(fn () => $migration->down())->toThrow(RuntimeException::class, 'Retained commerce buyer proof or binding history');
+    expect(CommerceBuyerBinding::whereKey($binding->bindingId)->exists())->toBeTrue();
+});
+
+it('allows reversible empty buyer schema only', function () {
+    $migration = require base_path('Modules/Portal/database/migrations/2026_12_25_044500_create_commerce_buyer_claims.php');
+    $migration->down();
+    expect(Schema::hasTable('commerce_buyer_claims'))->toBeFalse()
+        ->and(Schema::hasTable('commerce_buyer_bindings'))->toBeFalse();
+    $migration->up();
+    expect(Schema::hasTable('commerce_buyer_claims'))->toBeTrue()
+        ->and(Schema::hasTable('commerce_buyer_bindings'))->toBeTrue();
+});

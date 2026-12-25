@@ -15,7 +15,7 @@ Implemented an independent, internal identity-proof prerequisite using the actua
 
 | Check                                                        | Command                                                                                                 | Real final output                                                                                                                                  |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Buyer proof (integrated main ef862197)                       | `vendor/bin/pest tests/Feature/Workspace/Portal/CommerceBuyerClaimTest.php --compact`                   | `{"tool":"pest","result":"passed","tests":6,"passed":6,"assertions":51,"duration_ms":4401}`                                                        |
+| Buyer proof (integrated main ef862197)                       | `vendor/bin/pest tests/Feature/Workspace/Portal/CommerceBuyerClaimTest.php --compact`                   | `{"tool":"pest","result":"passed","tests":8,"passed":8,"assertions":61,"duration_ms":2437}`                                                        |
 | TDD                                                          | Initial same command                                                                                    | 4 expected errors: `Target class [Modules\\Portal\\Services\\CommerceBuyerClaims] does not exist.` Implemented then 4/38 passed; expanded to 6/51. |
 | Scoped PHPStan                                               | `vendor/bin/phpstan analyse --memory-limit=1G` all changed contracts/services/models/migration and test | `{"tool":"phpstan","result":"passed","errors":0}`                                                                                                  |
 | Whole PHPStan, Pest and fresh PostgreSQL                     | Existing exact hosted CI                                                                                | Pending exact C4b hosted run; not claimed locally.                                                                                                 |
@@ -35,7 +35,7 @@ No frontend changes. Contract nulls fail closed, module isolation preserved, and
 
 ## Data
 
-One additive migration creates two commerce-specific history tables with tenant/order composite keys. User deletion sets retained buyer User IDs null; proof/claim/order references and audit stay. No seeders, no owner database access. C1 order remains unmodified. Contact/account linkage is checked dynamically; retained claim does not prevent legitimate CRM contact reassignment, but any mismatched scope loses buyer eligibility.
+One additive migration creates two commerce-specific history tables with tenant/order composite keys. User deletion sets retained buyer User IDs null; proof/claim/order references and audit stay. Populated claim or binding history blocks destructive migration down. Empty schema down/up remains reversible. A synthetic test first reproduced missing protection, then verified both unredeemed proof and redeemed binding remain retained, and empty down/up works. No seeders, no owner database access. C1 order remains unmodified. Contact/account linkage is checked dynamically; retained claim does not prevent legitimate CRM contact reassignment, but any mismatched scope loses buyer eligibility.
 
 ## Speed
 

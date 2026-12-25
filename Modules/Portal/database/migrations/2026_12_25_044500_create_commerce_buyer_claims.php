@@ -66,6 +66,9 @@ return new class extends Migration
 
     public function down(): void
     {
+        if ((Schema::hasTable('commerce_buyer_bindings') && DB::table('commerce_buyer_bindings')->exists()) || (Schema::hasTable('commerce_buyer_claims') && DB::table('commerce_buyer_claims')->exists())) {
+            throw new RuntimeException('Retained commerce buyer proof or binding history prevents schema rollback.');
+        }
         Schema::dropIfExists('commerce_buyer_bindings');
         Schema::dropIfExists('commerce_buyer_claims');
     }
