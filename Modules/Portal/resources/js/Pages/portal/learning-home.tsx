@@ -25,6 +25,7 @@ type LearningRow = {
     completedLessons: number | null;
     startsAt: string | null;
     endsAt: string | null;
+    completionRecordId: number | null;
 };
 type Props = {
     learning: {
@@ -118,6 +119,17 @@ export default function LearningHome({
                                     </div>
                                 )}
                             <div className="client-learning-actions">
+                                {row.completionRecordId !== null && (
+                                    <Link
+                                        className="client-learning-link"
+                                        href={
+                                            '/portal/learning/records/' +
+                                            row.completionRecordId
+                                        }
+                                    >
+                                        {t('Completion record')}
+                                    </Link>
+                                )}
                                 <Link
                                     href={
                                         row.grantId

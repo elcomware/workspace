@@ -463,9 +463,15 @@ export default function Offerings({
     registrations,
     creation,
     facilitators,
+    completionPolicy,
 }: {
     organization: Organization;
     facilitators: Facilitator[];
+    completionPolicy: {
+        rule: 'lessons' | 'summative';
+        frozen: boolean;
+        requiredAssessments: number;
+    } | null;
     offerings: Page<Offering>;
     selected: Offering | null;
     registrations: Page<Registration>;
@@ -615,6 +621,67 @@ export default function Offerings({
                         }
                     >
                         <div className="learning-form">
+                            <section className="learning-question">
+                                <div className="learning-toolbar">
+                                    <strong>{t('Completion rules')}</strong>
+                                    <span className="learning-spacer" />
+                                    {selected.state === 'draft' ? (
+                                        <Combobox
+                                            label={t('Completion rules')}
+                                            value={
+                                                completionPolicy?.rule ?? 'none'
+                                            }
+                                            options={[
+                                                {
+                                                    value: 'none',
+                                                    label: t(
+                                                        'No completion record',
+                                                    ),
+                                                },
+                                                {
+                                                    value: 'lessons',
+                                                    label: t('All lessons'),
+                                                },
+                                                {
+                                                    value: 'summative',
+                                                    label: t(
+                                                        'All lessons and summative passes',
+                                                    ),
+                                                },
+                                            ]}
+                                            onChange={(rule) =>
+                                                router.post(
+                                                    base +
+                                                        '/' +
+                                                        selected.id +
+                                                        '/completion-policy',
+                                                    { rule },
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                        />
+                                    ) : (
+                                        <span>
+                                            {t(
+                                                completionPolicy?.rule ===
+                                                    'summative'
+                                                    ? 'All lessons and summative passes'
+                                                    : completionPolicy?.rule ===
+                                                        'lessons'
+                                                      ? 'All lessons'
+                                                      : 'No completion record',
+                                            )}
+                                        </span>
+                                    )}
+                                </div>
+                                {completionPolicy?.frozen && (
+                                    <small>
+                                        {t('Published rule')} ·{' '}
+                                        {completionPolicy.requiredAssessments}{' '}
+                                        {t('Assessments')}
+                                    </small>
+                                )}
+                            </section>
                             <FacilitatorPanel
                                 rows={facilitators}
                                 base={base}
@@ -693,6 +760,19 @@ export default function Offerings({
                                                 </small>
                                             </div>
                                             <div className="learning-actions">
+                                                {row.grant_id !== null && (
+                                                    <Link
+                                                        className="learning-link"
+                                                        href={
+                                                            '/work/' +
+                                                            organization.slug +
+                                                            '/learning/completions/' +
+                                                            row.grant_id
+                                                        }
+                                                    >
+                                                        {t('Completion record')}
+                                                    </Link>
+                                                )}
                                                 {row.state === 'requested' &&
                                                     ['approve', 'reject'].map(
                                                         (action) => (

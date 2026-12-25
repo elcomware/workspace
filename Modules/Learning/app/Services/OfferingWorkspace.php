@@ -5,6 +5,7 @@ namespace Modules\Learning\Services;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use Modules\Learning\Models\CurriculumRelease;
+use Modules\Learning\Models\LearningCompletionPolicy;
 use Modules\Learning\Models\LearningOffering;
 
 final class OfferingWorkspace
@@ -17,8 +18,13 @@ final class OfferingWorkspace
         $offerings = $query->orderByDesc('o.id')->paginate(12, ['*'], 'page', $page);
         $selected = $offeringId === null ? null : LearningOffering::query()->where('organization_id', $organization->id)->whereKey($offeringId)->firstOrFail();
         $facilitators = [];
+        $completionPolicy = null;
         $registrations = ['rows' => [], 'total' => 0, 'page' => 1, 'lastPage' => 1];
         if ($selected !== null) {
+            $policy = LearningCompletionPolicy::query()->where('organization_id', $organization->id)->where('offering_id', $selected->id)->first();
+            if ($policy !== null) {
+                $completionPolicy = ['rule' => $policy->rule, 'frozen' => $policy->frozen_at !== null, 'requiredAssessments' => count($policy->requirements['assessments'] ?? [])];
+            }
             $facilitators = DB::table('learning_facilitators as f')->join('memberships as m', fn ($join) => $join->on('f.organization_id', 'm.organization_id')->on('f.membership_id', 'm.id'))->join('users as u', 'm.user_id', 'u.id')->where('f.organization_id', $organization->id)->where('f.offering_id', $selected->id)->where('f.active', true)->orderBy('u.name')->limit(100)->get(['m.id', 'u.name', 'm.status'])->all();
             $list = DB::table('learning_registrations as r')->join('users as u', 'r.user_id', '=', 'u.id')->leftJoin('learning_grants as g', fn ($join) => $join->on('r.organization_id', 'g.organization_id')->on('r.id', 'g.registration_id'))
                 ->where('r.organization_id', $organization->id)->where('r.offering_id', $selected->id)->orderByDesc('r.id')->paginate(20, ['r.id', 'u.name', 'u.email', 'r.state', 'r.created_at', 'g.id as grant_id', 'g.state as grant_state', 'g.starts_at', 'g.ends_at'], 'registrationPage', $registrationPage);
@@ -42,6 +48,6 @@ final class OfferingWorkspace
         }
 
         return ['offerings' => ['rows' => $offerings->items(), 'total' => $offerings->total(), 'page' => $offerings->currentPage(), 'lastPage' => $offerings->lastPage()],
-            'selected' => $selected?->only(['id', 'title', 'locale', 'mode', 'state', 'capacity', 'starts_at', 'ends_at', 'public_key']), 'registrations' => $registrations, 'creation' => $creation, 'facilitators' => $facilitators];
+            'selected' => $selected?->only(['id', 'title', 'locale', 'mode', 'state', 'capacity', 'starts_at', 'ends_at', 'public_key']), 'registrations' => $registrations, 'creation' => $creation, 'facilitators' => $facilitators, 'completionPolicy' => $completionPolicy];
     }
 }

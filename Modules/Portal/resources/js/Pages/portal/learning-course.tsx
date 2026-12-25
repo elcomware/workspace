@@ -25,6 +25,10 @@ import {
 import { RichText } from '@/components/design-system/RichEditor';
 import { validLink } from '@/components/design-system/documentMarkup';
 import { TabList } from '@/components/design-system/TabList';
+import {
+    LearningCompletionEvidence,
+    type CompletionView,
+} from '@/components/design-system/LearningCompletionEvidence';
 import { useT } from '@/lib/i18n';
 import { ClientShell } from '../../Components/ClientShell';
 import '@Modules/Portal/resources/css/learning-player.css';
@@ -62,6 +66,7 @@ type Course = {
     tree: Node[];
     completed: number;
     total: number;
+    completion: CompletionView;
     selected: Selected;
 };
 type Props = {
@@ -381,6 +386,24 @@ export default function LearningCourse({
                         }
                     />
                 </div>
+                {course.completion?.rule !== 'none' && course.completion && (
+                    <details className="learning-evidence-summary">
+                        <summary>
+                            <strong>{t('Completion evidence')}</strong> ·{' '}
+                            {t(
+                                course.completion.eligible
+                                    ? 'Requirements met'
+                                    : 'Requirements outstanding',
+                            )}{' '}
+                            · {course.completion.lessons.completed}/
+                            {course.completion.lessons.required}{' '}
+                            {t('Lessons completed')}
+                        </summary>
+                        <LearningCompletionEvidence
+                            evidence={course.completion}
+                        />
+                    </details>
+                )}
                 <SplitPane
                     id={'client-learning-' + course.id}
                     defaultSize={29}

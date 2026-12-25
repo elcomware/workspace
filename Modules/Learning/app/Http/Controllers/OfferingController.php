@@ -15,6 +15,7 @@ use Modules\Learning\Actions\ChangeLearningGrant;
 use Modules\Learning\Actions\CreateLearningOffering;
 use Modules\Learning\Actions\DecideLearningRegistration;
 use Modules\Learning\Actions\OpenLearningOffering;
+use Modules\Learning\Actions\SetLearningCompletionPolicy;
 use Modules\Learning\Actions\SetLearningFacilitator;
 use Modules\Learning\Services\OfferingWorkspace;
 use Symfony\Component\HttpFoundation\Response;
@@ -91,6 +92,14 @@ final readonly class OfferingController
     {
         $valid = $request->validate(['membership' => ['required', 'integer', 'min:1'], 'active' => ['required', 'boolean']]);
         $set->handle($organization, $this->actor($request, $organization), (int) $offering, (int) $valid['membership'], (bool) $valid['active']);
+
+        return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering]);
+    }
+
+    public function completionPolicy(Request $request, Organization $organization, string $offering, SetLearningCompletionPolicy $set): RedirectResponse
+    {
+        $valid = $request->validate(['rule' => ['required', 'in:none,lessons,summative']]);
+        $set->handle($organization, $this->actor($request, $organization), (int) $offering, $valid['rule']);
 
         return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering]);
     }
