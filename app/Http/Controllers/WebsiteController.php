@@ -23,6 +23,7 @@ use App\Http\PublicEnquiryTracking;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\PublicCatalogue;
+use App\Support\PublicCommerce;
 use App\Support\PublicFixedRequest;
 use App\Support\PublicOfferRoute;
 use App\Support\PublicSiteRoutes;
@@ -59,6 +60,7 @@ final class WebsiteController
 
         return Inertia::render('portal/home', [
             'projects' => $landing->projects((int) $request->user()->getAuthIdentifier()),
+            'commerceOrdersUrl' => PublicCommerce::ordersUrl($request->user()),
         ]);
     }
 
@@ -261,9 +263,10 @@ final class WebsiteController
         $path = 'offers/'.$slug;
 
         $review = $this->fixedRequestProjection($entry, $lang);
-        $page = Inertia::render('site/offer', array_replace($this->props($lang, $path), ['offer' => $offer, 'fixedRequest' => $review, 'entries' => $this->entriesForLanguage($entries, $lang)]))
+        $digitalReview = PublicCommerce::reviewUrl($slug);
+        $page = Inertia::render('site/offer', array_replace($this->props($lang, $path), ['offer' => $offer, 'fixedRequest' => $review, 'purchaseReviewUrl' => $digitalReview, 'entries' => $this->entriesForLanguage($entries, $lang)]))
             ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview'), $languages));
-        if ($review === null) {
+        if ($review === null && $digitalReview === null) {
             return $page;
         }
         $response = $page->toResponse($request);
