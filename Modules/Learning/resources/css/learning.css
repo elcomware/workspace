@@ -184,8 +184,9 @@
     gap: 0.25rem;
 }
 .learning-workspace .kit-tree-label {
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .learning-plan-row {
@@ -223,4 +224,10 @@
 }
 .learning-plan-row .vc-combobox {
     min-width: 0;
+}
+
+.learning-tree-status {
+    flex: none;
+    display: inline-flex;
+    color: var(--quiet);
 }
