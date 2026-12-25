@@ -6,6 +6,7 @@ use App\Contracts\Commerce\BuyerOrderAccess;
 use App\Contracts\Commerce\VerifiedCommerceIntents;
 use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Portal\PortalGrants;
+use Modules\Portal\Console\ClearExpiredGuestProof;
 use Modules\Portal\Services\CommerceIntents;
 use Modules\Portal\Services\Contracts\ActiveLanding;
 use Modules\Portal\Services\Contracts\CommerceBuyerDirectory;
@@ -17,6 +18,9 @@ class PortalServiceProvider extends ModuleServiceProvider
     protected string $name = 'Portal';
 
     protected string $nameLower = 'portal';
+
+    /** @var string[] */
+    protected array $commands = [ClearExpiredGuestProof::class];
 
     /** @var string[] */
     protected array $providers = [
