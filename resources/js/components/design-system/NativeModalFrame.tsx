@@ -25,6 +25,13 @@ export function NativeModalFrame({
         if (!dialog) return;
         const trigger = document.activeElement;
         dialog.showModal();
+        // Feature owns the appropriate focus target (a meaningful field on
+        // ordinary forms or the safe option on destructive confirmations).
+        dialog
+            .querySelector<HTMLElement>('[data-dialog-initial-focus]')
+            ?.focus({
+                preventScroll: true,
+            });
         return () => {
             if (dialog.open) dialog.close();
             if (trigger instanceof HTMLElement && trigger.isConnected) {

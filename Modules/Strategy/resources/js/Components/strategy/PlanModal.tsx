@@ -105,6 +105,7 @@ export function PlanModal({
                     <input
                         className="dir-input"
                         required
+                        data-dialog-initial-focus
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                     />

@@ -74,7 +74,13 @@ export function ArchiveEntityDialog({
                 </p>
             )}
             <footer className="le-dialog-foot">
-                <Button onClick={onClose}>{t('Keep entity')}</Button>
+                <Button
+                    data-dialog-initial-focus
+                    disabled={archiving}
+                    onClick={onClose}
+                >
+                    {t('Keep entity')}
+                </Button>
                 <Button
                     variant="danger"
                     loading={archiving}

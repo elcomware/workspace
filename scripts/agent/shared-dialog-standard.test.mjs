@@ -13,6 +13,7 @@ await test('native frame owns top-layer modality but delegates dismissal', () =>
     assert.match(frame, /if \(dialog\.open\) dialog\.close\(\)/);
     assert.match(frame, /event\.preventDefault\(\);\s*onRequestClose\(\)/);
     assert.match(frame, /trigger\.isConnected/);
+    assert.match(frame, /data-dialog-initial-focus/);
     assert.match(frame, /trigger\.focus\(\{ preventScroll: true \}\)/);
     assert.match(frame, /backdropDown\.current\s*&&/);
     assert.match(frame, /event\.target === event\.currentTarget/);
@@ -29,6 +30,8 @@ await test('the same obsidian scrim covers native and Radix modal surfaces in bo
     assert.match(css, /--dialog-chrome: var\(--chip\)/);
     assert.match(css, /background-color: var\(--dialog-control\)/);
     assert.match(css, /button:is\(\.vc-field, \.vc-member\)/);
+    assert.match(css, /outline: 2px solid var\(--quiet\)/);
+    assert.match(css, /outline-offset: 0/);
     assert.match(css, /\.ew-native-dialog:not\(\[open\]\)/);
     assert.match(
         read('resources/css/app.css'),
@@ -59,8 +62,14 @@ await test('legacy role-only feature dialogs use native frame, with existing bus
     );
     assert.match(archive, /<NativeModalFrame/);
     assert.match(archive, /if \(!archiving\) onClose\(\)/);
+    assert.match(archive, /data-dialog-initial-focus[\s\S]{0,160}Keep entity/);
     const plan = read(
         'Modules/Strategy/resources/js/Components/strategy/PlanModal.tsx',
     );
     assert.match(plan, /if \(!busy\) onClose\(\)/);
+    assert.match(plan, /data-dialog-initial-focus/);
+    assert.match(
+        read('Modules/Strategy/resources/js/Components/strategy/OkrModal.tsx'),
+        /data-dialog-initial-focus/,
+    );
 });
