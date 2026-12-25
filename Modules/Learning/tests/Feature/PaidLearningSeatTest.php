@@ -1,7 +1,9 @@
 <?php
 
 use App\Contracts\Commerce\BuyerOrderAccess;
+use App\Contracts\Commerce\CheckoutBuyerWitness;
 use App\Contracts\Finance\OrderSettlementAuthority;
+use App\Contracts\Learning\TrainingCheckoutSeatAuthority;
 use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
 use App\Contracts\Sales\TrainingOrderAcceptance;
 use App\Models\Membership;
@@ -16,6 +18,7 @@ use Modules\Finance\Actions\ApplyChartOfAccounts;
 use Modules\Finance\Actions\CreateReviewedOrderInvoice;
 use Modules\Finance\Actions\PostReviewedOrderReceivable;
 use Modules\Finance\Models\LedgerAccount;
+use Modules\Finance\Services\CheckoutTrainingEvidence;
 use Modules\Finance\Services\OrderDisputeCases;
 use Modules\Finance\Services\OrderReceiptReviews;
 use Modules\Finance\Services\OrderReceivablePolicies;
@@ -154,6 +157,65 @@ final class PaidLearningSeatTest extends TestCase
         expect($acceptance->accept($org, $buyer, $preview->intentId))->toBeNull();
         expect(app(PaidLearningSeats::class)->reserve($buyer, $offering->public_key, $reservation->order->orderId, $participant->email))->toBeNull();
         expect(DB::table('learning_paid_seats')->count())->toBe(0);
+    }
+
+    public function test_training_checkout_evidence_requires_exact_current_unexpired_seat(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact commerce authority requires PostgreSQL.');
+        }
+        [$org, $actor, $fixtureOrder] = $this->acceptedOrderFixture('synthetic-training-checkout-evidence', 'training');
+        $offering = $this->offering($org, $actor);
+        app(ConfigurePaidLearningOffering::class)->handle($org, $actor, $offering->id, str_replace('_', '-', $fixtureOrder->offerCode), $fixtureOrder->currency, 60, 30);
+        app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+        $buyer = User::factory()->create();
+        $participant = User::factory()->create();
+        $other = User::factory()->create();
+        $consents = app(TrainingCheckoutConsents::class);
+        $this->actingAs($buyer);
+        $preview = $consents->begin($buyer, $offering->public_key, $participant->email);
+        if ($preview === null) {
+            throw new RuntimeException('No consent preview.');
+        }
+        $consents->confirm($buyer, $preview->intentId, $preview->digest);
+        $reservation = app(TrainingOrderAcceptance::class)->accept($org, $buyer, $preview->intentId);
+        if ($reservation === null) {
+            throw new RuntimeException('No accepted training seat.');
+        }
+        $order = $reservation->order;
+        $authority = app(TrainingCheckoutSeatAuthority::class);
+        $read = fn (User $candidate) => DB::transaction(fn () => $authority->lock($org, $candidate, $order));
+        $current = $read($buyer);
+        expect($current)->not->toBeNull()
+            ->and($current?->orderId)->toBe($order->orderId)
+            ->and($current?->lineId)->toBe($order->lineId)
+            ->and($current?->offeringId)->toBe($offering->id)
+            ->and($current?->releaseId)->toBe($offering->release_id)
+            ->and($current?->digest)->toMatch('/^[a-f0-9]{64}$/');
+        $buyerProof = DB::transaction(fn () => app(BuyerOrderAccess::class)->lockForCheckout($buyer, $org->id, $order->orderId));
+        if ($buyerProof === null) {
+            throw new RuntimeException('No verified buyer proof.');
+        }
+        $finance = app(CheckoutTrainingEvidence::class);
+        expect(DB::transaction(fn () => $finance->resolve($order, $buyerProof))?->digest)->toBe($current?->digest);
+        $wrong = new CheckoutBuyerWitness($org->id, $order->orderId, $order->lineId, $order->accountId, $other->id, 'training', 'training_intent', $buyerProof->proofReference);
+        expect(DB::transaction(fn () => $finance->resolve($order, $wrong)))->toBeNull();
+        expect($read($buyer)?->digest)->toBe($current?->digest)
+            ->and($read($other))->toBeNull()
+            ->and($read($participant))->toBeNull();
+        $seat = DB::table('learning_paid_seats')->where('order_id', $order->orderId)->first();
+        expect($seat)->not->toBeNull();
+        expect(json_encode($current))->toBe('[]');
+        expect(fn () => serialize($current))->toThrow(LogicException::class);
+        // Scratch fixture only: advance beyond the actual capacity reservation.
+        $before = now();
+        $this->travel(61)->minutes();
+        expect($read($buyer))->toBeNull();
+        $this->travelTo($before);
+        expect($read($buyer)?->digest)->toBe($current?->digest);
+        DB::table('learning_offerings')->where('id', $offering->id)->update(['capacity' => 2]);
+        expect($read($buyer))->toBeNull();
+        expect(DB::table('learning_grants')->count())->toBe(0);
     }
 
     private function paidJourney(bool $late): void
