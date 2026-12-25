@@ -45,6 +45,10 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/order-disputes', [OrderDisputeReviewController::class, 'store'])->name('order-disputes.store');
         Route::get('/order-disputes/{case}/review', [OrderDisputeReviewController::class, 'review'])->whereNumber('case')->name('order-disputes.review');
         Route::post('/order-disputes/{case}/decision', [OrderDisputeReviewController::class, 'decide'])->whereNumber('case')->name('order-disputes.decide');
+        Route::get('/order-disputes/{case}/release/options', [OrderDisputeReviewController::class, 'releaseOptions'])->whereNumber('case')->name('order-disputes.release.options');
+        Route::post('/order-disputes/{case}/release', [OrderDisputeReviewController::class, 'releaseStore'])->whereNumber('case')->name('order-disputes.release.store');
+        Route::get('/order-disputes/releases/{release}/review', [OrderDisputeReviewController::class, 'releaseReview'])->whereNumber('release')->name('order-disputes.release.review');
+        Route::post('/order-disputes/releases/{release}/decision', [OrderDisputeReviewController::class, 'releaseDecide'])->whereNumber('release')->name('order-disputes.release.decide');
         Route::prefix('provider-clearing')->middleware(EnsureFinanceRead::class)->name('provider-clearing.')->group(function (): void {
             Route::get('/', [ProviderClearingController::class, 'index'])->name('index');
             Route::get('/options', [ProviderClearingController::class, 'options'])->name('options');

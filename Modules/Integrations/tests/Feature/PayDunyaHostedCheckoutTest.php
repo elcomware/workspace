@@ -82,6 +82,23 @@ final class PayDunyaHostedCheckoutTest extends TestCase
         Http::assertSentCount(4);
     }
 
+    public function test_confirm_evidence_is_exact_and_never_invents_provider_capture_time(): void
+    {
+        $this->configure();
+        Http::fake([self::API.'confirm/'.self::TOKEN => Http::response($this->confirmed('completed'))]);
+        $evidence = app(HostedCheckoutResolver::class)->forProvider('paydunya')->confirmEvidence($this->request(), $this->identity());
+        self::assertSame(CheckoutStatus::Completed, $evidence->status);
+        self::assertEquals($this->identity(), $evidence->identity);
+        self::assertSame(self::REFERENCE, $evidence->reference);
+        self::assertSame(15000, $evidence->amountMinor);
+        self::assertSame('XOF', $evidence->currency);
+        self::assertSame('session_full_capture', $evidence->captureSourceKind);
+        self::assertNull($evidence->captureReference);
+        self::assertNull($evidence->providerCapturedAt);
+        self::assertSame('[]', json_encode($evidence));
+        Http::assertSentCount(1);
+    }
+
     public function test_selection_is_replaceable_and_unknown_provider_is_disabled(): void
     {
         $this->configure();

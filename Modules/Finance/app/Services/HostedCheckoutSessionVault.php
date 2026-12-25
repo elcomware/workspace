@@ -4,6 +4,7 @@ namespace Modules\Finance\Services;
 
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Commerce\CheckoutIdentity;
+use App\Contracts\Commerce\CheckoutRequest;
 use App\Contracts\Commerce\CheckoutSession;
 use App\Models\Organization;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -11,8 +12,10 @@ use Illuminate\Contracts\Encryption\EncryptException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Encryption\MissingAppKeyException;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use LogicException;
 use Modules\Finance\Models\HostedCheckoutDispatchClaim;
+use Modules\Finance\Models\HostedCheckoutDispatchPreflight;
 use Modules\Finance\Models\HostedCheckoutReservation;
 use Modules\Finance\Models\HostedCheckoutSession;
 
@@ -124,6 +127,40 @@ final class HostedCheckoutSessionVault
         } catch (DecryptException|MissingAppKeyException) {
             return null;
         }
+    }
+
+    /** Internal pinned confirmation identity, never a public lookup or hosted URL. Current buyer changes do not erase funds evidence. */
+    public function confirmationAttempt(int $organizationId, int $reservationId): ?CheckoutConfirmationAttempt
+    {
+        $key = CheckoutLookupKey::configured();
+        if (DB::getDriverName() !== 'pgsql' || $key === null || ! $this->keyMatches($key, false)) {
+            return null;
+        }
+        $reservation = HostedCheckoutReservation::query()->where('organization_id', $organizationId)->whereKey($reservationId)->first();
+        if ($reservation === null || ! in_array($reservation->state, ['session_ready', 'uncertain'], true)) {
+            return null;
+        }
+        $claim = HostedCheckoutDispatchClaim::query()->where('organization_id', $organizationId)->where('reservation_id', $reservationId)->where('order_line_id', $reservation->order_line_id)->first();
+        $preflight = $claim === null ? null : HostedCheckoutDispatchPreflight::query()->where('organization_id', $organizationId)->where('claim_id', $claim->id)->first();
+        $session = HostedCheckoutSession::query()->where('organization_id', $organizationId)->where('reservation_id', $reservationId)->first(['id', 'organization_id', 'reservation_id', 'lookup_hmac', 'external_reference', 'recorded_at']);
+        if ($claim === null || $preflight === null || $session === null || $preflight->checked_at->gt($claim->claimed_at) || $claim->claimed_at->isFuture()
+            || $session->recorded_at->lt($claim->claimed_at) || $session->recorded_at->isFuture()) {
+            return null;
+        }
+        try {
+            $identity = new CheckoutIdentity($reservation->provider, $reservation->merchant, $reservation->mode, $session->external_reference);
+            $digest = $key->digest($identity);
+            $request = new CheckoutRequest($reservation->reference, $reservation->amount_minor, $reservation->currency);
+            if ($digest === null || ! hash_equals($session->lookup_hmac, $digest)) {
+                return null;
+            }
+        } catch (DecryptException|MissingAppKeyException|InvalidArgumentException) {
+            return null;
+        }
+
+        return new CheckoutConfirmationAttempt($organizationId, $reservationId, $claim->id, $preflight->id, $session->id,
+            $reservation->order_id, $reservation->order_line_id, $reservation->invoice_id, $reservation->seller_id, $reservation->account_id,
+            $reservation->minor_units, $claim->claimed_at->copy()->utc()->format('Y-m-d\TH:i:sP'), $identity, $request, $digest);
     }
 
     /** A dispatcher may later use this to hold a transport ambiguity; cannot claim a new dispatch. */

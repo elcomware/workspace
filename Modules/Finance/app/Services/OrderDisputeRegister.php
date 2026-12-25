@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 final class OrderDisputeRegister
 {
-    public function __construct(private readonly AcceptedOrderChoices $choices, private readonly AcceptedOrders $orders, private readonly OrderBilling $billing, private readonly OrderAccessHolds $holds) {}
+    public function __construct(private readonly AcceptedOrderChoices $choices, private readonly AcceptedOrders $orders, private readonly OrderBilling $billing, private readonly OrderAccessHolds $holds, private readonly OrderDisputeReleaseRegister $releases) {}
 
     private function index(int $organizationId): Builder
     {
@@ -22,10 +22,11 @@ final class OrderDisputeRegister
             ->join('invoices as i', fn ($j) => $j->on('i.organization_id', 'c.organization_id')->on('i.id', 'c.invoice_id'))
             ->leftJoin('order_dispute_holds as h', fn ($j) => $j->on('h.organization_id', 'c.organization_id')->on('h.case_id', 'c.id'))
             ->leftJoin('order_dispute_decisions as d', fn ($j) => $j->on('d.organization_id', 'c.organization_id')->on('d.case_id', 'c.id'))
+            ->leftJoin('order_dispute_release_decisions as r', fn ($j) => $j->on('r.organization_id', 'c.organization_id')->on('r.case_id', 'c.id')->where('r.outcome', 'approved'))
             ->where('c.organization_id', $organizationId);
     }
 
-    private const STATE_SQL = "CASE WHEN h.id IS NULL THEN 'unavailable' WHEN d.id IS NULL THEN 'pending' WHEN d.outcome = 'continue_hold' THEN 'continued' WHEN d.outcome = 'dismiss' THEN 'dismissed' ELSE 'unavailable' END";
+    private const STATE_SQL = "CASE WHEN h.id IS NULL THEN 'unavailable' WHEN d.id IS NULL THEN 'pending' WHEN d.outcome = 'continue_hold' AND r.id IS NOT NULL THEN 'released' WHEN d.outcome = 'continue_hold' THEN 'continued' WHEN d.outcome = 'dismiss' THEN 'dismissed' ELSE 'unavailable' END";
 
     /** @return array<string,mixed> */
     public function page(Organization $org, Membership $actor, bool $canReview, ?int $open): array
@@ -67,6 +68,7 @@ final class OrderDisputeRegister
             $billing = $this->billing->find($org->id, $selected['orderId']);
             $selected['currentState'] = $billing?->state;
             $selected['currentReceived'] = $billing?->verifiedReceived;
+            $selected['release'] = in_array($selected['status'], ['continued', 'released'], true) ? $this->releases->selected($org, $actor, $selected['id'], $selected['status'], $canReview) : null;
         }
         $counts = DB::query()->fromSub($index, 'case_register')->selectRaw('status, count(*) as matches')->groupBy('status')->pluck('matches', 'status')->all();
 

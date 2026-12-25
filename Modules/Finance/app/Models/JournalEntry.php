@@ -11,6 +11,7 @@ use Modules\Finance\Models\Concerns\BelongsToLegalEntity;
 
 /**
  * @property int $id
+ * @property int|null $provider_capture_posting_id
  * @property int $organization_id
  * @property int $legal_entity_id
  * @property int $period_id

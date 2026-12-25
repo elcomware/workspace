@@ -3,6 +3,8 @@
 namespace Modules\Documents\Providers;
 
 use App\Contracts\Commerce\DigitalCapabilities;
+use App\Contracts\Commerce\GenerationInputPreparation;
+use App\Contracts\Commerce\GenerationOutputRenderer;
 use App\Contracts\Commerce\GenerationPayloadAuthority;
 use App\Contracts\Documents\DocumentLibrary;
 use App\Contracts\Documents\DocumentRevisions;
@@ -11,6 +13,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Documents\Console\PurgeSignaturePayloads;
 use Modules\Documents\Models\DocumentVersion;
+use Modules\Documents\Services\Commerce\SignatureOutputRenderer;
 use Modules\Documents\Services\Commerce\SignaturePayloads;
 use Modules\Documents\Services\Commerce\SignatureTemplateRegistry;
 use Modules\Documents\Services\Contracts\DocumentRevisionDirectory;
@@ -40,6 +43,8 @@ class DocumentsServiceProvider extends ModuleServiceProvider
     public array $bindings = [
         DigitalCapabilities::class => SignatureTemplateRegistry::class,
         GenerationPayloadAuthority::class => SignaturePayloads::class,
+        GenerationInputPreparation::class => SignaturePayloads::class,
+        GenerationOutputRenderer::class => SignatureOutputRenderer::class,
         DocumentLibrary::class => StudioDocumentLibrary::class,
         DocumentRevisions::class => DocumentRevisionDirectory::class,
         LetterDrafts::class => StudioLetterDrafts::class,
