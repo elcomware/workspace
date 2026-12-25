@@ -11,6 +11,8 @@ use InvalidArgumentException;
  */
 final readonly class CheckoutRequest
 {
+    public const int MAX_AMOUNT_MINOR = 9_007_199_254_740_991;
+
     public string $reference;
 
     public int $amountMinor;
@@ -19,7 +21,7 @@ final readonly class CheckoutRequest
 
     public function __construct(mixed $reference, mixed $amountMinor, mixed $currency)
     {
-        if (! is_string($reference) || preg_match('/\A[A-Za-z0-9_-]{8,128}\z/', $reference) !== 1 || ! is_int($amountMinor) || $amountMinor <= 0 || $amountMinor > 9_007_199_254_740_991 || ! is_string($currency) || preg_match('/\A[A-Z]{3}\z/', $currency) !== 1) {
+        if (! is_string($reference) || preg_match('/\A[A-Za-z0-9_-]{8,128}\z/', $reference) !== 1 || ! is_int($amountMinor) || $amountMinor <= 0 || $amountMinor > self::MAX_AMOUNT_MINOR || ! is_string($currency) || preg_match('/\A[A-Z]{3}\z/', $currency) !== 1) {
             throw new InvalidArgumentException('Invalid hosted checkout facts.');
         }
 
