@@ -47,7 +47,7 @@ final class CommerceGuestChallenges
             }
             $prior = CommerceGuestChallenge::query()->where('organization_id', $org->id)->where('review_id', $reviewId)->whereNull('superseded_at')->whereNull('verified_at')->lockForUpdate()->first();
             if ($prior !== null) {
-                $prior->forceFill(['superseded_at' => now(), 'email_destination' => null])->save();
+                $prior->forceFill(['superseded_at' => now(), 'email_destination' => null, 'token_hash' => null, 'session_hash' => null, 'sensitive_cleared_at' => $prior->sensitive_cleared_at ?? now()])->save();
                 $this->audit->record($org, null, 'commerce.guest.superseded', 'commerce_guest_challenge', $prior->id);
             }
             $token = bin2hex(random_bytes(32));
@@ -87,7 +87,7 @@ final class CommerceGuestChallenges
                 return null;
             }
             $expiry = $verified->copy()->addMinutes(self::SESSION_TTL_MINUTES);
-            $row->forceFill(['verified_at' => $verified, 'session_hash' => hash('sha256', $secret), 'session_expires_at' => $expiry])->save();
+            $row->forceFill(['verified_at' => $verified, 'token_hash' => null, 'session_hash' => hash('sha256', $secret), 'session_expires_at' => $expiry])->save();
             $this->audit->record($org, null, 'commerce.guest.verified', 'commerce_guest_challenge', $row->id);
 
             return new VerifiedGuestProof($row->challenge_id, $expiry->toISOString(), $secret);
@@ -102,7 +102,53 @@ final class CommerceGuestChallenges
         }
         $row = $this->row($org->id, $reviewId, $challengeId, false);
 
-        return $row !== null && $row->superseded_at === null && $row->verified_at !== null && $row->verified_at->lte(now()) && $row->session_expires_at !== null && $row->session_expires_at->gt(now()) && $row->session_hash !== null && hash_equals($row->session_hash, hash('sha256', $secret)) && $this->destination($row) !== null && $this->currentOffer($org->id, $row->offer_code, $row->currency, $row->snapshot_digest);
+        return $row !== null && $row->sensitive_cleared_at === null && $row->registration_resolved_at === null && $row->superseded_at === null && $row->verified_at !== null && $row->verified_at->lte(now()) && $row->session_expires_at !== null && $row->session_expires_at->gt(now()) && $row->session_hash !== null && hash_equals($row->session_hash, hash('sha256', $secret)) && $this->destination($row) !== null && $this->currentOffer($org->id, $row->offer_code, $row->currency, $row->snapshot_digest);
+    }
+
+    /** @return array{CommerceGuestChallenge, string}|null */
+    public function lockProof(Organization $org, string $reviewId, string $challengeId, #[\SensitiveParameter] string $secret): ?array
+    {
+        if (DB::transactionLevel() < 1 || ! $this->currentProof($org, $reviewId, $challengeId, $secret) || Organization::query()->whereKey($org->id)->lockForUpdate()->first() === null) {
+            return null;
+        }
+        $row = $this->row($org->id, $reviewId, $challengeId, true);
+        if ($row === null || $row->registration_resolved_at !== null || $row->sensitive_cleared_at !== null || $row->session_hash === null || $row->session_expires_at === null || $row->session_expires_at->lte(now()) || ! hash_equals($row->session_hash, hash('sha256', $secret))) {
+            return null;
+        }
+        $destination = $this->destination($row);
+
+        return $destination === null || ! $this->currentOffer($org->id, $row->offer_code, $row->currency, $row->snapshot_digest) ? null : [$row, $destination];
+    }
+
+    public function clearExpiredSensitive(int $limit = 100): int
+    {
+        $raw = config('workspace.commerce_guest_sensitive_retention_minutes');
+        $minutes = filter_var($raw, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 1440]]);
+        if ($minutes === false || $limit < 1 || $limit > 1000) {
+            return 0;
+        }
+        $cutoff = now()->subMinutes($minutes);
+        $candidates = CommerceGuestChallenge::query()->whereNull('sensitive_cleared_at')
+            ->where(function ($query) use ($cutoff): void {
+                $query->where('superseded_at', '<=', $cutoff)->orWhere('session_expires_at', '<=', $cutoff)
+                    ->orWhere(fn ($query) => $query->whereNull('verified_at')->where('expires_at', '<=', $cutoff));
+            })->orderBy('id')->limit($limit)->get(['id', 'organization_id']);
+        $count = 0;
+        foreach ($candidates as $candidate) {
+            $count += DB::transaction(function () use ($candidate, $cutoff): int {
+                $org = Organization::query()->whereKey($candidate->organization_id)->lockForUpdate()->first();
+                $row = CommerceGuestChallenge::query()->whereKey($candidate->id)->lockForUpdate()->first();
+                if ($org === null || $row === null || $row->sensitive_cleared_at !== null || ($row->superseded_at ?? $row->session_expires_at ?? $row->expires_at)->gt($cutoff)) {
+                    return 0;
+                }
+                $row->forceFill(['email_destination' => null, 'token_hash' => null, 'session_hash' => null, 'sensitive_cleared_at' => now()])->save();
+                $this->audit->record($org, null, 'commerce.guest.secrets_cleared', 'commerce_guest_challenge', $row->id);
+
+                return 1;
+            });
+        }
+
+        return $count;
     }
 
     /** Fresh encrypted-queue delivery recheck. Never infer or reveal existing User status. */
@@ -118,7 +164,7 @@ final class CommerceGuestChallenges
 
     private function validToken(CommerceGuestChallenge $row, #[\SensitiveParameter] string $token): bool
     {
-        return $row->pending() && hash_equals($row->token_hash, hash('sha256', $token)) && $this->destination($row) !== null;
+        return $row->pending() && $row->token_hash !== null && hash_equals($row->token_hash, hash('sha256', $token)) && $this->destination($row) !== null;
     }
 
     private function destination(CommerceGuestChallenge $row): ?string

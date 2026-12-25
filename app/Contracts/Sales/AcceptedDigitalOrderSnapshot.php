@@ -2,6 +2,7 @@
 
 namespace App\Contracts\Sales;
 
+use App\Contracts\Catalogue\DigitalAccessWindow;
 use App\Contracts\Commerce\DigitalCapability;
 use App\Contracts\Commerce\DigitalRelease;
 
@@ -18,5 +19,6 @@ final readonly class AcceptedDigitalOrderSnapshot
         public ?int $durationDays,
         public ?string $outputFormat,
         public ?int $generationQuota,
+        public ?DigitalAccessWindow $accessWindow = null,
     ) {}
 }

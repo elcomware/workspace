@@ -116,6 +116,63 @@ final class ProviderClearingPoliciesTest extends TestCase
         expect(fn () => $service->submit($org, $author, $clearing->legal_entity_id, new CheckoutContext('other_provider', 'synthetic-other', 'sandbox'), $clearing->id, $receivable->id, '2026-06-10', null, $reviewer->id, null))->toThrow(ValidationException::class);
     }
 
+    public function test_staff_configuration_uses_selected_identity_while_transport_is_disabled_and_protected_review(): void
+    {
+        [$org, $author, $reviewer, $clearing, $receivable] = $this->fixture();
+        $entity = $clearing->legal_entity_id;
+        $base = '/work/'.$org->slug.'/finance/provider-clearing';
+        config()->set(['commerce-checkout.provider' => 'paydunya', 'integrations-paydunya.enabled' => false,
+            'integrations-paydunya.mode' => 'sandbox', 'integrations-paydunya.currency' => 'XOF',
+            'integrations-paydunya.sandbox.merchant_id' => 'synthetic-merchant-1234',
+            'integrations-paydunya.sandbox.master_key' => 'synthetic-private-never-project']);
+        $this->actingAs($author->user);
+        $this->getJson($base.'?entity='.$entity)->assertOk()->assertJsonPath('rows', []);
+        $this->getJson($base.'/options?entity='.$entity.'&account_search=nonexistent&reviewer_search=nonexistent')->assertOk()->assertJsonPath('clearingAccounts', [])->assertJsonPath('reviewers', []);
+        $otherOrg = app(OrganizationProvisioning::class)->bootstrap(User::factory()->create(), 'Other policy org', 'other-policy-org');
+        $otherEntity = app(LegalEntities::class)->primary($otherOrg->id);
+        $this->getJson($base.'?entity='.$otherEntity->id)->assertNotFound();
+        $this->getJson($base.'/options?entity='.$otherEntity->id)->assertNotFound();
+        $options = $this->getJson($base.'/options?entity='.$entity)->assertOk()
+            ->assertJsonPath('context.provider', 'paydunya')->assertJsonPath('context.mode', 'sandbox')
+            ->assertJsonPath('context.currency', 'XOF')->assertJsonMissing(['merchant' => 'synthetic-merchant-1234'])
+            ->assertJsonPath('clearingAccounts.0.id', $clearing->id)->assertJsonPath('receivable.id', $receivable->id)
+            ->assertJsonPath('reviewers.0.id', $reviewer->id)->json();
+        $this->assertStringNotContainsString('synthetic-private-never-project', json_encode($options, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('synthetic-merchant-1234', json_encode($options, JSON_THROW_ON_ERROR));
+        $input = ['entity' => $entity, 'clearing_account_id' => $clearing->id, 'receivable_account_id' => $receivable->id,
+            'effective_from' => '2026-06-10', 'effective_to' => null, 'reviewer_id' => $reviewer->id,
+            'expected_latest' => null, 'context_fingerprint' => $options['context']['fingerprint']];
+        config()->set('integrations-paydunya.sandbox.merchant_id', 'synthetic-changed-5678');
+        $this->postJson($base, $input)->assertUnprocessable();
+        config()->set('integrations-paydunya.sandbox.merchant_id', 'synthetic-merchant-1234');
+        $id = $this->postJson($base, $input + ['provider' => 'forged', 'merchant' => 'not-authority', 'mode' => 'live'])->assertCreated()->json('id');
+        $this->assertDatabaseHas('provider_clearing_policy_versions', ['id' => $id, 'merchant' => 'synthetic-merchant-1234', 'provider' => 'paydunya', 'mode' => 'sandbox', 'status' => 'pending']);
+        $this->postJson($base, $input)->assertUnprocessable();
+        $this->getJson($base.'/'.$id.'/review?entity='.$entity)->assertForbidden();
+        $otherReviewer = app(OrganizationProvisioning::class)->addMember($org, User::factory()->create(), 'Other reviewer', 'executive_director', $reviewer);
+        $this->actingAs($otherReviewer->user);
+        $this->getJson($base.'/'.$id.'/review?entity='.$entity)->assertNotFound();
+        $this->postJson($base.'/'.$id.'/decide', ['entity' => $entity, 'binding' => str_repeat('0', 64), 'decision' => 'approved'])->assertNotFound();
+        $this->actingAs($reviewer->user);
+        $review = $this->getJson($base.'/'.$id.'/review?entity='.$entity)->assertOk()->assertJsonPath('row.id', $id)->json();
+        $this->assertStringNotContainsString('synthetic-merchant-1234', json_encode($review, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('synthetic-private-never-project', json_encode($review, JSON_THROW_ON_ERROR));
+        $this->postJson($base.'/'.$id.'/decide', ['entity' => $entity, 'binding' => str_repeat('0', 64), 'decision' => 'approved'])->assertUnprocessable();
+        $this->postJson($base.'/'.$id.'/decide', ['entity' => $entity, 'binding' => $review['binding'], 'decision' => 'approved'])->assertOk()->assertJsonPath('status', 'approved');
+        expect($clearing->refresh()->role)->toBe('provider_clearing');
+        $this->actingAs($author->user);
+        $this->postJson($base.'/'.$id.'/revoke', ['entity' => $entity])->assertOk()->assertJsonPath('status', 'revoked');
+        expect($clearing->refresh()->role)->toBe('provider_clearing');
+        config()->set('commerce-checkout.provider', null);
+        $this->getJson($base.'/options?entity='.$entity)->assertOk()->assertJsonPath('context', null)->assertJsonPath('clearingAccounts', []);
+        $this->postJson($base, $input)->assertUnprocessable();
+        $history = $this->getJson($base.'?entity='.$entity)->assertOk()->assertJsonPath('rows.0.status', 'revoked')->assertJsonPath('contextAvailable', false)->json();
+        $this->assertStringNotContainsString('synthetic-merchant-1234', json_encode($history, JSON_THROW_ON_ERROR));
+        $this->assertStringNotContainsString('binding', json_encode($history, JSON_THROW_ON_ERROR));
+        expect(DB::table('journal_entries')->count())->toBe(0)->and(DB::table('payments')->count())->toBe(0)
+            ->and(config('integrations-paydunya.enabled'))->toBeFalse();
+    }
+
     /** @return array{Organization,Membership,Membership,LedgerAccount,LedgerAccount,LedgerAccount} */
     private function fixture(): array
     {

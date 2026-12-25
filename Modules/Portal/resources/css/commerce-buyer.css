@@ -309,3 +309,42 @@
         flex-wrap: wrap;
     }
 }
+
+.buyer-guest form {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+}
+.buyer-guest form > p {
+    margin: 0;
+    color: var(--quiet);
+}
+.buyer-guest form > label:not(.vc-check-field) {
+    font-weight: 600;
+    font-size: var(--fs-sm);
+}
+.buyer-guest form > .v-button {
+    justify-content: center;
+}
+.buyer-guest-steps {
+    list-style: none;
+    display: grid;
+    gap: 0.25rem;
+    padding: 0;
+    margin: 0;
+}
+.buyer-guest-steps li {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.8rem;
+    color: var(--quiet);
+    border-bottom: 1px solid var(--rule);
+}
+.buyer-guest-steps li[aria-current='step'] {
+    background: var(--chip);
+    color: var(--ink);
+    box-shadow: var(--cut-pressed);
+    border-radius: var(--r-sm);
+    font-weight: 650;
+}

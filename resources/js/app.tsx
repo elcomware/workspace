@@ -29,6 +29,7 @@ function shell(name: string) {
         name === 'portal/invitation' ||
         name === 'portal/project' ||
         name === 'portal/commerce-review' ||
+        name === 'portal/commerce-guest' ||
         name === 'portal/commerce-orders'
     )
         return 'none';

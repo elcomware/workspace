@@ -24,6 +24,7 @@
     "No matching issued invoice is available. Review billing evidence in Invoices first.": "No matching issued invoice is available. Review billing evidence in Invoices first.",
     "No matching orders.": "No matching orders.",
     "No receipt reviews yet.": "No receipt reviews yet.",
+    "Online checkout is unresolved. Keep the bank evidence pending for reconciliation.": "Online checkout is unresolved. Keep the bank evidence pending for reconciliation.",
     "Only a designated independent reviewer can inspect and decide submitted payer evidence.": "Only a designated independent reviewer can inspect and decide submitted payer evidence.",
     "Order receipt reviews": "Order receipt reviews",
     "Pending evidence is not a verified payment. Only the assigned reviewer can open it.": "Pending evidence is not a verified payment. Only the assigned reviewer can open it.",

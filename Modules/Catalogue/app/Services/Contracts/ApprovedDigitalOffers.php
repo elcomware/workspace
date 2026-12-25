@@ -4,6 +4,7 @@ namespace Modules\Catalogue\Services\Contracts;
 
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\LegalEntitySummary;
+use App\Contracts\Catalogue\DigitalAccessWindow;
 use App\Contracts\Catalogue\PreparedDigitalOffer;
 use App\Contracts\Catalogue\PreparedDigitalOffers;
 use App\Contracts\Catalogue\PurchaseMode;
@@ -26,7 +27,13 @@ final class ApprovedDigitalOffers implements PreparedDigitalOffers
 
     public function reviewCandidate(int $organizationId, string $publicCode, string $on): bool
     {
-        return $this->currentPolicy($organizationId, $publicCode, null, $on, false) !== null;
+        $current = $this->currentPolicy($organizationId, $publicCode, null, $on, false);
+        if ($current === null) {
+            return false;
+        }
+        [, $policy] = $current;
+
+        return DigitalAccessWindow::read($policy->terms['reviewed_access_window'] ?? null, $policy->fulfilment, isset($policy->terms['duration_days']) ? (int) $policy->terms['duration_days'] : null) !== null;
     }
 
     public function findCurrent(int $organizationId, string $publicCode, string $on): ?PreparedDigitalOffer
@@ -86,6 +93,10 @@ final class ApprovedDigitalOffers implements PreparedDigitalOffers
         }
         [$offer, $policy, $seller, $hash] = $current;
         $terms = $policy->terms;
+        $window = DigitalAccessWindow::read($terms['reviewed_access_window'] ?? null, $policy->fulfilment, isset($terms['duration_days']) ? (int) $terms['duration_days'] : null);
+        if ($window === null) {
+            return null;
+        }
         [$release, $capability] = $this->digital->resolve($organizationId, $terms);
         if ($release === null && $capability === null) {
             return null;
@@ -97,6 +108,7 @@ final class ApprovedDigitalOffers implements PreparedDigitalOffers
             durationDays: isset($terms['duration_days']) ? (int) $terms['duration_days'] : null,
             outputFormat: isset($terms['output_format']) ? (string) $terms['output_format'] : null,
             generationQuota: isset($terms['generation_quota']) ? (int) $terms['generation_quota'] : null,
+            accessWindow: $window,
         );
     }
 }

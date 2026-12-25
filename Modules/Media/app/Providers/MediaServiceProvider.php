@@ -4,6 +4,7 @@ namespace Modules\Media\Providers;
 
 use App\Contracts\Commerce\DigitalReleaseChoices;
 use App\Contracts\Commerce\EligibleDigitalReleases;
+use App\Contracts\Commerce\PrivateDigitalDownloads;
 use App\Contracts\Media\MediaAssets;
 use App\Contracts\Media\MediaSelections;
 use App\Contracts\Media\MediaSlots;
@@ -22,6 +23,7 @@ use Modules\Media\Services\Contracts\AssetDirectory;
 use Modules\Media\Services\Contracts\CoreMediaSpaces;
 use Modules\Media\Services\Contracts\DigitalReleaseDirectory;
 use Modules\Media\Services\Contracts\LibrarySelections;
+use Modules\Media\Services\Contracts\PrivateDigitalDownloadPreparation;
 use Modules\Media\Services\Contracts\ProjectBrandImageDirectory;
 use Modules\Media\Services\Contracts\ReviewedReleaseChoices;
 use Modules\Media\Services\Contracts\SlotDirectory;
@@ -38,6 +40,7 @@ final class MediaServiceProvider extends ServiceProvider
     public array $bindings = [
         DigitalReleaseChoices::class => ReviewedReleaseChoices::class,
         EligibleDigitalReleases::class => DigitalReleaseDirectory::class,
+        PrivateDigitalDownloads::class => PrivateDigitalDownloadPreparation::class,
         MediaSelections::class => LibrarySelections::class,
         MediaAssets::class => AssetDirectory::class,
         ProjectBrandImages::class => ProjectBrandImageDirectory::class,

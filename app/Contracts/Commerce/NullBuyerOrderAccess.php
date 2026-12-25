@@ -10,4 +10,9 @@ final class NullBuyerOrderAccess implements BuyerOrderAccess
     {
         return null;
     }
+
+    public function lockForCheckout(User $buyer, int $organizationId, int $orderId): ?CheckoutBuyerWitness
+    {
+        return null;
+    }
 }

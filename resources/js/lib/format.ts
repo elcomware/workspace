@@ -192,9 +192,9 @@ export function makeFormatter(
     };
 }
 
-export function useFormat(): Formatter {
+export function useFormat(guestLocale?: string): Formatter {
     const props = usePage().props as Shared;
-    const locale = props.auth?.user?.locale || 'en-GB';
+    const locale = props.auth?.user?.locale || guestLocale || 'en-GB';
     const timeZone = props.auth?.user?.timezone || 'Africa/Lome';
     const currency = props.workspace?.currentOrganization?.currency || 'XOF';
     return useMemo(

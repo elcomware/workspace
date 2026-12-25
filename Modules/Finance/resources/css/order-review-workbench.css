@@ -1,63 +1,63 @@
-.fr-receipt-root {
+.fr-review-root {
     display: grid;
     gap: 0.7rem;
     min-width: 0;
 }
-.fr-receipt-overview,
-.fr-receipt-layout {
+.fr-review-overview,
+.fr-review-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
     align-items: start;
     gap: 0.7rem;
 }
-.fr-receipt-counts {
+.fr-review-counts {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.45rem;
 }
-.fr-receipt-count {
+.fr-review-count {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem;
     min-width: 0;
 }
-.fr-receipt-count strong {
+.fr-review-count strong {
     margin-inline-start: auto;
     font-size: var(--fs-xl);
     font-variant-numeric: tabular-nums;
 }
-.fr-receipt-work {
+.fr-review-work {
     padding: 0.55rem;
     gap: 0.35rem;
 }
-.fr-receipt-work .v-panel-head {
+.fr-review-work .v-panel-head {
     padding: 0.35rem 0.5rem;
 }
-.fr-receipt-count[data-kind='approved'] .v-icon-tile {
+.fr-review-count[data-kind='approved'] .v-icon-tile {
     color: var(--success);
 }
-.fr-receipt-count[data-kind='rejected'] .v-icon-tile {
+.fr-review-count[data-kind='rejected'] .v-icon-tile {
     color: var(--danger);
 }
-.fr-receipt-work .v-panel-head h2,
-.fr-receipt-inspector .v-panel-head h2 {
+.fr-review-work .v-panel-head h2,
+.fr-review-inspector .v-panel-head h2 {
     display: flex;
     align-items: center;
     gap: 0.4rem;
     font-size: var(--fs-lg);
 }
-.fr-receipt-actions {
+.fr-review-actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     align-items: center;
     gap: 0.4rem;
 }
-.fr-receipt-layout > * {
+.fr-review-layout > * {
     min-width: 0;
 }
-.fr-receipt-status {
+.fr-review-status {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
@@ -66,39 +66,39 @@
     background: var(--chip);
     font-size: var(--fs-sm);
 }
-.fr-receipt-status > span {
+.fr-review-status > span {
     width: 0.4rem;
     height: 0.4rem;
     border-radius: var(--r-pill);
     background: currentColor;
 }
-.fr-receipt-status[data-kind='approved'] {
+.fr-review-status[data-kind='approved'] {
     color: var(--success);
 }
-.fr-receipt-status[data-kind='rejected'] {
+.fr-review-status[data-kind='rejected'] {
     color: var(--danger);
 }
-.fr-receipt-status[data-kind='pending'] {
+.fr-review-status[data-kind='pending'] {
     color: var(--accent-text, var(--ink));
 }
-.fr-receipt-link {
+.fr-review-link {
     text-align: start;
     font-weight: 650;
     color: var(--accent-text, var(--ink));
     min-width: 0;
     white-space: normal;
 }
-.fr-receipt-link small {
+.fr-review-link small {
     display: block;
     color: var(--quiet);
     font-weight: 400;
     font-size: var(--fs-xs);
 }
-.fr-receipt-link[aria-pressed='true'] {
+.fr-review-link[aria-pressed='true'] {
     text-decoration: underline;
     text-underline-offset: 0.18em;
 }
-.fr-receipt-inspector-title {
+.fr-review-inspector-title {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -106,7 +106,7 @@
     gap: 0.4rem;
     margin-block: 0.3rem 0.55rem;
 }
-.fr-receipt-amount {
+.fr-review-amount {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -118,51 +118,51 @@
     padding: 0.65rem;
     overflow-wrap: anywhere;
 }
-.fr-receipt-amount strong {
+.fr-review-amount strong {
     font-size: var(--fs-xl);
     font-variant-numeric: tabular-nums;
 }
-.fr-receipt-evidence {
+.fr-review-evidence {
     display: grid;
     gap: 0;
     margin-block: 0.45rem;
 }
-.fr-receipt-evidence > div {
+.fr-review-evidence > div {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
     gap: 0.5rem;
     padding: 0.45rem 0;
     border-bottom: 1px solid var(--rule);
 }
-.fr-receipt-evidence dt {
+.fr-review-evidence dt {
     color: var(--quiet);
 }
-.fr-receipt-evidence dd {
+.fr-review-evidence dd {
     margin: 0;
     text-align: end;
     overflow-wrap: anywhere;
 }
-.fr-receipt-inspector .fr-receipt-help {
+.fr-review-inspector .fr-review-help {
     margin-block: 0.65rem;
 }
-.fr-receipt-help {
+.fr-review-help {
     color: var(--quiet);
     font-size: var(--fs-sm);
     line-height: 1.5;
 }
-.fr-receipt-error {
+.fr-review-error {
     color: var(--danger);
     padding: 0.45rem;
     border: 1px solid currentColor;
     border-radius: var(--r-sm);
     overflow-wrap: anywhere;
 }
-.fr-receipt-dialog {
+.fr-review-dialog {
     max-width: min(94vw, 39rem);
     width: 100%;
     padding: 1rem;
 }
-.fr-receipt-modal-head {
+.fr-review-modal-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -170,21 +170,21 @@
     padding-bottom: 0.65rem;
     border-bottom: 1px solid var(--rule);
 }
-.fr-receipt-modal-head h2 {
+.fr-review-modal-head h2 {
     font-size: var(--fs-xl);
     font-weight: 650;
 }
-.fr-receipt-form {
+.fr-review-form {
     display: grid;
     gap: 0.55rem;
     padding-top: 0.6rem;
     min-width: 0;
 }
-.fr-receipt-form label {
+.fr-review-form label {
     font-size: var(--fs-md);
     font-weight: 600;
 }
-.fr-receipt-form input {
+.fr-review-form input {
     width: 100%;
     min-width: 0;
     min-height: var(--control-h);
@@ -195,16 +195,16 @@
     color: var(--ink);
     box-shadow: var(--cut-pressed);
 }
-.fr-receipt-fieldline {
+.fr-review-fieldline {
     display: flex;
     gap: 0.4rem;
     min-width: 0;
     align-items: center;
 }
-.fr-receipt-fieldline input {
+.fr-review-fieldline input {
     flex: 1;
 }
-.fr-receipt-confirm {
+.fr-review-confirm {
     display: grid;
     gap: 0.4rem;
     padding: 0.7rem;
@@ -213,30 +213,63 @@
     border-radius: var(--r-sm);
 }
 @media (max-width: 1100px) {
-    .fr-receipt-overview,
-    .fr-receipt-layout {
+    .fr-review-overview,
+    .fr-review-layout {
         grid-template-columns: minmax(0, 1fr);
     }
 }
 @media (max-width: 540px) {
-    .fr-receipt-count {
+    .fr-review-count {
         display: grid;
         justify-items: start;
     }
-    .fr-receipt-count strong {
+    .fr-review-count strong {
         margin: 0;
     }
-    .fr-receipt-actions {
+    .fr-review-actions {
         justify-content: flex-start;
     }
-    .fr-receipt-fieldline {
+    .fr-review-fieldline {
         flex-wrap: wrap;
     }
-    .fr-receipt-evidence > div {
+    .fr-review-evidence > div {
         grid-template-columns: minmax(0, 1fr);
         gap: 0.2rem;
     }
-    .fr-receipt-evidence dd {
+    .fr-review-evidence dd {
         text-align: start;
     }
+}
+.fr-review-count[data-kind='continued'] .v-icon-tile,
+.fr-review-status[data-kind='continued'] {
+    color: var(--accent-text, var(--ink));
+}
+.fr-review-count[data-kind='dismissed'] .v-icon-tile,
+.fr-review-status[data-kind='dismissed'] {
+    color: var(--success);
+}
+.fr-review-count[data-kind='unavailable'] .v-icon-tile,
+.fr-review-status[data-kind='unavailable'] {
+    color: var(--danger);
+}
+.fr-review-holds {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.65rem;
+    background: var(--chip);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-pressed);
+}
+
+.fr-review-holds > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+.fr-review-inspector h3 {
+    font-size: var(--fs-md);
+    font-weight: 650;
+    margin: 0;
 }

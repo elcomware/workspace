@@ -24,7 +24,7 @@ interface Approvals
     public function decideConfiguration(Organization $organization, Membership $actor, int $approvalId, string $binding, string $decision): string;
 
     /** @return list<array{id:int, name:string}> */
-    public function configurationReviewers(int $organizationId, int $requesterUserId, int $authorUserId): array;
+    public function configurationReviewers(int $organizationId, int $requesterUserId, int $authorUserId, ?string $search = null, ?int $limit = null, ?int $onlyId = null): array;
 
     /** @return array{status:string, decidedAt:?string, requesterId:int, reviewerId:int, authorUserId:?int}|null */
     public function configurationState(int $organizationId, int $approvalId, string $binding): ?array;
