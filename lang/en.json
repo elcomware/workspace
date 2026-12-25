@@ -634,6 +634,7 @@
     "Author": "Author",
     "Authority: :name · Due: :date": "Authority: :name · Due: :date",
     "Authorize HubSpot to read a company name and domain by record ID. No records are imported or changed.": "Authorize HubSpot to read a company name and domain by record ID. No records are imported or changed.",
+    "Automatic checkout requires a current independently reviewed seller policy.": "Automatic checkout requires a current independently reviewed seller policy.",
     "Available in the employee’s workspace. No email is sent.": "Available in the employee’s workspace. No email is sent.",
     "Average key result progress": "Average key result progress",
     "Average objective progress": "Average objective progress",

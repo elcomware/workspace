@@ -634,6 +634,7 @@
     "Author": "Auteur",
     "Authority: :name · Due: :date": "Autorité : :name · Échéance : :date",
     "Authorize HubSpot to read a company name and domain by record ID. No records are imported or changed.": "Autorisez la lecture du nom et du domaine par identifiant HubSpot. Aucune donnée n’est importée ni modifiée.",
+    "Automatic checkout requires a current independently reviewed seller policy.": "Le paiement automatique exige une politique vendeur en vigueur et validée indépendamment.",
     "Available in the employee’s workspace. No email is sent.": "Visible dans l’espace du collaborateur. Aucun e-mail envoyé.",
     "Average key result progress": "Avancement moyen des résultats clés",
     "Average objective progress": "Progression moyenne des objectifs",
