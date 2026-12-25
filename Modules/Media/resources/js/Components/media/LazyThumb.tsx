@@ -6,6 +6,7 @@ import {
     Image as ImageIcon,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '@/lib/i18n';
 import type { GridItem } from './types';
 
 function fileExt(item: GridItem): string {
@@ -68,6 +69,7 @@ function tileTone(item: GridItem): {
  * NEVER falls back to an original raster URL in the grid.
  */
 export function LazyThumb({ item }: { item: GridItem }) {
+    const { t } = useT();
     const ref = useRef<HTMLDivElement>(null);
     const [visible, setVisible] = useState(false);
 
@@ -119,6 +121,7 @@ export function LazyThumb({ item }: { item: GridItem }) {
                 ) : (
                     <div className="ml-thumb-skeleton" aria-hidden="true" />
                 )}
+                <span className="ml-thumb-format">{fileExt(item)}</span>
             </div>
         );
     }
@@ -137,6 +140,7 @@ export function LazyThumb({ item }: { item: GridItem }) {
                 ) : (
                     <div className="ml-thumb-skeleton" aria-hidden="true" />
                 )}
+                <span className="ml-thumb-format">{fileExt(item)}</span>
             </div>
         );
     }
@@ -146,7 +150,7 @@ export function LazyThumb({ item }: { item: GridItem }) {
             <div ref={ref} className="ml-thumb-frame">
                 <div className="ml-thumb-skeleton">
                     <ImageIcon size={24} aria-hidden="true" />
-                    <span>PROCESSING</span>
+                    <span>{t('Processing')}</span>
                 </div>
             </div>
         );
