@@ -82,7 +82,9 @@ final class ReceivingInstructionsTest extends TestCase
         $id = $created->json('id');
         $this->assertIsInt($id);
         $list = $this->actingAs($author)->getJson($base.'?entity='.$bank->legal_entity_id)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
-        $this->assertStringNotContainsString($data['destination'], $list->getContent());
+        $content = $list->getContent();
+        $this->assertIsString($content);
+        $this->assertStringNotContainsString($data['destination'], $content);
         $this->actingAs($author)->getJson($base.'/'.$id.'/review?entity='.$bank->legal_entity_id)->assertForbidden();
         $worker = User::factory()->create();
         app(OrganizationProvisioning::class)->addMember($org, $worker, 'Synthetic staff', 'member', $reviewer);

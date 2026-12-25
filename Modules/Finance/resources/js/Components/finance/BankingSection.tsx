@@ -256,6 +256,7 @@ function BankingWorkspace({ shared, base, data }: Props) {
             </Panel>
             {shared.canManage && (
                 <ReceivingInstructionsPanel
+                    key={shared.entity.id}
                     base={base}
                     entity={shared.entity.id}
                 />
