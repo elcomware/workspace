@@ -31,6 +31,11 @@ final class AllocatePayment
         $allocAmount = SettlementAmount::positive($amount);
 
         return DB::transaction(function () use ($organization, $actor, $payment, $invoice, $allocAmount, $orderReviewId): Allocation {
+            // Order review allocation shares the checkout claim's organization lock.
+            // Keep the established legacy/unbound path and acquire this before payment/invoice locks.
+            if ($orderReviewId !== null) {
+                Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            }
             $lockedPayment = Payment::query()->where('organization_id', $organization->id)->whereKey($payment->id)->with('allocations')->lockForUpdate()->firstOrFail();
             $lockedInvoice = Invoice::query()->where('organization_id', $organization->id)->whereKey($invoice->id)->with(['lines', 'allocations'])->lockForUpdate()->firstOrFail();
 
