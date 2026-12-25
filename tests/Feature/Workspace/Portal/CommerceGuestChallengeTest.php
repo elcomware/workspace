@@ -11,11 +11,14 @@ use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SaveOfferEntry;
@@ -31,6 +34,7 @@ use Modules\Media\Services\LibraryIngest;
 use Modules\Portal\Models\CommerceGuestChallenge;
 use Modules\Portal\Notifications\CommerceGuestVerification;
 use Modules\Portal\Services\CommerceGuestChallenges;
+use Modules\Portal\Services\CommerceGuestRegistration;
 
 beforeEach(function () {
     config(['app.key' => 'base64:'.base64_encode(random_bytes(32)), 'workspace.commerce_guest_verification' => false]);
@@ -102,6 +106,7 @@ it('consumes only exact one-time email proof and leaves a bounded private sessio
         ->and($proof->challengeId)->toBe($row->challenge_id)
         ->and(json_encode($proof, JSON_THROW_ON_ERROR))->not->toContain($proof->sessionSecret())
         ->and($row->refresh()->session_hash)->toBe(hash('sha256', $proof->sessionSecret()))
+        ->and($row->token_hash)->toBeNull()
         ->and($service->verify($org, $review, $row->challenge_id, $token, '198.51.100.13'))->toBeNull()
         ->and($notice->shouldSend($recipient, 'mail'))->toBeFalse()
         ->and($service->currentProof($org, $review, $row->challenge_id, str_repeat('2', 64)))->toBeFalse()
@@ -269,4 +274,147 @@ it('limits proof attempts even when the subsequent token is correct', function (
     }
     expect($service->verify($org, $review, $row->challenge_id, $notice->proofToken(), '198.51.100.18'))->toBeNull()
         ->and($row->refresh()->verified_at)->toBeNull();
+});
+
+it('creates only a genuinely new verified customer after proof and explicit reviewed account consent', function () {
+    [$org, , $offer] = guestCommerceFixture('guest-registration');
+    config(['workspace.commerce_guest_verification' => true, 'workspace.commerce_guest_registration' => false, 'workspace.commerce_guest_account_consent_version' => null]);
+    $code = str_replace('_', '-', $offer->code);
+    $prepared = app(PreparedDigitalOffers::class)->find($org->id, $code, 'XOF', today()->toDateString());
+    expect($prepared)->not->toBeNull();
+    $review = (string) Str::uuid();
+    $email = 'new-customer@example.test';
+    $proofService = app(CommerceGuestChallenges::class);
+    $proofService->request($org, $review, $code, 'XOF', $prepared->intentFingerprint(), $email, 'fr', '198.51.100.51');
+    $row = CommerceGuestChallenge::sole();
+    $notice = guestChallengeNotification($row->challenge_id, $email);
+    $service = app(CommerceGuestRegistration::class);
+    $password = 'Synthetic-guest-password-2026';
+    $version = 'synthetic-account-consent-v1';
+    $counts = collect(['users', 'memberships', 'portal_access', 'accounts', 'contacts', 'sales_orders'])->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->count()]);
+    expect($service->register($org, $review, $row->challenge_id, str_repeat('a', 64), 'New Customer', $password, $password, $version, true))->toBeNull();
+    $proof = $proofService->verify($org, $review, $row->challenge_id, $notice->proofToken(), '198.51.100.51');
+    expect($proof)->not->toBeNull();
+    $secret = $proof->sessionSecret();
+    expect($service->register($org, $review, $row->challenge_id, $secret, 'New Customer', $password, $password, $version, true))->toBeNull();
+    config(['workspace.commerce_guest_registration' => true]);
+    expect($service->register($org, $review, $row->challenge_id, $secret, 'New Customer', $password, $password, $version, true))->toBeNull();
+    config(['workspace.commerce_guest_account_consent_version' => $version]);
+    expect($service->register($org, $review, $row->challenge_id, $secret, 'New Customer', $password, $password, $version, false))->toBeNull()
+        ->and($service->register($org, $review, $row->challenge_id, $secret, 'New Customer', $password, $password, 'stale-version', true))->toBeNull();
+    expect(fn () => $service->register($org, $review, $row->challenge_id, $secret, 'New Customer', 'weak', 'weak', $version, true))->toThrow(ValidationException::class);
+    expect(User::count())->toBe($counts['users']);
+    $result = $service->register($org, $review, $row->challenge_id, $secret, 'New Customer', $password, $password, $version, true);
+    expect($result)->not->toBeNull()->and($result->outcome)->toBe('created');
+    $customer = User::findOrFail($result->createdUserId);
+    expect($customer->email)->toBe($email)->and($customer->hasVerifiedEmail())->toBeTrue()->and(Hash::check($password, $customer->password))->toBeTrue()
+        ->and($customer->locale)->toBe('fr-TG')->and(Auth::guard('web')->check())->toBeFalse();
+    $row->refresh();
+    expect($row->registration_outcome)->toBe('created')->and($row->registered_user_id)->toBe($customer->id)->and($row->account_consent_version)->toBe($version)
+        ->and($row->email_destination)->toBeNull()->and($row->token_hash)->toBeNull()->and($row->session_hash)->toBeNull()->and($row->sensitive_cleared_at)->not->toBeNull()
+        ->and($proofService->currentProof($org, $review, $row->challenge_id, $secret))->toBeFalse();
+    expect($service->register($org, $review, $row->challenge_id, $secret, 'New Customer', $password, $password, $version, true))->toBeNull();
+    foreach ($counts as $table => $count) {
+        expect(DB::table($table)->count())->toBe($count + ($table === 'users' ? 1 : 0));
+    }
+    expect(json_encode($result, JSON_THROW_ON_ERROR))->not->toContain($email, $password, $secret);
+    $customer->delete(); // synthetic retention fixture only
+    expect($row->refresh()->registered_user_id)->toBeNull()->and($row->registration_outcome)->toBe('created');
+    expect($service->register($org, $review, $row->challenge_id, $secret, 'New Customer', $password, $password, $version, true))->toBeNull();
+});
+
+it('requires normal sign in for an existing legacy account and never changes its verification or credentials', function () {
+    [$org, , $offer] = guestCommerceFixture('guest-existing-account');
+    $version = 'synthetic-consent-v1';
+    config(['workspace.commerce_guest_verification' => true, 'workspace.commerce_guest_registration' => true, 'workspace.commerce_guest_account_consent_version' => $version]);
+    $existing = User::factory()->unverified()->create(['email' => 'Existing-Account@Example.test']);
+    $hash = $existing->password;
+    $code = str_replace('_', '-', $offer->code);
+    $prepared = app(PreparedDigitalOffers::class)->find($org->id, $code, 'XOF', today()->toDateString());
+    expect($prepared)->not->toBeNull();
+    $review = (string) Str::uuid();
+    $proofService = app(CommerceGuestChallenges::class);
+    $proofService->request($org, $review, $code, 'XOF', $prepared->intentFingerprint(), strtolower($existing->email), 'en', '198.51.100.52');
+    $row = CommerceGuestChallenge::sole();
+    $notice = guestChallengeNotification($row->challenge_id, strtolower($existing->email));
+    $proof = $proofService->verify($org, $review, $row->challenge_id, $notice->proofToken(), '198.51.100.52');
+    expect($proof)->not->toBeNull();
+    $password = 'Synthetic-other-password-2026';
+    $result = app(CommerceGuestRegistration::class)->register($org, $review, $row->challenge_id, $proof->sessionSecret(), 'Existing', $password, $password, $version, true);
+    expect($result?->outcome)->toBe('sign_in_required')->and($result?->createdUserId)->toBeNull()
+        ->and($existing->refresh()->password)->toBe($hash)->and($existing->email_verified_at)->toBeNull()->and($existing->email)->toBe('Existing-Account@Example.test')
+        ->and(Auth::guard('web')->check())->toBeFalse()->and($row->refresh()->registration_outcome)->toBe('sign_in_required')->and($row->registered_user_id)->toBeNull()
+        ->and($row->email_destination)->toBeNull()->and($row->session_hash)->toBeNull()->and($proofService->currentProof($org, $review, $row->challenge_id, $proof->sessionSecret()))->toBeFalse();
+});
+
+it('refuses new user creation if the normalized unique constraint is absent or a database collision occurs', function () {
+    [$org, , $offer] = guestCommerceFixture('guest-registration-race');
+    $version = 'synthetic-consent-v1';
+    config(['workspace.commerce_guest_verification' => true, 'workspace.commerce_guest_registration' => true, 'workspace.commerce_guest_account_consent_version' => $version]);
+    $code = str_replace('_', '-', $offer->code);
+    $prepared = app(PreparedDigitalOffers::class)->find($org->id, $code, 'XOF', today()->toDateString());
+    expect($prepared)->not->toBeNull();
+    $review = (string) Str::uuid();
+    $email = 'race-guest@example.test';
+    $proofService = app(CommerceGuestChallenges::class);
+    $proofService->request($org, $review, $code, 'XOF', $prepared->intentFingerprint(), $email, 'en', '198.51.100.53');
+    $row = CommerceGuestChallenge::sole();
+    $notice = guestChallengeNotification($row->challenge_id, $email);
+    $proof = $proofService->verify($org, $review, $row->challenge_id, $notice->proofToken(), '198.51.100.53');
+    expect($proof)->not->toBeNull();
+    $service = app(CommerceGuestRegistration::class);
+    $password = 'Synthetic-guest-password-2026';
+    $before = User::count();
+    DB::beginTransaction();
+    try {
+        (require database_path('migrations/2026_12_25_000012_enforce_unique_normalized_user_email.php'))->down();
+        expect($service->register($org, $review, $row->challenge_id, $proof->sessionSecret(), 'Race', $password, $password, $version, true))->toBeNull();
+        expect(User::count())->toBe($before);
+    } finally {
+        DB::rollBack();
+    }
+    User::creating(static function (User $user): void {
+        if ($user->email === 'race-guest@example.test') {
+            DB::table('users')->insert(['name' => 'Synthetic conflicting identity', 'email' => 'Race-Guest@Example.test', 'password' => Hash::make('synthetic-race-password'), 'created_at' => now(), 'updated_at' => now()]);
+        }
+    });
+    expect($service->register($org, $review, $row->challenge_id, $proof->sessionSecret(), 'Race', $password, $password, $version, true))->toBeNull()
+        ->and(User::count())->toBe($before)->and($row->refresh()->registration_outcome)->toBeNull()->and($proofService->currentProof($org, $review, $row->challenge_id, $proof->sessionSecret()))->toBeTrue();
+});
+
+it('clears only expired transient guest proof secrets according to retention without deleting history', function () {
+    [$org, , $offer] = guestCommerceFixture('guest-retention');
+    config(['workspace.commerce_guest_verification' => true, 'workspace.commerce_guest_sensitive_retention_minutes' => 10]);
+    $code = str_replace('_', '-', $offer->code);
+    $prepared = app(PreparedDigitalOffers::class)->find($org->id, $code, 'XOF', today()->toDateString());
+    expect($prepared)->not->toBeNull();
+    $service = app(CommerceGuestChallenges::class);
+    $first = (string) Str::uuid();
+    $second = (string) Str::uuid();
+    $service->request($org, $first, $code, 'XOF', $prepared->intentFingerprint(), 'expired-mail@example.test', 'en', '198.51.100.54');
+    $service->request($org, $second, $code, 'XOF', $prepared->intentFingerprint(), 'expired-session@example.test', 'en', '198.51.100.55');
+    $verified = CommerceGuestChallenge::where('review_id', $second)->sole();
+    $notice = guestChallengeNotification($verified->challenge_id, 'expired-session@example.test');
+    expect($service->verify($org, $second, $verified->challenge_id, $notice->proofToken(), '198.51.100.55'))->not->toBeNull();
+    Carbon::setTestNow(now()->addMinutes(24));
+    try {
+        expect(Artisan::call('workspace:clear-expired-guest-proof'))->toBe(0)->and(Artisan::output())->toContain('Cleared 0');
+    } finally {
+        Carbon::setTestNow();
+    }
+    Carbon::setTestNow(now()->addMinutes(41));
+    try {
+        expect(Artisan::call('workspace:clear-expired-guest-proof'))->toBe(0)->and(Artisan::output())->toContain('Cleared 2');
+        expect(Artisan::output())->not->toContain('expired-mail@example.test', 'expired-session@example.test');
+    } finally {
+        Carbon::setTestNow();
+    }
+    expect(CommerceGuestChallenge::count())->toBe(2);
+    foreach (CommerceGuestChallenge::all() as $row) {
+        expect($row->email_destination)->toBeNull()->and($row->token_hash)->toBeNull()->and($row->session_hash)->toBeNull()->and($row->sensitive_cleared_at)->not->toBeNull();
+    }
+    $service->request($org, $first, $code, 'XOF', $prepared->intentFingerprint(), 'new-mail@example.test', 'en', '198.51.100.56');
+    expect(CommerceGuestChallenge::count())->toBe(3);
+    $migration = require base_path('Modules/Portal/database/migrations/2026_12_25_055001_add_guest_credential_redemption.php');
+    expect(fn () => $migration->down())->toThrow(RuntimeException::class);
 });
