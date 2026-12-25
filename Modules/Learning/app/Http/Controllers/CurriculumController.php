@@ -1,0 +1,120 @@
+<?php
+
+namespace Modules\Learning\Http\Controllers;
+
+use App\Contracts\Access\AccessControl;
+use App\Models\Membership;
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+use Modules\Learning\Actions\CreateCurriculumNode;
+use Modules\Learning\Actions\PublishCurriculumRelease;
+use Modules\Learning\Actions\ReviewCurriculumTranslation;
+use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Models\CurriculumNode;
+use Modules\Learning\Services\CurriculumAuthority;
+use Modules\Learning\Services\CurriculumWorkspace;
+use Symfony\Component\HttpFoundation\Response;
+
+final readonly class CurriculumController
+{
+    public function __construct(private AccessControl $access, private CurriculumAuthority $authority) {}
+
+    public function index(Request $request, Organization $organization, CurriculumWorkspace $workspace): Response
+    {
+        $this->actor($request, $organization);
+
+        return $this->page($request, 'learning/index', ['organization' => $this->organization($organization), 'overview' => $workspace->overview($organization)]);
+    }
+
+    public function curriculum(Request $request, Organization $organization, CurriculumWorkspace $workspace): Response
+    {
+        $this->actor($request, $organization);
+        $valid = $request->validate(['root' => ['nullable', 'integer', 'min:1'], 'node' => ['nullable', 'integer', 'min:1'], 'locale' => ['nullable', 'string', 'max:24'], 'search' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1', 'max:100']]);
+        $locale = $this->authority->locale($valid['locale'] ?? (app()->getLocale() === 'fr' ? 'fr' : 'en'));
+        $root = isset($valid['root']) ? (int) $valid['root'] : null;
+        $node = isset($valid['node']) ? (int) $valid['node'] : null;
+        $search = trim($valid['search'] ?? '');
+
+        return $this->page($request, 'learning/curriculum', ['organization' => $this->organization($organization), 'locale' => $locale, 'search' => $search, 'catalogue' => $root === null ? $workspace->catalogue($organization, $locale, $search, (int) ($valid['page'] ?? 1)) : ['rows' => [], 'total' => 0, 'page' => 1, 'lastPage' => 1]] + $workspace->selection($organization, $root, $node, $locale));
+    }
+
+    public function store(Request $request, Organization $organization, CreateCurriculumNode $create, SaveCurriculumTranslation $save): RedirectResponse
+    {
+        $actor = $this->actor($request, $organization);
+        $valid = $request->validate(['parent' => ['nullable', 'integer', 'min:1'], 'kind' => ['required', 'string', 'max:16'], 'locale' => ['required', 'string', 'max:24'], 'title' => ['required', 'string', 'max:180']]);
+        $node = DB::transaction(function () use ($organization, $actor, $valid, $create, $save): CurriculumNode {
+            $node = $create->handle($organization, $actor, isset($valid['parent']) ? (int) $valid['parent'] : null, $valid['kind'], $valid['locale']);
+            $save->handle($organization, $actor, $node->id, $valid['locale'], 0, $valid['title'], '');
+
+            return $node;
+        });
+
+        return $this->back($organization, $node, $valid['locale']);
+    }
+
+    public function save(Request $request, Organization $organization, string $node, SaveCurriculumTranslation $save): RedirectResponse
+    {
+        $actor = $this->actor($request, $organization);
+        $valid = $request->validate(['locale' => ['required', 'string', 'max:24'], 'revision' => ['required', 'integer', 'min:0'], 'title' => ['required', 'string', 'max:180'], 'notes' => ['nullable', 'string', 'max:16000'], 'content' => ['nullable', 'array']]);
+        $save->handle($organization, $actor, (int) $node, $valid['locale'], (int) $valid['revision'], $valid['title'], $valid['notes'] ?? '', $valid['content'] ?? null);
+
+        return $this->back($organization, $this->authority->node($organization, (int) $node), $valid['locale']);
+    }
+
+    public function review(Request $request, Organization $organization, string $node, ReviewCurriculumTranslation $review): RedirectResponse
+    {
+        $actor = $this->actor($request, $organization);
+        $valid = $request->validate(['locale' => ['required', 'string', 'max:24'], 'revision' => ['required', 'integer', 'min:1']]);
+        $review->handle($organization, $actor, (int) $node, $valid['locale'], (int) $valid['revision']);
+
+        return $this->back($organization, $this->authority->node($organization, (int) $node), $valid['locale']);
+    }
+
+    public function release(Request $request, Organization $organization, string $root, PublishCurriculumRelease $publish): RedirectResponse
+    {
+        $actor = $this->actor($request, $organization);
+        $valid = $request->validate(['locales' => ['required', 'array', 'min:1', 'max:12'], 'locales.*' => ['required', 'string', 'max:24'], 'revision' => ['required', 'integer', 'min:0']]);
+        $publish->handle($organization, $actor, (int) $root, array_values($valid['locales']), (int) $valid['revision']);
+
+        return $this->back($organization, $this->authority->node($organization, (int) $root), $valid['locales'][0]);
+    }
+
+    private function actor(Request $request, Organization $organization): Membership
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && $this->access->hasPermission($user, $organization, 'learning.manage'), 403);
+        $member = $this->access->activeMembership($user, $organization);
+        abort_if($member === null, 403);
+
+        return $member;
+    }
+
+    /** @return array<string, mixed> */
+    private function organization(Organization $organization): array
+    {
+        return ['id' => $organization->id, 'name' => $organization->name, 'slug' => $organization->slug];
+    }
+
+    /** @param array<string, mixed> $props */
+    private function page(Request $request, string $component, array $props): Response
+    {
+        $response = Inertia::render($component, $props)->toResponse($request);
+        $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
+
+    private function back(Organization $organization, CurriculumNode $node, string $locale): RedirectResponse
+    {
+        $root = $node;
+        for ($depth = 0; $depth < 4 && $root->parent_id !== null; $depth++) {
+            $root = $this->authority->node($organization, $root->parent_id);
+        }
+
+        return to_route('learning.curriculum', ['organization' => $organization->slug, 'root' => $root->id, 'node' => $node->id, 'locale' => $locale]);
+    }
+}

@@ -14,6 +14,7 @@ use App\Support\PublicSiteSlots;
 use App\Support\WorkspaceTranslations;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Middleware;
 
@@ -64,6 +65,7 @@ class HandleInertiaRequests extends Middleware
         $navigationMembership = null;
         $canManageStrategyInNavigation = false;
         $canManagePeopleInNavigation = false;
+        $canManageLearningInNavigation = false;
         $canAssignTasksInNavigation = false;
         $canManageControlsInNavigation = false;
         $canManageEntitiesInNavigation = false;
@@ -127,6 +129,7 @@ class HandleInertiaRequests extends Middleware
                 $navigationPermissions = $defaultMembership ? $access->effectivePermissionCodes($defaultMembership) : [];
             }
             $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
+            $canManageLearningInNavigation = Route::has('learning.index') && ($canManageControlsInNavigation || in_array('learning.manage', $navigationPermissions, true));
             $canManageStrategyInNavigation = $canManageControlsInNavigation || in_array('strategy.manage', $navigationPermissions, true);
             $canManageEntitiesInNavigation = $canManageControlsInNavigation || in_array('entities.manage', $navigationPermissions, true);
             $canManageClientSpacesInNavigation = $canManageControlsInNavigation || in_array('portal.manage', $navigationPermissions, true);
@@ -171,6 +174,7 @@ class HandleInertiaRequests extends Middleware
                 'permissions' => $permissions,
                 'navigation' => [
                     'canManagePeople' => $canManagePeopleInNavigation,
+                    'canManageLearning' => $canManageLearningInNavigation,
                     'canAssignTasks' => $canAssignTasksInNavigation,
                     'canManageControls' => $canManageControlsInNavigation,
                     'canManageEntities' => $canManageEntitiesInNavigation,

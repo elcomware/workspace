@@ -1,0 +1,233 @@
+.learning-workspace {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    min-width: 0;
+}
+.learning-toolbar,
+.learning-inline,
+.learning-actions,
+.learning-card-title,
+.learning-modal-head {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+.learning-toolbar {
+    min-width: 0;
+}
+.learning-spacer {
+    flex: 1;
+}
+.learning-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 0.75rem;
+    align-items: start;
+}
+.learning-catalogue {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 0.75rem;
+    align-items: start;
+}
+.learning-form {
+    display: grid;
+    gap: 0.65rem;
+}
+.learning-form label:not(.vc-check-field) {
+    display: grid;
+    gap: 0.25rem;
+}
+.learning-form input:not([type='checkbox']),
+.learning-form textarea,
+.learning-inline input {
+    min-width: 0;
+    width: 100%;
+    font: inherit;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--cut-well);
+}
+.learning-inline input {
+    width: min(15rem, 100%);
+}
+.learning-form textarea {
+    resize: vertical;
+}
+.learning-form input:not([type='checkbox']):focus-visible,
+.learning-form textarea:focus-visible,
+.learning-inline input:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+}
+.learning-form p[role='alert'] {
+    color: var(--danger);
+    margin: 0;
+}
+.learning-actions,
+.learning-modal-head {
+    justify-content: flex-end;
+}
+.learning-modal-head {
+    justify-content: space-between;
+    margin-bottom: 0.75rem;
+}
+.learning-modal {
+    width: min(32rem, calc(100% - 2rem));
+    padding: 1rem;
+    background: var(--canvas);
+    color: var(--ink);
+    border-radius: var(--r-md);
+    box-shadow: var(--cut-frame);
+}
+.learning-source {
+    padding: 0.65rem;
+    margin-block: 0.5rem;
+    background: var(--chip);
+    border-radius: var(--r-sm);
+}
+.learning-source p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.learning-list {
+    padding: 0;
+    list-style: none;
+}
+.learning-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--rule);
+    padding: 0.4rem 0;
+}
+.learning-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    color: var(--accent);
+    text-decoration: underline;
+}
+.learning-card-title {
+    overflow-wrap: anywhere;
+}
+@media (max-width: 768px) {
+    .learning-overview {
+        grid-template-columns: 1fr;
+    }
+    .learning-inline {
+        width: 100%;
+    }
+    .learning-inline input {
+        flex: 1;
+    }
+}
+
+.learning-overview .op-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+}
+.learning-overview .op-metrics > div {
+    min-width: 0;
+    padding: 0.5rem;
+}
+.learning-modal-head {
+    padding: 0.5rem 1rem;
+}
+.learning-form .vc-check-field {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.learning-workspace .kit-tree-row {
+    min-width: 0;
+}
+.learning-workspace .kit-tree-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.learning-workspace .kit-tree-row small {
+    flex: none;
+}
+.learning-workspace .learning-toolbar .vc-combobox {
+    min-width: 6rem;
+}
+@media (max-width: 1180px) {
+    .learning-overview .op-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 768px) {
+    .learning-workspace .kit-tree-row small {
+        display: none;
+    }
+}
+.learning-compare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+    align-items: start;
+}
+@media (max-width: 768px) {
+    .learning-compare {
+        grid-template-columns: 1fr;
+    }
+}
+.learning-field {
+    display: grid;
+    gap: 0.25rem;
+}
+.learning-workspace .kit-tree-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.learning-plan-row {
+    display: grid;
+    grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+}
+.learning-plan-activity {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.65rem;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+}
+.learning-duration {
+    max-width: 8rem;
+}
+.learning-hint {
+    margin: 0;
+    color: var(--quiet);
+}
+@media (max-width: 600px) {
+    .learning-plan-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .learning-plan-row > :first-child {
+        grid-column: 1 / -1;
+    }
+}
+.learning-form > h3 {
+    margin: 0.45rem 0 0;
+}
+.learning-plan-row .vc-combobox {
+    min-width: 0;
+}
+
+.learning-tree-status {
+    flex: none;
+    display: inline-flex;
+    color: var(--quiet);
+}

@@ -1,0 +1,9 @@
+{
+    "name": "Learning",
+    "alias": "learning",
+    "description": "Native curriculum and learning records",
+    "keywords": [],
+    "priority": 0,
+    "providers": ["Modules\\Learning\\Providers\\LearningServiceProvider"],
+    "files": []
+}
