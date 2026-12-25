@@ -11,10 +11,10 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 final class OrderRefundReviewRegister
 {
-    public function __construct(private readonly OrderRefundReservations $refunds) {}
+    public function __construct(private readonly OrderRefundReservations $refunds, private readonly OrderRefundReturnRegister $returns) {}
 
     /** @return array<string,mixed> */
-    public function selected(Organization $org, Membership $actor, int $caseId, string $caseStatus, bool $canReview): array
+    public function selected(Organization $org, Membership $actor, int $caseId, int $orderId, string $caseStatus, bool $canReview): array
     {
         $rows = DB::table('order_refund_reservations as r')
             ->join('memberships as rq', fn ($j) => $j->on('rq.organization_id', 'r.organization_id')->on('rq.id', 'r.requester_id'))
@@ -41,6 +41,15 @@ final class OrderRefundReviewRegister
             }
         }
 
-        return ['enabled' => $enabled, 'canRequest' => $canRequest, 'history' => $history, 'hasMore' => $rows->count() > 10];
+        $returns = $this->returns->selected($org, $actor, $orderId, array_column($history, 'id'), $canReview);
+        foreach ($history as &$record) {
+            $returnRecords = $returns['records'][$record['id']] ?? [];
+            $record['returnReviews'] = $returnRecords['history'] ?? [];
+            $record['returnHasMore'] = $returnRecords['hasMore'] ?? false;
+            $record['canRequestReturn'] = $returns['enabled'] && $caseStatus === 'continued' && $record['status'] === 'approved' && ! in_array($record['id'], $returns['blocked'], true);
+        }
+        unset($record);
+
+        return ['returnEnabled' => $returns['enabled'], 'net' => $returns['net'], 'enabled' => $enabled, 'canRequest' => $canRequest, 'history' => $history, 'hasMore' => $rows->count() > 10];
     }
 }

@@ -68,7 +68,7 @@ final class OrderDisputeRegister
             $billing = $this->billing->find($org->id, $selected['orderId']);
             $selected['currentState'] = $billing?->state;
             $selected['currentReceived'] = $billing?->verifiedReceived;
-            $selected['refund'] = in_array($selected['status'], ['continued', 'released'], true) ? $this->refunds->selected($org, $actor, $selected['id'], $selected['status'], $canReview) : null;
+            $selected['refund'] = in_array($selected['status'], ['continued', 'released'], true) ? $this->refunds->selected($org, $actor, $selected['id'], $selected['orderId'], $selected['status'], $canReview) : null;
             $selected['release'] = in_array($selected['status'], ['continued', 'released'], true) ? $this->releases->selected($org, $actor, $selected['id'], $selected['status'], $canReview) : null;
         }
         $counts = DB::query()->fromSub($index, 'case_register')->selectRaw('status, count(*) as matches')->groupBy('status')->pluck('matches', 'status')->all();

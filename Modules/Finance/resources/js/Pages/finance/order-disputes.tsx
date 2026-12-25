@@ -569,7 +569,9 @@ export default function OrderDisputes({
     );
     const showRefund = Boolean(
         selected?.refund &&
-        (selected.refund.enabled || selected.refund.history.length),
+        (selected.refund.enabled ||
+            selected.refund.returnEnabled ||
+            selected.refund.history.length),
     );
     const inspectorTab: CaseTab =
         selected &&
