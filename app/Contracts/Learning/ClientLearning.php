@@ -40,5 +40,8 @@ interface ClientLearning
 
     public function download(User $user, int $grantId, int $nodeId, string $locale, int $resource): ?Response;
 
+    /** @return array{body:string,revision:int,updatedAt:string}|null */
+    public function saveNote(User $user, int $grantId, int $nodeId, string $body, int $revision): ?array;
+
     public function playback(User $user, int $grantId, int $nodeId, string $locale, int $resource, ?string $range): ?Response;
 }

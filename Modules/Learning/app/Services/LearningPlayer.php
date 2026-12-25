@@ -20,7 +20,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final readonly class LearningPlayer implements ClientLearning
 {
-    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion, private CredentialDirectory $credentials, private LearningTranscript $transcripts, private LearningAgenda $agenda, private CourseCovers $covers, private LearnerDirectory $directory) {}
+    public function __construct(private LearnerAccess $access, private MediaAssets $media, private CompletionEvidence $completion, private CredentialDirectory $credentials, private LearningTranscript $transcripts, private LearningAgenda $agenda, private CourseCovers $covers, private LearnerDirectory $directory, private PersonalLessonNotes $notes) {}
 
     public function available(User $user): bool
     {
@@ -166,7 +166,7 @@ final readonly class LearningPlayer implements ClientLearning
         }
 
         return ['id' => $grantId, 'title' => $nodes[0]['translations'][$locale]['title'], 'coverUrl' => isset($nodes[0]['translations'][$locale]['content']['cover']) ? '/portal/learning/'.$grantId.'/cover?locale='.rawurlencode($locale) : null, 'locale' => $locale, 'locales' => $release->locales, 'tree' => $tree, 'completed' => count(array_filter($lessons, fn ($lesson) => in_array($lesson['id'], $completed, true))), 'total' => count($lessons), 'completion' => $this->completion->evaluate($grant, array_values($completed)),
-            'selected' => ['id' => $nodeId, 'kind' => $selected['kind'], 'title' => $version['title'], 'notes' => $version['notes'], 'format' => $content['format'] ?? 'plain', 'outcomes' => $content['outcomes'] ?? [], 'assessments' => $assessments, 'resources' => $content['resources'] ?? [], 'nativeResources' => $resources, 'completed' => in_array($nodeId, $completed, true)]];
+            'selected' => ['id' => $nodeId, 'kind' => $selected['kind'], 'title' => $version['title'], 'notes' => $version['notes'], 'format' => $content['format'] ?? 'plain', 'outcomes' => $content['outcomes'] ?? [], 'assessments' => $assessments, 'resources' => $content['resources'] ?? [], 'nativeResources' => $resources, 'personalNote' => $selected['kind'] === 'lesson' ? $this->notes->read($grant, $nodeId) : null, 'completed' => in_array($nodeId, $completed, true)]];
     }
 
     public function transcript(User $user, int $grantId, int $page): ?array
@@ -252,6 +252,27 @@ final readonly class LearningPlayer implements ClientLearning
         });
 
         return $response;
+    }
+
+    public function saveNote(User $user, int $grantId, int $nodeId, string $body, int $revision): ?array
+    {
+        return DB::transaction(function () use ($user, $grantId, $nodeId, $body, $revision): ?array {
+            $locked = LearningGrant::query()->where('user_id', $user->id)->whereKey($grantId)->lockForUpdate()->first();
+            if ($locked === null) {
+                return null;
+            }
+            $scope = $this->scope($user, $grantId, null);
+            if ($scope === null) {
+                return null;
+            }
+            [$grant,,, $nodes] = $scope;
+            $node = collect($nodes)->firstWhere('id', $nodeId);
+            if ($node === null || $node['kind'] !== 'lesson') {
+                return null;
+            }
+
+            return $this->notes->save($grant, $nodeId, $body, $revision);
+        });
     }
 
     public function playback(User $user, int $grantId, int $nodeId, string $locale, int $resource, ?string $range): ?Response

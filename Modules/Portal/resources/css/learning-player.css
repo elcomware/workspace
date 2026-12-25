@@ -366,3 +366,38 @@
 .client-course-workspace .client-learning-title h1 a:hover {
     text-decoration: underline;
 }
+.client-course-workspace .client-lesson-heading h1 {
+    font-size: var(--fs-2xl);
+}
+.client-personal-note .ew-editor .re-pad,
+.client-personal-note .ew-editor .re-code textarea {
+    min-height: 9rem;
+    height: 10rem;
+    padding: 0.5rem;
+    font-size: var(--fs-sm);
+}
+.client-personal-note .ew-editor .re-tools,
+.client-personal-note .ew-editor .re-bar {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+.client-personal-note .ew-editor .re-count {
+    font-size: var(--fs-xs);
+}
+.client-note-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding-top: 0.45rem;
+}
+.client-note-error {
+    font-size: var(--fs-xs);
+    color: var(--danger);
+}
+.client-note-confirm {
+    display: grid;
+    gap: 0.65rem;
+    padding: 0.85rem;
+}
