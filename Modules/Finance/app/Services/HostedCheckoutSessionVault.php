@@ -11,6 +11,8 @@ use Illuminate\Contracts\Encryption\EncryptException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Encryption\MissingAppKeyException;
 use Illuminate\Support\Facades\DB;
+use LogicException;
+use Modules\Finance\Models\HostedCheckoutDispatchClaim;
 use Modules\Finance\Models\HostedCheckoutReservation;
 use Modules\Finance\Models\HostedCheckoutSession;
 
@@ -18,6 +20,17 @@ use Modules\Finance\Models\HostedCheckoutSession;
 final class HostedCheckoutSessionVault
 {
     public function __construct(private readonly AuditTrail $audit) {}
+
+    /** Caller-owned transaction: establish/verify the stable witness before any durable dispatch claim. */
+    public function prepareLookupWitness(): bool
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('Checkout key preflight requires an open caller transaction.');
+        }
+        $key = CheckoutLookupKey::configured();
+
+        return DB::getDriverName() === 'pgsql' && $key !== null && $this->keyMatches($key, true);
+    }
 
     public function attach(int $organizationId, int $reservationId, #[\SensitiveParameter] CheckoutSession $created): ?HostedCheckoutSessionLocator
     {
@@ -29,6 +42,11 @@ final class HostedCheckoutSessionVault
             $org = Organization::query()->whereKey($organizationId)->lockForUpdate()->first();
             $reservation = $org === null ? null : $this->lockedReservation($organizationId, $reservationId);
             if ($org === null || $reservation === null || ! in_array($reservation->state, ['dispatching', 'session_ready'], true)) {
+                return null;
+            }
+            if (! self::hasClaim($reservation)) {
+                $this->hold($org, $reservation);
+
                 return null;
             }
             $key = CheckoutLookupKey::configured();
@@ -43,7 +61,7 @@ final class HostedCheckoutSessionVault
 
                 return null;
             }
-            if (! $this->keyMatches($key, $reservation->state === 'dispatching')) {
+            if (! $this->keyMatches($key, false)) {
                 // A config-only key change does not destroy prior valid sessions. New uncertain dispatches stay held.
                 $this->holdDispatch($org, $reservation);
 
@@ -98,7 +116,7 @@ final class HostedCheckoutSessionVault
             return null;
         }
         $reservation = HostedCheckoutReservation::query()->where('organization_id', $session->organization_id)->whereKey($session->reservation_id)->first();
-        if ($reservation === null || $reservation->state !== 'session_ready' || ! self::pinned($reservation, $identity)) {
+        if ($reservation === null || $reservation->state !== 'session_ready' || ! self::pinned($reservation, $identity) || ! self::hasClaim($reservation)) {
             return null;
         }
         try {
@@ -136,8 +154,8 @@ final class HostedCheckoutSessionVault
     {
         $fingerprint = DB::table('hosted_checkout_key_witness')->where('id', 1)->value('fingerprint');
         if ($fingerprint === null && $initialize) {
-            // Lost witness with existing identity records is corruption, never implicit key rotation.
-            if (HostedCheckoutSession::query()->exists()) {
+            // Lost witness with any durable claim or identity is corruption, never implicit key rotation.
+            if (HostedCheckoutSession::query()->exists() || HostedCheckoutDispatchClaim::query()->exists()) {
                 return false;
             }
             // Concurrent first attaches cannot establish different keys: the singleton PK serializes this insert.
@@ -146,6 +164,12 @@ final class HostedCheckoutSessionVault
         }
 
         return is_string($fingerprint) && hash_equals($fingerprint, $key->witness());
+    }
+
+    private static function hasClaim(HostedCheckoutReservation $reservation): bool
+    {
+        return HostedCheckoutDispatchClaim::query()->where('organization_id', $reservation->organization_id)->where('reservation_id', $reservation->id)
+            ->where('order_line_id', $reservation->order_line_id)->exists();
     }
 
     private static function pinned(HostedCheckoutReservation $reservation, #[\SensitiveParameter] CheckoutIdentity $identity): bool

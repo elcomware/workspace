@@ -17,7 +17,9 @@ final class OrderReceivableEvidence
 
     public static function binding(OrderInvoiceBinding $link, OrderReceivablePolicy $policy, int $entryId, string $net, string $tax, string $gross): string
     {
-        return hash('sha256', json_encode(['order_receivable_posting_v1', $link->organization_id, $link->order_id, $link->order_line_id, $link->invoice_id, $link->binding, $policy->id, $policy->binding, $policy->activation_id, $policy->currency, $policy->receivable_account_id, $policy->revenue_account_id, $policy->tax_account_id, $policy->author_id, $policy->reviewer_id, $entryId, $net, $tax, $gross], JSON_THROW_ON_ERROR));
+        $facts = [$link->organization_id, $link->order_id, $link->order_line_id, $link->invoice_id, $link->binding, $policy->id, $policy->binding, $policy->activation_id, $policy->currency, $policy->receivable_account_id, $policy->revenue_account_id, $policy->tax_account_id, $policy->author_id, $policy->reviewer_id, $entryId, $net, $tax, $gross];
+
+        return hash('sha256', json_encode($policy->scope_key === OrderIncomeScope::LEGACY ? ['order_receivable_posting_v1', ...$facts] : ['order_receivable_posting_v2', ...$facts, OrderIncomeScope::evidence($policy)], JSON_THROW_ON_ERROR));
     }
 
     /** Caller holds organization, seller, binding and invoice locks during any settlement write. */
@@ -31,7 +33,7 @@ final class OrderReceivableEvidence
             return null;
         }
         $policy = OrderReceivablePolicy::query()->where('organization_id', $order->organizationId)->where('legal_entity_id', $order->sellerId)->whereKey($row->policy_id)->first();
-        if ($policy === null || ! in_array($policy->status, ['approved', 'revoked'], true) || $policy->currency !== $order->currency || $policy->approval_id === null || $policy->binding === null || $policy->decided_at === null || $policy->decided_at->isAfter($row->posted_at)
+        if ($policy === null || ! OrderIncomeScope::matches($policy, $order) || ! in_array($policy->status, ['approved', 'revoked'], true) || $policy->currency !== $order->currency || $policy->approval_id === null || $policy->binding === null || $policy->decided_at === null || $policy->decided_at->isAfter($row->posted_at)
             || ! hash_equals((string) $row->binding, self::binding($link, $policy, $invoice->entry_id, $order->net, $order->tax, $order->total))) {
             return null;
         }

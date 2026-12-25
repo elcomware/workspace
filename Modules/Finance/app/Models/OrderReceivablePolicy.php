@@ -15,6 +15,13 @@ use Illuminate\Support\Carbon;
  * @property int $receivable_account_id
  * @property int $revenue_account_id
  * @property int|null $tax_account_id
+ * @property string $scope_key
+ * @property int|null $scope_source_order_id
+ * @property int|null $commercial_offer_id
+ * @property int|null $commercial_policy_id
+ * @property string|null $commercial_publication_hash
+ * @property string|null $commercial_origin
+ * @property string|null $commercial_fulfilment
  * @property int $author_id
  * @property int $reviewer_id
  * @property int|null $approval_id

@@ -50,7 +50,7 @@ export function lines(s: FinanceSummary) {
         ['Liabilities and equity', s.liabilities + s.equity, true],
     ];
     const revenue: Line[] = [
-        ['Service revenue', s.revenue],
+        ['Operating revenue', s.revenue],
         ['Direct delivery costs', -m.direct],
         ['Gross profit', s.gross, true],
         ['Staff costs', -m.payroll],
