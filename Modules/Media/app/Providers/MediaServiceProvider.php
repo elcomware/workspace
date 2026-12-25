@@ -2,6 +2,7 @@
 
 namespace Modules\Media\Providers;
 
+use App\Contracts\Commerce\EligibleDigitalReleases;
 use App\Contracts\Media\MediaAssets;
 use App\Contracts\Media\MediaSelections;
 use App\Contracts\Media\MediaSlots;
@@ -18,6 +19,7 @@ use Modules\Media\Models\MediaLibrary;
 use Modules\Media\Policies\MediaLibraryPolicy;
 use Modules\Media\Services\Contracts\AssetDirectory;
 use Modules\Media\Services\Contracts\CoreMediaSpaces;
+use Modules\Media\Services\Contracts\DigitalReleaseDirectory;
 use Modules\Media\Services\Contracts\LibrarySelections;
 use Modules\Media\Services\Contracts\ProjectBrandImageDirectory;
 use Modules\Media\Services\Contracts\SlotDirectory;
@@ -32,6 +34,7 @@ final class MediaServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     public array $bindings = [
+        EligibleDigitalReleases::class => DigitalReleaseDirectory::class,
         MediaSelections::class => LibrarySelections::class,
         MediaAssets::class => AssetDirectory::class,
         ProjectBrandImages::class => ProjectBrandImageDirectory::class,
