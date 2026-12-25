@@ -185,7 +185,7 @@ final class LearningAssessmentAttemptTest extends TestCase
         $marked = $attempt->fresh();
         /* Result was marked by the assigned facilitator and remains unreleased. */
         expect($marked->score)->toBe(9000)->and($marked->passed)->toBeTrue()->and($marked->released_at)->toBeNull();
-        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->missing('assessment.attempt.score'));
+        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->missing('assessment.attempt.score')->missing('assessment.attempt.review'));
         $transcriptPath = '/portal/learning/'.$grant->id.'/transcript';
         $this->getJson($transcriptPath)->assertOk()->assertJsonPath('rows.1.score', null)->assertJsonPath('rows.1.status', 'pending')->assertJsonMissingPath('rows.0.answers');
         app(LearningPlayer::class)->complete($learner, $grant->id, $node->id, 'fr');
@@ -193,7 +193,7 @@ final class LearningAssessmentAttemptTest extends TestCase
         expect($completion->evaluate($grant)['eligible'])->toBeFalse();
         expect(fn () => app(RecordLearningCompletion::class)->handle($org, $actor, $grant->id))->toThrow(ValidationException::class);
         $released = app(ReleaseLearningGrade::class)->handle($org, $actor, $attempt->id);
-        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 9000)->where('assessment.attempt.passed', true));
+        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 9000)->where('assessment.attempt.passed', true)->where('assessment.attempt.review.locale', 'fr')->where('assessment.attempt.review.questions.0.answers.0', 'A')->where('assessment.attempt.review.questions.1.answer', '<b>Explication</b>')->where('assessment.attempt.review.questions.1.criteria.0.label', 'Raisonnement')->where('assessment.attempt.review.questions.1.criteria.0.score', 8000)->has('assessment.attempt.review.submittedAt')->has('assessment.attempt.review.releasedAt')->missing('assessment.attempt.review.questions.0.correct'));
         expect($released->released_at)->not->toBeNull()->and($released->locale)->toBe('fr');
         expect($completion->evaluate($grant)['eligible'])->toBeTrue();
         $award = app(RecordLearningCompletion::class)->handle($org, $actor, $grant->id);
@@ -248,7 +248,7 @@ final class LearningAssessmentAttemptTest extends TestCase
         expect(fn () => $corrected->delete())->toThrow(LogicException::class);
         expect($attempt->fresh()->score)->toBe(9000)->and($attempt->fresh()->feedback)->toBe('Good evidence');
         $this->getJson($transcriptPath)->assertOk()->assertJsonPath('rows.1.score', 8000)->assertJsonPath('rows.1.revision', 1)->assertJsonMissingPath('rows.0.reason');
-        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 8000)->where('assessment.attempt.feedback', 'Revised feedback')->where('assessment.attempt.gradeRevision', 1)->missing('assessment.attempt.correctionReason'));
+        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 8000)->where('assessment.attempt.feedback', 'Revised feedback')->where('assessment.attempt.gradeRevision', 1)->where('assessment.attempt.review.questions.1.criteria.0.score', 6000)->has('assessment.attempt.review.correctedAt')->missing('assessment.attempt.correctionReason'));
         expect(fn () => $correction->handle($org, $actor, $attempt->id, 0, ['essay' => ['reason' => 10000]], 'Stale', 'Stale correction'))->toThrow(ValidationException::class);
         $this->actingAs($owner)->get("/work/{$org->slug}/learning/marking?attempt=".$attempt->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.score', 8000)->where('selected.gradeRevision', 1)->where('selected.corrections.0.reason', 'Rubric moderation'));
         $reportPath = "/work/{$org->slug}/learning/reports";

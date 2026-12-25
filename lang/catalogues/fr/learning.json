@@ -609,5 +609,11 @@
     "Your registration is awaiting approval.": "Votre inscription est en attente.",
     "Your registration was not approved.": "Votre inscription n’a pas été validée.",
     "for meeting the requirements of the learning programme": "pour avoir satisfait aux exigences de la formation",
-    "min": "min"
+    "min": "min",
+    "Attempt started": "Tentative commencée",
+    "Your submission": "Votre réponse",
+    "Instructor feedback": "Retour du formateur",
+    "No written feedback": "Aucun commentaire",
+    "Rubric results": "Critères évalués",
+    "Submission timeline": "Historique"
 }
