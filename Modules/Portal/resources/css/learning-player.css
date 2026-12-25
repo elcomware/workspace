@@ -411,3 +411,172 @@
     font-size: var(--fs-xs);
     color: var(--quiet);
 }
+
+/* Released assessment: actual submission and review in one compact desk. */
+.learning-release-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+}
+.learning-release-rail {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+}
+.learning-review-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+}
+.learning-review-title > span {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: 0 0 2rem;
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+}
+.learning-review-title [data-tone='green'] {
+    background: #216e59;
+    color: #fff;
+}
+.learning-review-title [data-tone='purple'] {
+    background: #7259a3;
+    color: #fff;
+}
+.learning-review-title [data-tone='gold'] {
+    background: #926812;
+    color: #fff;
+}
+.learning-review-submissions {
+    display: grid;
+    gap: 0.6rem;
+    min-width: 0;
+}
+.learning-review-submissions article {
+    padding: 0.75rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+    background: var(--field);
+    overflow-wrap: anywhere;
+}
+.learning-review-submissions h3,
+.learning-review-rubric h3 {
+    margin: 0.25rem 0 0.55rem;
+    font-size: 1em;
+}
+.learning-review-submissions small,
+.learning-review-muted,
+.learning-review-criterion small,
+.learning-review-timeline small {
+    color: var(--quiet);
+}
+.learning-review-submissions ul {
+    padding-inline-start: 1.2rem;
+    margin: 0.25rem 0;
+}
+.learning-review-plain {
+    margin: 0.25rem 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.learning-review-file {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    color: var(--accent);
+}
+.learning-review-file span {
+    flex: 1;
+    overflow-wrap: anywhere;
+}
+.learning-review-rubric > div + div {
+    border-top: 1px solid var(--rule);
+    padding-top: 0.5rem;
+    margin-top: 0.5rem;
+}
+.learning-review-criterion {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(3rem, 0.55fr) auto;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.45rem 0;
+    border-top: 1px solid var(--rule);
+}
+.learning-review-criterion small,
+.learning-review-timeline small {
+    display: block;
+}
+.learning-review-criterion progress {
+    width: 100%;
+    height: 0.55rem;
+    accent-color: #216e59;
+}
+.learning-review-timeline {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+.learning-review-timeline li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-start;
+    position: relative;
+    padding: 0.3rem 0 0.6rem;
+}
+.learning-review-timeline li > svg {
+    flex: 0 0 auto;
+    color: var(--success);
+    margin-top: 0.15rem;
+}
+.learning-review-timeline li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 1.5rem;
+    bottom: 0;
+    inset-inline-start: 8px;
+    border-inline-start: 1px solid var(--rule);
+}
+@media (max-width: 850px) {
+    .learning-release-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.learning-assessment-summary .learning-assessment-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.8rem;
+}
+.learning-assessment-summary .client-learning-result {
+    padding: 0.4rem 0.6rem;
+    box-shadow: var(--cut-well);
+}
+.learning-assessment-summary .client-learning-actions {
+    padding-top: 0.4rem;
+}
+.learning-review-criterion progress {
+    appearance: none;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: var(--chip);
+    box-shadow: var(--cut-well);
+    overflow: hidden;
+}
+.learning-review-criterion progress::-webkit-progress-bar {
+    background: var(--chip);
+}
+.learning-review-criterion progress::-webkit-progress-value {
+    background: #216e59;
+    border-radius: var(--r-sm);
+}
+.learning-review-criterion progress::-moz-progress-bar {
+    background: #216e59;
+    border-radius: var(--r-sm);
+}

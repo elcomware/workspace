@@ -16,7 +16,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class LearnerAssessmentDirectory implements ClientAssessments
 {
-    public function __construct(private LearnerAccess $access, private LearningPlayer $player, private StartLearningAttempt $startAttempt, private SubmitLearningAttempt $submitAttempt, private SaveLearningAttemptDraft $draftAttempt, private AttemptEvidence $evidence) {}
+    public function __construct(private LearnerAccess $access, private LearningPlayer $player, private StartLearningAttempt $startAttempt, private SubmitLearningAttempt $submitAttempt, private SaveLearningAttemptDraft $draftAttempt, private AttemptEvidence $evidence, private ReleasedAttemptReview $reviews) {}
 
     public function view(User $user, int $grant, int $version, ?string $locale): ?array
     {
@@ -45,7 +45,7 @@ final readonly class LearnerAssessmentDirectory implements ClientAssessments
             $result['attempt'] = ['id' => $attempt->id, 'number' => $attempt->attempt_no, 'state' => $state, 'locale' => $attempt->locale, 'deadline' => $attempt->deadline_at?->toIso8601String(), 'released' => $attempt->released_at !== null];
             if ($state === 'graded' && $attempt->released_at !== null) {
                 $correction = LearningGradeCorrection::query()->where('organization_id', $active->organization_id)->where('attempt_id', $attempt->id)->orderByDesc('revision')->first();
-                $result['attempt'] += ['score' => $correction === null ? $attempt->score : $correction->score, 'passed' => $correction === null ? $attempt->passed : $correction->passed, 'feedback' => $correction === null ? $attempt->feedback : $correction->feedback, 'gradeRevision' => $correction === null ? 0 : $correction->revision];
+                $result['attempt'] += ['score' => $correction === null ? $attempt->score : $correction->score, 'passed' => $correction === null ? $attempt->passed : $correction->passed, 'feedback' => $correction === null ? $attempt->feedback : $correction->feedback, 'gradeRevision' => $correction === null ? 0 : $correction->revision, 'review' => $this->reviews->project($attempt, $definition, $correction)];
             }
         }
         if ($state === 'started') {
