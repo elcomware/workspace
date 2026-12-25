@@ -8,6 +8,7 @@ use App\Contracts\Learning\ClientLearning;
 use App\Contracts\Learning\FacilitatorNavigation;
 use App\Contracts\Learning\LearningRegistrationPortal;
 use App\Contracts\Learning\PublicCredentialVerification;
+use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Learning\Console\LearningArtifactAudit;
 use Modules\Learning\Models\CurriculumRelease;
@@ -19,6 +20,7 @@ use Modules\Learning\Services\LearnerAssessmentDirectory;
 use Modules\Learning\Services\LearningMediaSpace;
 use Modules\Learning\Services\LearningPlayer;
 use Modules\Learning\Services\LearningRegistrationDirectory;
+use Modules\Learning\Services\TrainingCheckoutConsents;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class LearningServiceProvider extends ModuleServiceProvider
@@ -28,7 +30,7 @@ class LearningServiceProvider extends ModuleServiceProvider
     protected string $nameLower = 'learning';
 
     /** @var array<class-string, class-string> */
-    public array $bindings = [LearningRegistrationPortal::class => LearningRegistrationDirectory::class, ClientLearning::class => LearningPlayer::class, ClientAssessments::class => LearnerAssessmentDirectory::class, FacilitatorNavigation::class => FacilitatorAuthority::class, PublicCredentialVerification::class => CredentialDirectory::class];
+    public array $bindings = [LearningRegistrationPortal::class => LearningRegistrationDirectory::class, ClientLearning::class => LearningPlayer::class, ClientAssessments::class => LearnerAssessmentDirectory::class, FacilitatorNavigation::class => FacilitatorAuthority::class, PublicCredentialVerification::class => CredentialDirectory::class, VerifiedTrainingCheckoutConsents::class => TrainingCheckoutConsents::class];
 
     /** @var string[] */
     protected array $providers = [RouteServiceProvider::class];
