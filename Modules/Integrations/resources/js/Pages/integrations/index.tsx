@@ -18,6 +18,7 @@ import {
     CircleDollarSign,
     CirclePlay,
     CodeXml,
+    ContactRound,
     FileText,
     FlaskConical,
     FolderOpen,
@@ -35,6 +36,7 @@ import {
     Info,
     Plug,
     Radio,
+    RefreshCw,
     Route,
     Server,
     ShieldCheck,
@@ -502,10 +504,10 @@ function Integrations({ organization, channels, canManage }: Props) {
 }
 
 const modules: [string, string, LucideIcon, string][] = [
-    ['sales', 'CRM', Handshake, 'sales'],
-    ['delivery', 'Projects', BriefcaseBusiness, 'delivery'],
-    ['delivery?view=board', 'Scrum', Kanban, 'delivery'],
-    ['/media', 'Documents', FolderOpen, 'publishing'],
+    ['sales', 'CRM', ContactRound, 'sales'],
+    ['delivery', 'Projects', FolderOpen, 'delivery'],
+    ['delivery?view=board', 'Scrum', RefreshCw, 'delivery'],
+    ['/media', 'Documents', FileText, 'publishing'],
     ['finance', 'Finance', CircleDollarSign, 'finance'],
     ['support', 'Support', Headphones, 'clients'],
     ['marketing', 'Marketing', Megaphone, 'marketing'],

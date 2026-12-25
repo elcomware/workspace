@@ -72,3 +72,26 @@ await test('storage illustrations use local, dimensioned decorative artwork', ()
         assert.doesNotMatch(svg, /<script|<image|href="https?:/);
     }
 });
+
+await test('system map has local typography and connection hierarchy without changing shell tokens', () => {
+    assert.match(
+        css,
+        /\.eco \.eco-map \.eco-map-card \.v-panel-head\.v-card-heading h2\s*\{[^}]*gap: 0\.95rem;[^}]*font-size: var\(--fs-xl\);[^}]*font-weight: 680;/,
+    );
+    assert.match(
+        css,
+        /\.eco-map \.eco-map-links \.v-button\s*\{[^}]*font-size: var\(--fs-lg\);[^}]*font-weight: 500;/,
+    );
+    assert.match(
+        css,
+        /\.eco-map \.eco-modules \.eco-module\s*\{[^}]*font-size: var\(--fs-lg\);[^}]*font-weight: 650;/,
+    );
+    assert.match(
+        css,
+        /\.eco-pipe span\s*\{[^}]*border-bottom: 2px solid var\(--trace\);/,
+    );
+    assert.match(
+        css,
+        /\.eco-map \.eco-providers\s*\{[^}]*align-content: start;/,
+    );
+});
