@@ -12,6 +12,7 @@ use Modules\Finance\Http\Controllers\FinanceController;
 use Modules\Finance\Http\Controllers\InvoiceTaxConfigurationReviewController;
 use Modules\Finance\Http\Controllers\ManagementBalanceSheetController;
 use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
+use Modules\Finance\Http\Controllers\OrderReceiptReviewController;
 use Modules\Finance\Http\Controllers\PostedCashBridgeController;
 use Modules\Finance\Http\Controllers\PostedCashMovementsController;
 use Modules\Finance\Http\Controllers\ReceivablesDueController;
@@ -26,6 +27,14 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('finance.')
     ->group(function (): void {
         Route::get('/', [FinanceController::class, 'index'])->middleware(EnsureFinanceRead::class)->name('index');
+        Route::get('/order-receipts', [OrderReceiptReviewController::class, 'index'])->name('order-receipts.index');
+        Route::get('/order-receipts/orders', [OrderReceiptReviewController::class, 'orders'])->name('order-receipts.orders');
+        Route::get('/order-receipts/orders/{order}/options', [OrderReceiptReviewController::class, 'options'])->whereNumber('order')->name('order-receipts.options');
+        Route::post('/order-receipts/orders/{order}/sources', [OrderReceiptReviewController::class, 'sources'])->whereNumber('order')->name('order-receipts.sources');
+        Route::post('/order-receipts/link', [OrderReceiptReviewController::class, 'link'])->name('order-receipts.link');
+        Route::post('/order-receipts', [OrderReceiptReviewController::class, 'store'])->name('order-receipts.store');
+        Route::get('/order-receipts/{receipt}/review', [OrderReceiptReviewController::class, 'review'])->whereNumber('receipt')->name('order-receipts.review');
+        Route::post('/order-receipts/{receipt}/decision', [OrderReceiptReviewController::class, 'decide'])->whereNumber('receipt')->name('order-receipts.decide');
         Route::get('/receivables-due', ReceivablesDueController::class)->middleware(EnsureFinanceRead::class)->name('receivables-due');
         Route::get('/receiving-instructions', [ReceivingInstructionsController::class, 'index'])->name('receiving-instructions.index');
         Route::get('/receiving-instructions/latest', [ReceivingInstructionsController::class, 'latest'])->name('receiving-instructions.latest');

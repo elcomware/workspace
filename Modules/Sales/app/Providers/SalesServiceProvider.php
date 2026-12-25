@@ -3,6 +3,7 @@
 namespace Modules\Sales\Providers;
 
 use App\Contracts\Delivery\AcceptedScope;
+use App\Contracts\Sales\AcceptedOrderChoices;
 use App\Contracts\Sales\AcceptedOrders;
 use App\Contracts\Sales\CampaignAttribution;
 use App\Contracts\Sales\ClientAccounts;
@@ -21,6 +22,7 @@ use Modules\Sales\Models\Proposal;
 use Modules\Sales\Services\Contracts\ContractScope;
 use Modules\Sales\Services\Contracts\EnquiryCampaignAttribution;
 use Modules\Sales\Services\Contracts\ProposalQuotedWork;
+use Modules\Sales\Services\Contracts\SalesAcceptedOrderChoices;
 use Modules\Sales\Services\Contracts\SalesAcceptedOrders;
 use Modules\Sales\Services\Contracts\SalesClientAccounts;
 use Modules\Sales\Services\Contracts\SalesClientContacts;
@@ -42,6 +44,7 @@ class SalesServiceProvider extends ModuleServiceProvider
     public array $bindings = [
         AcceptedScope::class => ContractScope::class,
         AcceptedOrders::class => SalesAcceptedOrders::class,
+        AcceptedOrderChoices::class => SalesAcceptedOrderChoices::class,
         ClientAccounts::class => SalesClientAccounts::class,
         ClientContacts::class => SalesClientContacts::class,
         ClientCorrespondence::class => SalesClientCorrespondence::class,
