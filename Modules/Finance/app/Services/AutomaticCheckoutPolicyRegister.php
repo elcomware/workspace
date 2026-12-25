@@ -65,7 +65,7 @@ final class AutomaticCheckoutPolicyRegister
             $mapping = OrderReceivablePolicy::query()->where('organization_id', $org->id)->where('legal_entity_id', $seller->id)->whereKey($mappingId)->firstOrFail();
             $order = $mapping->scope_source_order_id === null ? null : $this->orders->find($org->id, $mapping->scope_source_order_id);
             $context = $this->configuration->forCurrency($seller->currency);
-            if (DB::getDriverName() !== 'pgsql' || $seller->status !== 'active' || $order === null || $order->origin !== 'digital' || ! OrderIncomeScope::matches($mapping, $order)
+            if (DB::getDriverName() !== 'pgsql' || $seller->status !== 'active' || $order === null || ! OrderIncomeScope::supportsAutomatic($order) || ! OrderIncomeScope::matches($mapping, $order)
                 || $context === null || $context->mode !== 'sandbox') {
                 $this->invalid();
             }
