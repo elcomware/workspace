@@ -62,7 +62,7 @@ final class ReviewedInvoiceDraftTax
     /** @return array<string,mixed> */
     public function apply(Organization $org, Membership $actor, int $entityId, int $invoiceId, int $activationId, string $treatment, string $date, string $expectedRevision): array
     {
-        return $this->applyReviewed($org, $actor, $entityId, $invoiceId, $activationId, $treatment, $date, $expectedRevision, null);
+        return $this->applyReviewed($org, $actor, $entityId, $invoiceId, $activationId, $treatment, $date, $expectedRevision, null, null);
     }
 
     /** Dedicated exact order-only application. Caller retains the encompassing issue/bind transaction.
@@ -74,19 +74,41 @@ final class ReviewedInvoiceDraftTax
             throw ValidationException::withMessages(['invoice' => __('Reviewed order invoice issuance is not available.')]);
         }
 
-        return $this->applyReviewed($org, $actor, $order->sellerId, $invoiceId, $activationId, $treatment, $date, $expectedRevision, $order);
+        return $this->applyReviewed($org, $actor, $order->sellerId, $invoiceId, $activationId, $treatment, $date, $expectedRevision, $order, null);
+    }
+
+    /**
+     * A new system-origin draft may be applied only under the exact independently reviewed execution.
+     *
+     * @return array<string,mixed>
+     */
+    public function applyAutomaticOrder(Organization $org, AutomaticCheckoutExecutionPermit $execution, AcceptedOrderSnapshot $order, int $invoiceId, string $treatment): array
+    {
+        $execution->assertFor($org, $order->orderId);
+        $invoice = $this->invoice($org, $order->sellerId, $invoiceId, true);
+        $line = $this->singleLine($invoice);
+        if ($line === null || $this->applications($invoice)->exists() || $execution->issueOn !== now()->toDateString()
+            || $invoice->due_on->toDateString() !== $execution->dueOn) {
+            throw ValidationException::withMessages(['invoice' => __('The accepted order does not match the reviewed invoice tax policy.')]);
+        }
+
+        return $this->applyReviewed($org, null, $order->sellerId, $invoiceId, $execution->activationId, $treatment, $execution->issueOn, self::revision(self::fingerprint($invoice, $line), null), $order, $execution);
     }
 
     /** @return array<string,mixed> */
-    private function applyReviewed(Organization $org, Membership $actor, int $entityId, int $invoiceId, int $activationId, string $treatment, string $date, string $expectedRevision, ?AcceptedOrderSnapshot $order): array
+    private function applyReviewed(Organization $org, ?Membership $actor, int $entityId, int $invoiceId, int $activationId, string $treatment, string $date, string $expectedRevision, ?AcceptedOrderSnapshot $order, ?AutomaticCheckoutExecutionPermit $execution): array
     {
-        return DB::transaction(function () use ($org, $actor, $entityId, $invoiceId, $activationId, $treatment, $date, $expectedRevision, $order): array {
+        return DB::transaction(function () use ($org, $actor, $entityId, $invoiceId, $activationId, $treatment, $date, $expectedRevision, $order, $execution): array {
             $entity = $this->entity($org, $entityId, true);
-            $actor = $order === null
-                ? $this->estimates->manager($org, $actor, 'finance.manage', true)
-                : $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
+            if ($actor !== null) {
+                $actor = $order === null
+                    ? $this->estimates->manager($org, $actor, 'finance.manage', true)
+                    : $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
+                $this->estimates->manager($org, $actor, 'finance.manage');
+            } elseif ($execution === null || $order === null) {
+                throw ValidationException::withMessages(['invoice' => __('Reviewed order invoice issuance is not available.')]);
+            }
             $invoice = $this->invoice($org, $entityId, $invoiceId, true);
-            $this->estimates->manager($org, $actor, 'finance.manage');
             $reason = $order === null ? $this->blockedReason() : $this->estimates->blockedReason();
             if ($reason !== null) {
                 throw new HttpException(409, $reason);
@@ -142,7 +164,7 @@ final class ReviewedInvoiceDraftTax
             }
             $id = $applications->insertGetId([
                 'organization_id' => $org->id, 'legal_entity_id' => $entityId, 'invoice_id' => $invoiceId,
-                'line_id' => $line->id, 'activation_id' => $activationId, 'applied_by' => $actor->id,
+                'line_id' => $line->id, 'activation_id' => $activationId, 'applied_by' => $actor?->id, 'automatic_execution_id' => $execution?->id,
                 'draft_fingerprint' => $fingerprint, 'currency' => $invoice->currency, 'issue_date' => $date,
                 'fiscal_year_starts_on' => $policy['fiscalStart'], 'fiscal_year_ends_on' => $policy['fiscalEnd'],
                 'treatment' => $treatment, 'rate' => $policy['rate'], 'quantity' => $line->quantity, 'unit_price' => $line->unit_price,

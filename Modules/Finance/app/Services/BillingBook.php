@@ -229,7 +229,7 @@ final class BillingBook
                     'reference' => $entry->reference,
                     'memo' => $entry->description,
                     'project' => $line->project_id !== null ? (string) $line->project_id : ($credit->project_id !== null ? (string) $credit->project_id : ''),
-                    'by' => $entry->provider_capture_posting_id !== null ? 'Provider' : ($entry->posted_by !== null ? ($names[$entry->posted_by] ?? 'Finance') : 'Finance'),
+                    'by' => $entry->provider_capture_posting_id !== null ? 'Provider' : ($entry->automatic_execution_id !== null ? __('System') : ($entry->posted_by !== null ? ($names[$entry->posted_by] ?? 'Finance') : 'Finance')),
                     'debit' => $debitKey,
                     'credit' => $creditKey,
                     'amount' => round((float) $line->debit, 2),

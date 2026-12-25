@@ -249,7 +249,7 @@ export default function CommerceReview({
                             <LockKeyhole size={17} />
                             <span>
                                 {t(
-                                    'Payment is unavailable. No charge will be made.',
+                                    'Accepting the order does not charge you. Payment availability is checked next.',
                                 )}
                             </span>
                         </div>

@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\OrderInvoiceBinding;
+use Modules\Finance\Services\AutomaticCheckoutExecutionPermit;
 use Modules\Finance\Services\OrderInvoiceEvidence;
 
 /** Explicit Finance review of an already-issued order invoice. Does not issue or pay an invoice. */
@@ -27,9 +28,25 @@ final class LinkAcceptedOrderInvoice
 
     public function handle(Organization $org, Membership $actor, int $orderId, int $invoiceId): OrderInvoiceBinding
     {
-        return DB::transaction(function () use ($org, $actor, $orderId, $invoiceId): OrderInvoiceBinding {
+        return $this->link($org, $actor, $orderId, $invoiceId, null);
+    }
+
+    public function handleAutomatic(Organization $org, AutomaticCheckoutExecutionPermit $execution, int $invoiceId): OrderInvoiceBinding
+    {
+        $execution->assertFor($org, $execution->order_id);
+
+        return $this->link($org, null, $execution->order_id, $invoiceId, $execution);
+    }
+
+    private function link(Organization $org, ?Membership $actor, int $orderId, int $invoiceId, ?AutomaticCheckoutExecutionPermit $execution): OrderInvoiceBinding
+    {
+        return DB::transaction(function () use ($org, $actor, $orderId, $invoiceId, $execution): OrderInvoiceBinding {
             Organization::query()->whereKey($org->id)->lockForUpdate()->firstOrFail();
-            $actor = $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
+            if ($actor !== null) {
+                $actor = $this->access->lockGlobalPermission($org, $actor, 'finance.manage');
+            } elseif ($execution === null) {
+                $this->invalid();
+            }
             $order = $this->orders->find($org->id, $orderId);
             if ($order === null) {
                 $this->invalid();
@@ -43,12 +60,17 @@ final class LinkAcceptedOrderInvoice
             if ($invoice === null || $invoice->status !== 'issued' || $invoice->allocations()->exists()) {
                 $this->invalid();
             }
+            $source = DB::table('issued_invoice_tax_snapshots as f')->join('draft_invoice_tax_applications as a', fn ($j) => $j->on('a.organization_id', '=', 'f.organization_id')->on('a.invoice_id', '=', 'f.invoice_id')->on('a.id', '=', 'f.application_id'))
+                ->where('f.organization_id', $org->id)->where('f.invoice_id', $invoiceId)->value('a.automatic_execution_id');
+            if (($source === null ? null : (int) $source) !== $execution?->id) {
+                $this->invalid();
+            }
             $binding = $this->evidence->binding($order, $invoice);
             if ($binding === null) {
                 $this->invalid();
             }
             if ($existing !== null) {
-                if ($existing->invoice_id !== $invoiceId || $existing->order_line_id !== $order->lineId || ! $this->evidence->matches($order, $invoice, $existing->binding)) {
+                if ($existing->automatic_execution_id !== $execution?->id || $existing->invoice_id !== $invoiceId || $existing->order_line_id !== $order->lineId || ! $this->evidence->matches($order, $invoice, $existing->binding)) {
                     $this->invalid();
                 }
 
@@ -59,7 +81,7 @@ final class LinkAcceptedOrderInvoice
             }
             $record = OrderInvoiceBinding::create([
                 'organization_id' => $org->id, 'order_id' => $orderId, 'order_line_id' => $order->lineId,
-                'invoice_id' => $invoiceId, 'bound_by' => $actor->id, 'binding' => $binding, 'bound_at' => now(),
+                'invoice_id' => $invoiceId, 'bound_by' => $actor?->id, 'automatic_execution_id' => $execution?->id, 'binding' => $binding, 'bound_at' => now(),
             ]);
             $this->audit->record($org, $actor, 'finance.order_invoice.bound', 'order_invoice_binding', $record->id, ['order_id' => $orderId, 'invoice_id' => $invoiceId]);
 

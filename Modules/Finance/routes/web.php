@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Finance\Http\Controllers\AutomaticCheckoutPolicyController;
 use Modules\Finance\Http\Controllers\BankReconciliationController;
 use Modules\Finance\Http\Controllers\BankStatementComparisonController;
 use Modules\Finance\Http\Controllers\BankStatementImportController;
@@ -15,6 +16,7 @@ use Modules\Finance\Http\Controllers\ManagementProfitAndLossController;
 use Modules\Finance\Http\Controllers\OrderDisputeReviewController;
 use Modules\Finance\Http\Controllers\OrderIncomeConfigurationController;
 use Modules\Finance\Http\Controllers\OrderReceiptReviewController;
+use Modules\Finance\Http\Controllers\OrderRefundReturnReviewController;
 use Modules\Finance\Http\Controllers\PostedCashBridgeController;
 use Modules\Finance\Http\Controllers\PostedCashMovementsController;
 use Modules\Finance\Http\Controllers\ProviderClearingController;
@@ -30,6 +32,14 @@ Route::middleware(['auth', 'verified', 'org.member'])
     ->name('finance.')
     ->group(function (): void {
         Route::get('/', [FinanceController::class, 'index'])->middleware(EnsureFinanceRead::class)->name('index');
+        Route::prefix('automatic-checkout-policies')->middleware(EnsureFinanceRead::class)->name('automatic-checkout-policies.')->group(function (): void {
+            Route::get('/', [AutomaticCheckoutPolicyController::class, 'index'])->name('index');
+            Route::get('/mappings/{mapping}/options', [AutomaticCheckoutPolicyController::class, 'options'])->whereNumber('mapping')->block(10, 10)->name('options');
+            Route::post('/mappings/{mapping}', [AutomaticCheckoutPolicyController::class, 'store'])->whereNumber('mapping')->block(10, 10)->name('store');
+            Route::get('/{policy}/review', [AutomaticCheckoutPolicyController::class, 'review'])->whereNumber('policy')->block(10, 10)->name('review');
+            Route::post('/{policy}/decide', [AutomaticCheckoutPolicyController::class, 'decide'])->whereNumber('policy')->block(10, 10)->name('decide');
+            Route::post('/{policy}/revoke', [AutomaticCheckoutPolicyController::class, 'revoke'])->whereNumber('policy')->name('revoke');
+        });
         Route::prefix('order-income-policies')->middleware(EnsureFinanceRead::class)->name('order-income-policies.')->group(function (): void {
             Route::get('/', [OrderIncomeConfigurationController::class, 'index'])->name('index');
             Route::get('/orders', [OrderIncomeConfigurationController::class, 'orders'])->name('orders');
@@ -54,6 +64,10 @@ Route::middleware(['auth', 'verified', 'org.member'])
         Route::post('/order-disputes/{case}/refund', [OrderDisputeReviewController::class, 'refundStore'])->whereNumber('case')->block(10, 10)->name('order-disputes.refund.store');
         Route::get('/order-disputes/refunds/{reservation}/review', [OrderDisputeReviewController::class, 'refundReview'])->whereNumber('reservation')->block(10, 10)->name('order-disputes.refund.review');
         Route::post('/order-disputes/refunds/{reservation}/decision', [OrderDisputeReviewController::class, 'refundDecide'])->whereNumber('reservation')->block(10, 10)->name('order-disputes.refund.decide');
+        Route::post('/order-disputes/refunds/{reservation}/returns/sources', [OrderRefundReturnReviewController::class, 'sources'])->whereNumber('reservation')->block(10, 10)->name('order-disputes.returns.sources');
+        Route::post('/order-disputes/refunds/{reservation}/returns', [OrderRefundReturnReviewController::class, 'store'])->whereNumber('reservation')->block(10, 10)->name('order-disputes.returns.store');
+        Route::get('/order-disputes/returns/{returnReview}/review', [OrderRefundReturnReviewController::class, 'review'])->whereNumber('returnReview')->block(10, 10)->name('order-disputes.returns.review');
+        Route::post('/order-disputes/returns/{returnReview}/decision', [OrderRefundReturnReviewController::class, 'decide'])->whereNumber('returnReview')->block(10, 10)->name('order-disputes.returns.decide');
         Route::prefix('provider-clearing')->middleware(EnsureFinanceRead::class)->name('provider-clearing.')->group(function (): void {
             Route::get('/', [ProviderClearingController::class, 'index'])->name('index');
             Route::get('/options', [ProviderClearingController::class, 'options'])->name('options');

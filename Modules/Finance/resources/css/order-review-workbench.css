@@ -184,7 +184,8 @@
     font-size: var(--fs-md);
     font-weight: 600;
 }
-.fr-review-form input {
+.fr-review-form input,
+.fr-review-form textarea {
     width: 100%;
     min-width: 0;
     min-height: var(--control-h);
@@ -323,4 +324,33 @@
     white-space: nowrap;
     overflow-wrap: normal;
     font-variant-numeric: tabular-nums;
+}
+
+.fr-return-net {
+    padding-block-start: 0.55rem;
+    border-block-start: 1px solid var(--rule);
+    display: grid;
+    gap: 0.45rem;
+    min-width: 0;
+}
+.fr-return-net h3,
+.fr-return-net h4 {
+    font-size: var(--fs-sm);
+    margin: 0;
+}
+.fr-return-history {
+    min-width: 0;
+    padding: 0.45rem;
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-sm);
+}
+.fr-return-proof dd {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.fr-review-form textarea {
+    display: block;
+    width: 100%;
+    min-height: 4rem;
+    resize: vertical;
 }

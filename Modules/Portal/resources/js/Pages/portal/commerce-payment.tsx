@@ -165,7 +165,9 @@ export default function CommercePayment({
                                 <p>
                                     {t(
                                         payment.startUrl
-                                            ? 'Start a secure payment request for the remaining balance.'
+                                            ? payment.remaining === null
+                                                ? 'Start a secure payment request for this order.'
+                                                : 'Start a secure payment request for the remaining balance.'
                                             : state.description,
                                     )}
                                 </p>

@@ -8,6 +8,7 @@ use App\Contracts\Commerce\CheckoutIdentity;
 use App\Contracts\Commerce\CheckoutMinorUnits;
 use App\Contracts\Commerce\HostedCheckoutBrowserDestination;
 use App\Contracts\Commerce\HostedCheckoutResolver;
+use App\Models\Organization;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Encryption\MissingAppKeyException;
 use Illuminate\Support\Facades\DB;
@@ -22,7 +23,15 @@ use Modules\Finance\Models\HostedCheckoutSession;
 final class BuyerCheckoutEligibility
 {
     public function __construct(private readonly HostedCheckoutResolver $checkouts, private readonly CheckoutFinancePreflight $finance,
-        private readonly CheckoutDigitalEvidence $digital, private readonly CheckoutFileEligibility $files, private readonly CheckoutDigitalPreflight $digitalPreflight) {}
+        private readonly CheckoutDigitalEvidence $digital, private readonly CheckoutFileEligibility $files, private readonly CheckoutDigitalPreflight $digitalPreflight, private readonly AutomaticCheckoutExecutionAuthority $automatic) {}
+
+    public function browserAvailable(string $currency): bool
+    {
+        $provider = $this->checkouts->selected();
+        $context = $provider->contextForCurrency($currency);
+
+        return $provider instanceof HostedCheckoutBrowserDestination && $context !== null && $context->mode === 'sandbox' && $provider->supportsBrowserDestination($context);
+    }
 
     public function candidate(BuyerCheckoutFacts $facts): ?BuyerCheckoutCandidate
     {
@@ -33,6 +42,12 @@ final class BuyerCheckoutEligibility
         $reservation = HostedCheckoutReservation::query()->where('organization_id', $facts->order->organizationId)->where('order_id', $facts->order->orderId)->lockForUpdate()->first();
         if ($reservation === null || ! CheckoutReservationFacts::matches($reservation, $facts->billing, $facts->order)) {
             return null;
+        }
+        if ($reservation->automatic_execution_id !== null) {
+            $org = Organization::query()->whereKey($facts->order->organizationId)->first();
+            if ($org === null || ! $this->automatic->reservationCurrent($org, $reservation)) {
+                return null;
+            }
         }
         try {
             if (CheckoutMinorUnits::fromAcceptedDecimal($facts->billing->remaining, $facts->order->minorUnits) !== $reservation->amount_minor) {
