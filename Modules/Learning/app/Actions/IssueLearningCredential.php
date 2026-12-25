@@ -6,16 +6,16 @@ use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Modules\Learning\Jobs\BuildLearningCredential;
 use Modules\Learning\Models\LearningCompletionRecord;
 use Modules\Learning\Models\LearningCredential;
 use Modules\Learning\Services\CompletionEvidence;
+use Modules\Learning\Services\CredentialIssuance;
 use Modules\Learning\Services\CurriculumAuthority;
 
 final readonly class IssueLearningCredential
 {
-    public function __construct(private CurriculumAuthority $authority, private CompletionEvidence $evidence, private AuditTrail $audit) {}
+    public function __construct(private CurriculumAuthority $authority, private CompletionEvidence $evidence, private AuditTrail $audit, private CredentialIssuance $issuance) {}
 
     public function handle(Organization $organization, Membership $actor, int $recordId): LearningCredential
     {
@@ -32,12 +32,11 @@ final readonly class IssueLearningCredential
             if (! in_array(explode('-', strtolower($record->locale))[0], ['en', 'fr'], true)) {
                 $this->authority->invalid('credential', 'This certificate template supports English and French.');
             }
-            if ($this->evidence->reviewNeeded($record)) {
+            if ($existing === null ? $this->evidence->reviewNeeded($record) : $this->evidence->snapshotReviewNeeded($organization->id, $existing->snapshot['evidence'])) {
                 $this->authority->invalid('credential', 'Review changed evidence before issuing a certificate.');
             }
             if ($existing === null) {
-                $brand = $organization->slug === config('learning.brand_organization') ? ['name' => config('learning.brand_name'), 'tagline' => config(str_starts_with($record->locale, 'fr') ? 'learning.brand_tagline_fr' : 'learning.brand_tagline_en')] : null;
-                $existing = LearningCredential::query()->create(['organization_id' => $organization->id, 'completion_record_id' => $recordId, 'issued_by' => $actor->id, 'revision' => 1, 'reference' => (string) Str::ulid(), 'template' => 'elcomware-landscape-v1', 'state' => 'pending', 'snapshot' => ['brand' => $brand, 'issuer' => $record->issuer_name, 'learner' => $record->learner_name, 'course' => $record->course_title, 'locale' => $record->locale, 'rule' => $record->evidence['rule'], 'evidence' => $record->evidence], 'issued_at' => now()]);
+                $existing = $this->issuance->create($organization, $actor, $record, $record->evidence, 1);
             } else {
                 $existing->update(['state' => 'pending']);
             }

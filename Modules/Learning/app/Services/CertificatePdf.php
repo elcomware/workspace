@@ -2,6 +2,8 @@
 
 namespace Modules\Learning\Services;
 
+use BaconQrCode\Renderer\GDLibRenderer;
+use BaconQrCode\Writer;
 use Modules\Learning\Models\LearningCredential;
 
 final class CertificatePdf
@@ -13,7 +15,7 @@ final class CertificatePdf
     public function render(LearningCredential $credential): string
     {
         $data = $credential->snapshot;
-        $fr = str_starts_with($data['locale'], 'fr');
+        $locale = str_starts_with($data['locale'], 'fr') ? 'fr' : 'en';
         $regular = dirname(__DIR__, 2).'/resources/fonts/Inter_400Regular.ttf';
         $bold = dirname(__DIR__, 2).'/resources/fonts/Inter_700Bold.ttf';
         $ranges = json_decode((string) file_get_contents(dirname($regular).'/inter-coverage.json'), true, 512, JSON_THROW_ON_ERROR);
@@ -57,17 +59,30 @@ final class CertificatePdf
             } else {
                 $this->line($image, $issuer, $bold, 56, 310, $ink, 2750);
             }
-            $this->line($image, $fr ? 'CERTIFICAT' : 'CERTIFICATE', $bold, 118, 645, $ink, 2800);
-            $this->line($image, $data['rule'] === 'summative' ? ($fr ? 'DE RÉUSSITE' : 'OF ACHIEVEMENT') : ($fr ? 'DE FIN DE FORMATION' : 'OF COMPLETION'), $regular, 58, 779, $bronze, 2800);
+            $this->line($image, trans('CERTIFICATE', [], $locale), $bold, 118, 645, $ink, 2800);
+            $this->line($image, trans($data['rule'] === 'summative' ? 'OF ACHIEVEMENT' : 'OF COMPLETION', [], $locale), $regular, 58, 779, $bronze, 2800);
             imagefilledrectangle($image, 1300, 850, 2208, 858, $gold);
-            $this->line($image, $fr ? 'Décerné à' : 'Awarded to', $regular, 42, 1000, $steel, 2800);
+            $this->line($image, trans('Awarded to', [], $locale), $regular, 42, 1000, $steel, 2800);
             $this->line($image, $learner, $bold, 90, 1180, $ink, 2750);
-            $this->line($image, $fr ? 'pour avoir satisfait aux exigences de la formation' : 'for meeting the requirements of the learning programme', $regular, 40, 1330, $steel, 2800);
+            $this->line($image, trans('for meeting the requirements of the learning programme', [], $locale), $regular, 40, 1330, $steel, 2800);
             $this->line($image, $course, $bold, 68, 1510, $ink, 2750);
-            $this->line($image, $data['rule'] === 'summative' ? ($fr ? 'Leçons requises terminées et évaluations sommatives réussies.' : 'Required lessons completed and summative assessments passed.') : ($fr ? 'Toutes les leçons requises ont été terminées.' : 'All required lessons completed.'), $regular, 42, 1710, $steel, 2800);
+            $this->line($image, trans($data['rule'] === 'summative' ? 'Required lessons completed and summative assessments passed.' : 'All required lessons completed.', [], $locale), $regular, 42, 1710, $steel, 2800);
             imagefilledrectangle($image, 500, 1875, 3020, 1880, $gold);
-            $this->line($image, ($fr ? 'Délivré le ' : 'Issued on ').$credential->issued_at->format('d/m/Y'), $regular, 44, 2040, $ink, 2800);
-            $this->line($image, ($fr ? 'Référence : ' : 'Reference: ').$credential->reference, $regular, 35, 2160, $steel, 2800);
+            $this->line($image, trans('Issued on :date', ['date' => $credential->issued_at->format('d/m/Y')], $locale), $regular, 44, 2040, $ink, 2800);
+            $this->line($image, trans('Reference: :reference', ['reference' => $credential->reference], $locale), $regular, 35, 2160, $steel, 2450);
+            if (is_string($data['verification_url'] ?? null)) {
+                $qrBytes = (new Writer(new GDLibRenderer(250, 4)))->writeString($data['verification_url']);
+                $qr = imagecreatefromstring($qrBytes);
+                if ($qr === false) {
+                    throw new \RuntimeException('Certificate verification code unavailable.');
+                }
+                try {
+                    imagecopy($image, $qr, 2970, 1930, 0, 0, imagesx($qr), imagesy($qr));
+                } finally {
+                    imagedestroy($qr);
+                }
+                $this->leftLine($image, trans('Verify', [], $locale), $regular, 28, 2970, 2245, $steel, 250);
+            }
             ob_start();
             try {
                 if (! imagejpeg($image, null, 94)) {

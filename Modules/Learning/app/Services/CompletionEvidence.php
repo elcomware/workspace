@@ -97,13 +97,43 @@ final readonly class CompletionEvidence
 
     public function reviewNeeded(LearningCompletionRecord $record): bool
     {
-        $selected = $record->evidence['assessments'] ?? [];
-        if ($selected === []) {
-            return false;
+        return $this->snapshotReviewNeeded($record->organization_id, $record->evidence);
+    }
+
+    /** @param array<string,mixed> $evidence */
+    public function snapshotReviewNeeded(int $organizationId, array $evidence): bool
+    {
+        return $this->changed($evidence, $this->revisions($organizationId, [$evidence]));
+    }
+
+    /**
+     * @param  list<array<string,mixed>>  $snapshots
+     * @return array<int,int>
+     */
+    public function revisions(int $organizationId, array $snapshots): array
+    {
+        $ids = [];
+        foreach ($snapshots as $snapshot) {
+            foreach ($snapshot['assessments'] ?? [] as $row) {
+                if ($row['attempt_id'] !== null) {
+                    $ids[] = $row['attempt_id'];
+                }
+            }
         }
-        $ids = array_column($selected, 'attempt_id');
-        $revisions = DB::table('learning_grade_corrections')->where('organization_id', $record->organization_id)->whereIn('attempt_id', $ids)->selectRaw('attempt_id, MAX(revision) AS revision')->groupBy('attempt_id')->pluck('revision', 'attempt_id');
-        foreach ($selected as $row) {
+        if ($ids === []) {
+            return [];
+        }
+
+        return DB::table('learning_grade_corrections')->where('organization_id', $organizationId)->whereIn('attempt_id', array_unique($ids))->selectRaw('attempt_id, MAX(revision) AS revision')->groupBy('attempt_id')->pluck('revision', 'attempt_id')->map(fn ($revision) => (int) $revision)->all();
+    }
+
+    /**
+     * @param  array<string,mixed>  $evidence
+     * @param  array<int,int>  $revisions
+     */
+    public function changed(array $evidence, array $revisions): bool
+    {
+        foreach ($evidence['assessments'] ?? [] as $row) {
             if ((int) ($revisions[$row['attempt_id']] ?? 0) !== $row['grade_revision']) {
                 return true;
             }

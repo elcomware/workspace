@@ -39,15 +39,21 @@ export default function Completion({
         f = useFormat(),
         [confirm, setConfirm] = useState(false),
         [issue, setIssue] = useState(false),
+        [decision, setDecision] = useState<{
+            kind: 'reissue' | 'withdraw';
+            credential: Credential;
+        } | null>(null),
+        [reason, setReason] = useState(''),
         [error, setError] = useState('');
     const base = '/work/' + organization.slug + '/learning/';
     const pending = credentials.some((item) => item.state === 'pending');
     useEffect(() => {
         if (!pending) return;
-        const timer = window.setInterval(
-            () => router.reload({ only: ['credentials'] }),
-            3000,
-        );
+        let count = 0;
+        const timer = window.setInterval(() => {
+            router.reload({ only: ['credentials'] });
+            if (++count >= 10) window.clearInterval(timer);
+        }, 3000);
         return () => window.clearInterval(timer);
     }, [pending]);
     return (
@@ -112,8 +118,103 @@ export default function Completion({
                     credentials={credentials}
                     base={base + 'completions/' + grant.id + '/certificate'}
                     issue={() => setIssue(true)}
-                    issueDisabled={record.reviewNeeded}
+                    issueDisabled={
+                        record.reviewNeeded && credentials.length === 0
+                    }
+                    reissue={(credential) => {
+                        setReason('');
+                        setDecision({ kind: 'reissue', credential });
+                    }}
+                    withdraw={(credential) => {
+                        setReason('');
+                        setDecision({ kind: 'withdraw', credential });
+                    }}
+                    canReissue={completion.eligible}
+                    refresh={() => router.reload({ only: ['credentials'] })}
                 />
+            )}
+            {decision && (
+                <NativeModalFrame
+                    className="learning-modal"
+                    aria-label={t(
+                        decision.kind === 'reissue'
+                            ? 'Reissue certificate'
+                            : 'Withdraw certificate',
+                    )}
+                    onRequestClose={() => setDecision(null)}
+                >
+                    <h2>
+                        {t(
+                            decision.kind === 'reissue'
+                                ? 'Reissue certificate'
+                                : 'Withdraw certificate',
+                        )}
+                    </h2>
+                    <p>
+                        {t(
+                            decision.kind === 'reissue'
+                                ? 'Reissue uses new qualifying evidence. The previous PDF remains in the record.'
+                                : 'Withdrawal changes public verification status. The original PDF remains in the record.',
+                        )}
+                    </p>
+                    <form
+                        className="learning-form"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            router.post(
+                                base +
+                                    'completions/' +
+                                    grant.id +
+                                    '/certificate/' +
+                                    decision.kind,
+                                { credential: decision.credential.id, reason },
+                                {
+                                    onSuccess: () => setDecision(null),
+                                    onError: (errors) => {
+                                        setDecision(null);
+                                        setError(
+                                            String(
+                                                Object.values(errors)[0] ?? '',
+                                            ),
+                                        );
+                                    },
+                                },
+                            );
+                        }}
+                    >
+                        <label>
+                            {t('Reason for reissue or withdrawal')}
+                            <textarea
+                                required
+                                rows={3}
+                                maxLength={1000}
+                                value={reason}
+                                onChange={(event) =>
+                                    setReason(event.target.value)
+                                }
+                            />
+                        </label>
+                        <div className="learning-actions">
+                            <Button onClick={() => setDecision(null)}>
+                                {t('Cancel')}
+                            </Button>
+                            <Button
+                                type="submit"
+                                variant={
+                                    decision.kind === 'withdraw'
+                                        ? 'danger'
+                                        : 'primary'
+                                }
+                            >
+                                {t(
+                                    decision.kind === 'reissue'
+                                        ? 'Reissue certificate'
+                                        : 'Withdraw certificate',
+                                )}
+                            </Button>
+                        </div>
+                    </form>
+                </NativeModalFrame>
             )}
             {issue && (
                 <NativeModalFrame

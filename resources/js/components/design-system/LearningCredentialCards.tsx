@@ -9,6 +9,14 @@ export type Credential = {
     id: number;
     reference: string;
     state: 'pending' | 'ready' | 'failed';
+    status:
+        | 'pending'
+        | 'failed'
+        | 'valid'
+        | 'review_required'
+        | 'withdrawn'
+        | 'superseded';
+    verificationPath: string;
     reviewNeeded: boolean;
     issuedAt: string;
     checksum: string | null;
@@ -16,7 +24,10 @@ export type Credential = {
 };
 const states = {
     pending: msg('Preparing certificate'),
-    ready: msg('Available'),
+    valid: msg('Valid certificate'),
+    review_required: msg('Review required'),
+    withdrawn: msg('Withdrawn'),
+    superseded: msg('Superseded'),
     failed: msg('Certificate rendering failed'),
 };
 export function LearningCredentialCards({
@@ -24,11 +35,19 @@ export function LearningCredentialCards({
     base,
     issue,
     issueDisabled = false,
+    reissue,
+    withdraw,
+    canReissue = false,
+    refresh,
 }: {
     credentials: Credential[];
     base: string;
     issue?: () => void;
     issueDisabled?: boolean;
+    reissue?: (row: Credential) => void;
+    withdraw?: (row: Credential) => void;
+    canReissue?: boolean;
+    refresh?: () => void;
 }) {
     const { t } = useT(),
         f = useFormat();
@@ -52,6 +71,10 @@ export function LearningCredentialCards({
                                 : 'Issue certificate',
                         )}
                     </Button>
+                ) : latest?.state === 'pending' && refresh ? (
+                    <Button size="sm" onClick={refresh}>
+                        {t('Refresh')}
+                    </Button>
                 ) : undefined
             }
         >
@@ -62,12 +85,7 @@ export function LearningCredentialCards({
                         <strong>{row.reference}</strong>
                         <span className="learning-evidence-spacer" />
                         <small>
-                            {f.date(row.issuedAt)} ·{' '}
-                            {t(
-                                row.reviewNeeded
-                                    ? 'Review required'
-                                    : states[row.state],
-                            )}
+                            {f.date(row.issuedAt)} · {t(states[row.status])}
                         </small>
                     </div>
                     {row.reviewNeeded && (
@@ -83,11 +101,41 @@ export function LearningCredentialCards({
                             >
                                 <Download size={16} />
                                 {t(
-                                    row.reviewNeeded
+                                    row.status !== 'valid'
                                         ? 'Download historical copy'
                                         : 'Download certificate',
                                 )}
                             </a>
+                            <a
+                                className="learning-evidence-download"
+                                href={row.verificationPath}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                {t('Verify certificate')}
+                            </a>
+                            {withdraw &&
+                                (row.status === 'valid' ||
+                                    row.status === 'review_required') && (
+                                    <Button
+                                        size="sm"
+                                        onClick={() => withdraw(row)}
+                                    >
+                                        {t('Withdraw certificate')}
+                                    </Button>
+                                )}
+                            {reissue &&
+                                canReissue &&
+                                row.id === latest?.id &&
+                                (row.status === 'review_required' ||
+                                    row.status === 'withdrawn') && (
+                                    <Button
+                                        size="sm"
+                                        onClick={() => reissue(row)}
+                                    >
+                                        {t('Reissue certificate')}
+                                    </Button>
+                                )}
                             {row.checksum && (
                                 <details>
                                     <summary>{t('File checksum')}</summary>
