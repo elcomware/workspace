@@ -122,7 +122,10 @@ final class OrderReceiptReviewController
         return $actor;
     }
 
-    /** @param array<string,list<string>> $rules @return array<string,mixed> */
+    /**
+     * @param  array<string,list<string>>  $rules
+     * @return array<string,mixed>
+     */
     private function validate(Request $request, array $rules): array
     {
         return Validator::make($request->all(), $rules)->validate();
@@ -134,7 +137,7 @@ final class OrderReceiptReviewController
         try {
             return response()->json($action(), $status, ['Cache-Control' => 'private, no-store']);
         } catch (ValidationException $error) {
-            return response()->json(['errors' => $error->errors()],422,['Cache-Control' => 'private, no-store']);
+            return response()->json(['errors' => $error->errors()], 422, ['Cache-Control' => 'private, no-store']);
         }
     }
 }

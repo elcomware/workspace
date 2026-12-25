@@ -18,7 +18,7 @@ final class SalesAcceptedOrderChoices implements AcceptedOrderChoices
                 ->orWhereHas('account', fn ($a) => $a->where('organization_id', $organizationId)->whereRaw("lower(name) like ? escape '!'", [$needle])));
         }
 
-        return $query->orderByDesc('id')->limit(25)->get()->map(self::choice(...))->all();
+        return array_values($query->orderByDesc('id')->limit(25)->get()->map(self::choice(...))->all());
     }
 
     public function byIds(int $organizationId, array $ids): array

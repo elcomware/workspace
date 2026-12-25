@@ -27,6 +27,19 @@
     font-size: var(--fs-xl);
     font-variant-numeric: tabular-nums;
 }
+.fr-receipt-work {
+    padding: 0.55rem;
+    gap: 0.35rem;
+}
+.fr-receipt-work .v-panel-head {
+    padding: 0.35rem 0.5rem;
+}
+.fr-receipt-count[data-kind='approved'] .v-icon-tile {
+    color: var(--success);
+}
+.fr-receipt-count[data-kind='rejected'] .v-icon-tile {
+    color: var(--danger);
+}
 .fr-receipt-work .v-panel-head h2,
 .fr-receipt-inspector .v-panel-head h2 {
     display: flex;
@@ -125,6 +138,7 @@
     color: var(--quiet);
 }
 .fr-receipt-evidence dd {
+    margin: 0;
     text-align: end;
     overflow-wrap: anywhere;
 }

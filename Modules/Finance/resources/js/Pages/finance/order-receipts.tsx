@@ -96,7 +96,7 @@ type Review = {
     sourceStillMatches: boolean;
 };
 const labels = {
-    pending: 'Awaiting review',
+    pending: 'Pending receipt review',
     approved: 'Approved',
     rejected: 'Rejected',
 } as const;
@@ -825,7 +825,11 @@ export default function OrderReceipts({
                                           ? CheckCircle2
                                           : XCircle;
                                 return (
-                                    <Panel key={s} className="fr-receipt-count">
+                                    <Panel
+                                        key={s}
+                                        className="fr-receipt-count"
+                                        data-kind={s}
+                                    >
                                         <span className="v-icon-tile is-sm">
                                             <Icon size={17} aria-hidden />
                                         </span>

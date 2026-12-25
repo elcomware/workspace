@@ -27,6 +27,7 @@
     "Only a designated independent reviewer can inspect and decide submitted payer evidence.": "Seul le contrôleur indépendant désigné peut consulter et statuer sur le justificatif.",
     "Order receipt reviews": "Contrôle des encaissements",
     "Pending evidence is not a verified payment. Only the assigned reviewer can open it.": "Un justificatif en attente n’est pas un paiement vérifié. Seul le contrôleur désigné peut l’ouvrir.",
+    "Pending receipt review": "À contrôler",
     "Receipt review": "Contrôle d’encaissement",
     "Receipt review register": "Registre des contrôles",
     "Record independently corroborated receipt evidence for a different authorized reviewer. Submission does not record payment.": "Soumettez un justificatif corroboré à un contrôleur indépendant. Aucun paiement ne sera enregistré.",
