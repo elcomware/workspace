@@ -73,6 +73,7 @@ final class LearningPlayerTest extends TestCase
         $this->get('/portal/learning?filter=completed')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.total', 0)->where('learning.summary.completed', 0));
         $this->get('/portal/learning?locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.total', 0)->where('learning.featured', null));
 
+        $this->get($path.'?node='.$courses[0].'&locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->where('course.selected.kind', 'course')->where('course.path.nextLessonId', $lessons[0])->where('course.path.endsAt', null)->has('course.path.startsAt')->where('course.path.nextSession', null)->where('course.selected.personalNote', null))->assertDontSee('PRIVATE TEACHER PLAN')->assertDontSee('Other private course');
         $this->get($path.'?node='.$lessons[0].'&locale=en')->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-course')->where('course.selected.notes', 'Learner notes en')->missing('course.selected.activities')->has('course.tree', 4))->assertDontSee('PRIVATE TEACHER PLAN')->assertDontSee('Other private course');
         $this->get($path.'?node='.$lessons[1])->assertNotFound();
         $notePath = $path.'/lessons/'.$lessons[0].'/note';
@@ -89,6 +90,7 @@ final class LearningPlayerTest extends TestCase
 
         $this->post($path.'/lessons/'.$lessons[0].'/complete', ['locale' => 'en'])->assertRedirect();
         $this->get($path.'?node='.$lessons[0].'&locale=fr')->assertOk()->assertInertia(fn (Assert $page) => $page->where('course.selected.notes', 'Learner notes fr')->where('course.selected.completed', true)->where('course.completed', 1));
+        $this->get($path.'?node='.$courses[0])->assertOk()->assertInertia(fn (Assert $page) => $page->where('course.path.nextLessonId', null)->where('course.completed', 1));
         $this->post($path.'/lessons/'.$lessons[0].'/complete', ['locale' => 'fr'])->assertRedirect();
         expect(DB::table('learning_progress')->where('grant_id', $grant->id)->count())->toBe(1);
         $other = User::factory()->create();

@@ -18,6 +18,8 @@ import {
     Headphones,
     NotebookPen,
     Save,
+    CalendarDays,
+    Clock3,
 } from 'lucide-react';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
@@ -91,6 +93,18 @@ type Course = {
     total: number;
     completion: CompletionView;
     selected: Selected;
+    path: {
+        startsAt: string;
+        endsAt: string | null;
+        nextLessonId: number | null;
+        nextSession: {
+            id: number;
+            title: string;
+            startsAt: string;
+            endsAt: string;
+            href: string;
+        } | null;
+    } | null;
 };
 type Props = {
     course: Course;
@@ -118,6 +132,26 @@ function CourseOutline({
         rows.push(node);
         children.set(node.parentId, rows);
     }
+    const counts = new Map<number, { done: number; total: number }>();
+    const count = (node: Node): { done: number; total: number } => {
+        const cached = counts.get(node.id);
+        if (cached) return cached;
+        const result =
+            node.kind === 'lesson'
+                ? { done: node.completed ? 1 : 0, total: 1 }
+                : (children.get(node.id) ?? []).reduce(
+                      (acc, child) => {
+                          const c = count(child);
+                          return {
+                              done: acc.done + c.done,
+                              total: acc.total + c.total,
+                          };
+                      },
+                      { done: 0, total: 0 },
+                  );
+        counts.set(node.id, result);
+        return result;
+    };
     const tree = useTreeState(
         'client-course-' + course.id,
         course.tree
@@ -170,7 +204,10 @@ function CourseOutline({
                         </span>
                     }
                     icon={
-                        <span className="v-icon-tile is-sm">
+                        <span
+                            className="v-icon-tile is-sm"
+                            data-course-kind={node.kind}
+                        >
                             <Icon size={15} />
                         </span>
                     }
@@ -200,6 +237,10 @@ function CourseOutline({
                                     />
                                 ) : null}
                             </span>
+                        ) : course.path && expandable ? (
+                            <small>
+                                {count(node).done} / {count(node).total}
+                            </small>
                         ) : null
                     }
                 />,
@@ -595,6 +636,158 @@ function Lesson({ course }: { course: Course }) {
         </div>
     );
 }
+function CoursePath({
+    course,
+    select,
+}: {
+    course: Course;
+    select: (id: number, locale?: string) => void;
+}) {
+    const { t } = useT(),
+        f = useFormat(),
+        path = course.path!,
+        selected = course.selected;
+    const next = course.tree.find((node) => node.id === path.nextLessonId);
+    return (
+        <div className="client-course-path">
+            <Panel className="client-course-path-hero">
+                <div className="client-course-path-intro">
+                    <LearningArtwork url={course.coverUrl} />
+                    <div>
+                        <h1>{course.title}</h1>
+                        {selected.notes &&
+                            (selected.format === 'rich' ? (
+                                <RichText value={selected.notes} />
+                            ) : (
+                                <p className="learning-review-plain">
+                                    {selected.notes}
+                                </p>
+                            ))}
+                        <small>
+                            {t('Content language')}:{' '}
+                            {course.locale.toUpperCase()}
+                        </small>
+                    </div>
+                </div>
+                <div className="client-course-path-continue">
+                    <div className="client-learning-facts">
+                        <strong>
+                            {course.completed} / {course.total}{' '}
+                            {t('Lessons completed')}
+                        </strong>
+                        <progress
+                            aria-label={t('Lessons completed')}
+                            max={Math.max(1, course.total)}
+                            value={course.completed}
+                        />
+                        <small>
+                            <Clock3 size={15} /> {f.date(path.startsAt)}
+                            {path.endsAt ? ' – ' + f.date(path.endsAt) : ''}
+                        </small>
+                    </div>
+                    {next && (
+                        <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() => select(next.id)}
+                        >
+                            <PlayCircle size={17} />
+                            {t('Continue learning')}
+                        </Button>
+                    )}
+                    <Combobox
+                        label={t('Content language')}
+                        value={course.locale}
+                        options={course.locales.map((locale) => ({
+                            value: locale,
+                            label: locale.toUpperCase(),
+                        }))}
+                        onChange={(locale) => select(selected.id, locale)}
+                    />
+                </div>
+            </Panel>
+            <div className="client-course-path-grid">
+                <CourseOutline course={course} select={select} />
+                <aside className="client-course-path-rail">
+                    {selected.outcomes.length > 0 && (
+                        <Panel
+                            title={
+                                <span className="learning-review-title">
+                                    <span data-tone="green">
+                                        <Target size={19} />
+                                    </span>
+                                    {t('Learning outcomes')}
+                                </span>
+                            }
+                        >
+                            <ul className="client-course-path-outcomes">
+                                {selected.outcomes.map((outcome, index) => (
+                                    <li key={index}>
+                                        <CheckCircle2 size={15} />
+                                        {outcome.text}
+                                    </li>
+                                ))}
+                            </ul>
+                        </Panel>
+                    )}
+                    {next && (
+                        <Panel title={t('Next lesson')}>
+                            <Link
+                                className="client-learning-link"
+                                href={
+                                    '/portal/learning/' +
+                                    course.id +
+                                    '?node=' +
+                                    next.id +
+                                    '&locale=' +
+                                    encodeURIComponent(course.locale)
+                                }
+                            >
+                                {next.title}
+                                <ArrowRight size={15} />
+                            </Link>
+                        </Panel>
+                    )}
+                    <Panel
+                        title={
+                            <span className="learning-review-title">
+                                <span data-tone="purple">
+                                    <CalendarDays size={19} />
+                                </span>
+                                {t('Upcoming sessions')}
+                            </span>
+                        }
+                    >
+                        {path.nextSession ? (
+                            <>
+                                <strong>{path.nextSession.title}</strong>
+                                <p>
+                                    {f.dateTime(path.nextSession.startsAt)} –{' '}
+                                    {f.dateTime(path.nextSession.endsAt)}
+                                </p>
+                                <Link
+                                    className="client-learning-link"
+                                    href={path.nextSession.href}
+                                >
+                                    {t('View details')}
+                                </Link>
+                            </>
+                        ) : (
+                            <p>{t('No upcoming learning sessions')}</p>
+                        )}
+                        <Link
+                            className="client-learning-link"
+                            href="/portal/learning/calendar"
+                        >
+                            {t('Calendar')}
+                        </Link>
+                    </Panel>
+                    <LearningCompletionEvidence evidence={course.completion} />
+                </aside>
+            </div>
+        </div>
+    );
+}
 export default function LearningCourse({
     course,
     projects,
@@ -614,119 +807,151 @@ export default function LearningCourse({
             learningUrl="/portal/learning"
         >
             <div className="client-learning-workspace client-course-workspace">
-                <div className="client-learning-title">
-                    <Link
-                        href="/portal/learning"
-                        className="client-learning-link"
-                    >
-                        <ArrowLeft size={16} />
-                        {t('My learning')}
-                    </Link>
-                    {course.coverUrl && (
-                        <LearningArtwork
-                            className="client-learning-course-cover"
-                            url={course.coverUrl}
-                        />
-                    )}
-                    <h1>
+                {course.path ? (
+                    <>
                         <Link
-                            href={
-                                base +
-                                '?locale=' +
-                                encodeURIComponent(course.locale)
-                            }
+                            href="/portal/learning"
+                            className="client-learning-link"
                         >
-                            {course.title}
+                            <ArrowLeft size={16} />
+                            {t('My learning')}
                         </Link>
-                    </h1>
-                    <span className="client-learning-spacer" />
-                    <div className="client-learning-facts client-lesson-top-progress">
-                        <strong>
-                            {course.completed} / {course.total}{' '}
-                            {t('Lessons completed')}
-                        </strong>
-                        <progress
-                            aria-label={t('Lessons completed')}
-                            max={Math.max(1, course.total)}
-                            value={course.completed}
+                        <CoursePath course={course} select={select} />
+                    </>
+                ) : (
+                    <>
+                        <div className="client-learning-title">
+                            <Link
+                                href="/portal/learning"
+                                className="client-learning-link"
+                            >
+                                <ArrowLeft size={16} />
+                                {t('My learning')}
+                            </Link>
+                            {course.coverUrl && (
+                                <LearningArtwork
+                                    className="client-learning-course-cover"
+                                    url={course.coverUrl}
+                                />
+                            )}
+                            <h1>
+                                <Link
+                                    href={
+                                        base +
+                                        '?node=' +
+                                        course.tree[0].id +
+                                        '&locale=' +
+                                        encodeURIComponent(course.locale)
+                                    }
+                                >
+                                    {course.title}
+                                </Link>
+                            </h1>
+                            <span className="client-learning-spacer" />
+                            <div className="client-learning-facts client-lesson-top-progress">
+                                <strong>
+                                    {course.completed} / {course.total}{' '}
+                                    {t('Lessons completed')}
+                                </strong>
+                                <progress
+                                    aria-label={t('Lessons completed')}
+                                    max={Math.max(1, course.total)}
+                                    value={course.completed}
+                                />
+                            </div>
+                            <Combobox
+                                label={t('Content language')}
+                                value={course.locale}
+                                options={course.locales.map((locale) => ({
+                                    value: locale,
+                                    label: locale.toUpperCase(),
+                                }))}
+                                onChange={(locale) =>
+                                    select(course.selected.id, locale)
+                                }
+                            />
+                            <Button
+                                size="sm"
+                                disabled={
+                                    idx <= 0 || !!lessons[idx - 1]?.locked
+                                }
+                                onClick={() =>
+                                    idx > 0 && select(lessons[idx - 1].id)
+                                }
+                            >
+                                <ArrowLeft size={15} />
+                                {t('Previous lesson')}
+                            </Button>
+                            <Button
+                                size="sm"
+                                variant="primary"
+                                disabled={
+                                    idx < 0 ||
+                                    idx >= lessons.length - 1 ||
+                                    !!lessons[idx + 1]?.locked
+                                }
+                                title={
+                                    lessons[idx + 1]?.locked
+                                        ? t(
+                                              'Complete earlier required lessons before this lesson unlocks.',
+                                          )
+                                        : undefined
+                                }
+                                onClick={() =>
+                                    idx >= 0 &&
+                                    idx < lessons.length - 1 &&
+                                    select(lessons[idx + 1].id)
+                                }
+                            >
+                                {t('Next lesson')}
+                                <ArrowRight size={15} />
+                            </Button>
+                        </div>
+                        {course.completion?.rule !== 'none' &&
+                            course.completion && (
+                                <details className="learning-evidence-summary">
+                                    <summary>
+                                        <strong>
+                                            {t('Completion evidence')}
+                                        </strong>{' '}
+                                        ·{' '}
+                                        {t(
+                                            course.completion.eligible
+                                                ? 'Requirements met'
+                                                : 'Requirements outstanding',
+                                        )}{' '}
+                                        · {course.completion.lessons.completed}/
+                                        {course.completion.lessons.required}{' '}
+                                        {t('Lessons completed')}
+                                    </summary>
+                                    <LearningCompletionEvidence
+                                        evidence={course.completion}
+                                    />
+                                </details>
+                            )}
+                        <SplitPane
+                            id={'client-learning-' + course.id}
+                            defaultSize={25}
+                            collapsibleStart
+                            startLabel={t('Learning path')}
+                            endLabel={t('Lesson')}
+                            start={
+                                <CourseOutline
+                                    course={course}
+                                    select={select}
+                                />
+                            }
+                            end={
+                                <Lesson
+                                    key={
+                                        course.selected.id + ':' + course.locale
+                                    }
+                                    course={course}
+                                />
+                            }
                         />
-                    </div>
-                    <Combobox
-                        label={t('Content language')}
-                        value={course.locale}
-                        options={course.locales.map((locale) => ({
-                            value: locale,
-                            label: locale.toUpperCase(),
-                        }))}
-                        onChange={(locale) =>
-                            select(course.selected.id, locale)
-                        }
-                    />
-                    <Button
-                        size="sm"
-                        disabled={idx <= 0 || !!lessons[idx - 1]?.locked}
-                        onClick={() => idx > 0 && select(lessons[idx - 1].id)}
-                    >
-                        <ArrowLeft size={15} />
-                        {t('Previous lesson')}
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant="primary"
-                        disabled={
-                            idx < 0 ||
-                            idx >= lessons.length - 1 ||
-                            !!lessons[idx + 1]?.locked
-                        }
-                        title={
-                            lessons[idx + 1]?.locked
-                                ? t(
-                                      'Complete earlier required lessons before this lesson unlocks.',
-                                  )
-                                : undefined
-                        }
-                        onClick={() =>
-                            idx >= 0 &&
-                            idx < lessons.length - 1 &&
-                            select(lessons[idx + 1].id)
-                        }
-                    >
-                        {t('Next lesson')}
-                        <ArrowRight size={15} />
-                    </Button>
-                </div>
-                {course.completion?.rule !== 'none' && course.completion && (
-                    <details className="learning-evidence-summary">
-                        <summary>
-                            <strong>{t('Completion evidence')}</strong> ·{' '}
-                            {t(
-                                course.completion.eligible
-                                    ? 'Requirements met'
-                                    : 'Requirements outstanding',
-                            )}{' '}
-                            · {course.completion.lessons.completed}/
-                            {course.completion.lessons.required}{' '}
-                            {t('Lessons completed')}
-                        </summary>
-                        <LearningCompletionEvidence
-                            evidence={course.completion}
-                        />
-                    </details>
+                    </>
                 )}
-                <SplitPane
-                    id={'client-learning-' + course.id}
-                    defaultSize={25}
-                    collapsibleStart
-                    startLabel={t('Learning path')}
-                    endLabel={t('Lesson')}
-                    start={<CourseOutline course={course} select={select} />}
-                    end={
-                        <Lesson
-                            key={course.selected.id + ':' + course.locale}
-                            course={course}
-                        />
-                    }
-                />
             </div>
         </ClientShell>
     );
