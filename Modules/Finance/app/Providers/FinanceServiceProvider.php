@@ -3,6 +3,7 @@
 namespace Modules\Finance\Providers;
 
 use App\Contracts\Calendar\AccountingYearEvidence;
+use App\Contracts\Commerce\ProviderCaptureCompletion;
 use App\Contracts\Commerce\VerifiedProviderCaptures;
 use App\Contracts\Finance\BillingLedger;
 use App\Contracts\Finance\ClientInvoices;
@@ -14,8 +15,10 @@ use App\Contracts\Finance\ProjectExpenses;
 use App\Contracts\Finance\ProviderClearingPolicies;
 use App\Contracts\Finance\Receivables;
 use App\Contracts\Finance\ReceivingInstructions;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Modules\Finance\Console\ApplyChart;
+use Modules\Finance\Console\ReconcileProviderCaptureCompletion;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\Voucher;
 use Modules\Finance\Services\Contracts\ApprovedProviderClearingPolicies;
@@ -30,6 +33,7 @@ use Modules\Finance\Services\Contracts\FinanceOrderSettlementAuthority;
 use Modules\Finance\Services\Contracts\FinanceReceivables;
 use Modules\Finance\Services\Contracts\FinanceVerifiedProviderCaptures;
 use Modules\Finance\Services\Contracts\IssuedClientInvoices;
+use Modules\Finance\Services\Contracts\ScheduleProviderCaptureCompletion;
 use Modules\Finance\Services\PostedProjectExpenses;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
@@ -45,13 +49,14 @@ class FinanceServiceProvider extends ModuleServiceProvider
         OrderAccessHolds::class => FinanceOrderAccessHolds::class,
         ProviderClearingPolicies::class => ApprovedProviderClearingPolicies::class,
         VerifiedProviderCaptures::class => FinanceVerifiedProviderCaptures::class,
+        ProviderCaptureCompletion::class => ScheduleProviderCaptureCompletion::class,
         OrderBilling::class => FinanceOrderBilling::class,
         OrderSettlementAuthority::class => FinanceOrderSettlementAuthority::class,
         ReceivingInstructions::class => ApprovedReceivingInstructions::class,
     ];
 
     /** @var array<int, class-string> */
-    protected array $commands = [ApplyChart::class];
+    protected array $commands = [ApplyChart::class, ReconcileProviderCaptureCompletion::class];
 
     protected string $name = 'Finance';
 
@@ -73,6 +78,10 @@ class FinanceServiceProvider extends ModuleServiceProvider
     public function boot(): void
     {
         parent::boot();
+
+        $this->callAfterResolving(Schedule::class, static function (Schedule $schedule): void {
+            $schedule->command('finance:reconcile-provider-captures')->everyFiveMinutes()->withoutOverlapping();
+        });
 
         // Polymorphic aliases for this module's records (media attachments point at them).
         Relation::morphMap([

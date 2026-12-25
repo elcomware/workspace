@@ -9,6 +9,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int|null $provider_capture_posting_id
  * @property int $organization_id
  * @property int|null $legal_entity_id
  * @property int $account_id
