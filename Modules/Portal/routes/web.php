@@ -45,17 +45,17 @@ Route::prefix('/portal/commerce/guest/{offer}')->where(['offer' => '[a-zA-Z0-9-]
 });
 
 // Discard provider browser-return query values before authentication can preserve an intended URL.
-Route::get('/portal/commerce/return', [CommercePaymentController::class, 'returning'])->middleware('throttle:30,1')->name('portal.commerce.return');
+Route::get('/portal/commerce/return', [CommercePaymentController::class, 'returning'])->middleware('throttle:30,1,commerce-payment-return:')->name('portal.commerce.return');
 
 // Verified signed-in commerce buyers are distinct from project grants and staff.
 Route::middleware(['auth', 'verified'])->prefix('/portal/commerce')->name('portal.commerce.')->group(function (): void {
     Route::get('/review/{offer}', [CommerceCheckoutController::class, 'show'])->where('offer', '[a-zA-Z0-9-]{1,48}')->name('review');
-    Route::post('/review', [CommerceCheckoutController::class, 'accept'])->middleware('throttle:10,1')->block(10, 10)->name('accept');
+    Route::post('/review', [CommerceCheckoutController::class, 'accept'])->middleware('throttle:10,1,commerce-review-accept:')->block(10, 10)->name('accept');
     Route::get('/orders', [CommerceCheckoutController::class, 'orders'])->name('orders');
-    Route::get('/orders/{reference}/payment', [CommercePaymentController::class, 'show'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:30,1')->name('payment.show');
-    Route::post('/orders/{reference}/payment/start', [CommercePaymentController::class, 'start'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:5,1')->block(10, 10)->name('payment.start');
-    Route::post('/orders/{reference}/payment/continue', [CommercePaymentController::class, 'continue'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:10,1')->block(10, 10)->name('payment.continue');
-    Route::post('/orders/{reference}/payment/refresh', [CommercePaymentController::class, 'refresh'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:5,1')->block(10, 10)->name('payment.refresh');
+    Route::get('/orders/{reference}/payment', [CommercePaymentController::class, 'show'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:30,1,commerce-payment-show:')->name('payment.show');
+    Route::post('/orders/{reference}/payment/start', [CommercePaymentController::class, 'start'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:5,1,commerce-payment-start:')->block(10, 10)->name('payment.start');
+    Route::post('/orders/{reference}/payment/continue', [CommercePaymentController::class, 'continue'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:10,1,commerce-payment-continue:')->block(10, 10)->name('payment.continue');
+    Route::post('/orders/{reference}/payment/refresh', [CommercePaymentController::class, 'refresh'])->where('reference', '[A-Za-z0-9_-]{1,80}')->middleware('throttle:5,1,commerce-payment-refresh:')->block(10, 10)->name('payment.refresh');
     Route::get('/downloads', [CommerceDownloadsController::class, 'index'])->name('downloads');
     Route::post('/downloads/{grantId}', [CommerceDownloadsController::class, 'download'])->whereNumber('grantId')
         ->middleware('throttle:4,1,commerce-download:')->name('downloads.download');

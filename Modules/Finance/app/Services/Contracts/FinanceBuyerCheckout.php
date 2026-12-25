@@ -16,9 +16,13 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Modules\Finance\Jobs\ConfirmHostedCheckoutJob;
+use Modules\Finance\Jobs\RunAutomaticBuyerCheckout;
 use Modules\Finance\Jobs\RunBuyerHostedCheckout;
+use Modules\Finance\Models\AutomaticBuyerCheckoutRequest;
 use Modules\Finance\Models\HostedCheckoutBuyerRequest;
 use Modules\Finance\Models\HostedCheckoutCaptureObservation;
+use Modules\Finance\Services\AutomaticBuyerCheckoutPreparation;
+use Modules\Finance\Services\BuyerCheckoutCandidate;
 use Modules\Finance\Services\BuyerCheckoutEligibility;
 use Modules\Finance\Services\BuyerCheckoutFacts;
 use Modules\Finance\Services\BuyerCheckoutGate;
@@ -30,7 +34,7 @@ final class FinanceBuyerCheckout implements BuyerCheckout
     private const int RETRY_AFTER_SECONDS = 900;
 
     public function __construct(private readonly BuyerOrderAccess $buyers, private readonly AcceptedOrders $orders, private readonly OrderBilling $billing,
-        private readonly OrderAccessHolds $holds, private readonly OrderSettlementAuthority $settlement, private readonly BuyerCheckoutEligibility $eligibility, private readonly HostedCheckoutSessionVault $vault) {}
+        private readonly OrderAccessHolds $holds, private readonly OrderSettlementAuthority $settlement, private readonly BuyerCheckoutEligibility $eligibility, private readonly HostedCheckoutSessionVault $vault, private readonly AutomaticBuyerCheckoutPreparation $automatic) {}
 
     public function read(Organization $organization, User $buyer, int $orderId): ?BuyerCheckoutStatus
     {
@@ -38,11 +42,25 @@ final class FinanceBuyerCheckout implements BuyerCheckout
             return null;
         }
 
-        return DB::transaction(function () use ($organization, $buyer, $orderId): ?BuyerCheckoutStatus {
+        $canPrepare = false;
+        $status = DB::transaction(function () use ($organization, $buyer, $orderId, &$canPrepare): ?BuyerCheckoutStatus {
             $facts = $this->current($organization, $buyer, $orderId);
+            if ($facts === null) {
+                return null;
+            }
+            $canPrepare = $this->canPrepare($facts);
+            if ($canPrepare && $this->automaticPending($facts)) {
+                return new BuyerCheckoutStatus('preparing');
+            }
 
-            return $facts === null ? null : $this->status($facts);
+            return $this->status($facts);
         });
+
+        if ($status?->state === 'unavailable' && $canPrepare && $this->automatic->eligible($organization, $buyer, $orderId)) {
+            return new BuyerCheckoutStatus('awaiting_payment', canStart: true);
+        }
+
+        return $status;
     }
 
     public function start(Organization $organization, User $buyer, int $orderId): ?BuyerCheckoutStatus
@@ -51,33 +69,114 @@ final class FinanceBuyerCheckout implements BuyerCheckout
             return null;
         }
 
-        return DB::transaction(function () use ($organization, $buyer, $orderId): ?BuyerCheckoutStatus {
+        $canPrepare = false;
+        $status = DB::transaction(function () use ($organization, $buyer, $orderId, &$canPrepare): ?BuyerCheckoutStatus {
             $facts = $this->current($organization, $buyer, $orderId);
-            if ($facts === null || $facts->billing === null) {
+            if ($facts === null) {
+                return null;
+            }
+            if ($facts->billing === null) {
+                $canPrepare = $this->canPrepare($facts);
+
                 return null;
             }
             $candidate = $this->eligibility->candidate($facts);
             if ($candidate === null || ! $this->eligibility->canRequest($candidate)) {
                 return null;
             }
-            $r = $candidate->reservation;
-            $request = HostedCheckoutBuyerRequest::query()->where('organization_id', $r->organization_id)->where('reservation_id', $r->id)->lockForUpdate()->first();
+
+            return $this->enqueueReservation($facts, $candidate);
+        });
+        if ($status !== null) {
+            return $status;
+        }
+        if (! $canPrepare || ! $this->automatic->eligible($organization, $buyer, $orderId)) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($organization, $buyer, $orderId): ?BuyerCheckoutStatus {
+            $facts = $this->current($organization, $buyer, $orderId);
+            if ($facts === null || ! $this->canPrepare($facts)) {
+                return null;
+            }
+            $request = AutomaticBuyerCheckoutRequest::query()->where('organization_id', $organization->id)->where('order_id', $orderId)->lockForUpdate()->first();
             if ($request !== null && ($request->buyer_user_id !== $buyer->id || $request->state === 'finished')) {
                 return null;
             }
             if ($request === null) {
-                $request = HostedCheckoutBuyerRequest::create(['organization_id' => $r->organization_id, 'reservation_id' => $r->id, 'buyer_user_id' => $buyer->id,
-                    'generation' => 1, 'state' => 'queued', 'requested_at' => now(), 'queued_at' => now()]);
-            } elseif (self::pending($request)) {
-                return new BuyerCheckoutStatus('preparing', $facts->billing->verifiedReceived, $facts->billing->remaining);
+                $request = AutomaticBuyerCheckoutRequest::create(['organization_id' => $organization->id, 'order_id' => $orderId, 'buyer_user_id' => $buyer->id,
+                    'generation' => 1, 'state' => 'queued', 'queued_at' => now()]);
+            } elseif ($this->automaticPending($facts)) {
+                return new BuyerCheckoutStatus('preparing');
             } else {
                 $request->forceFill(['generation' => $request->generation + 1, 'state' => 'queued', 'queued_at' => now()])->save();
             }
-            // Same DB connection and open transaction. A queue failure rolls back the durable request.
-            Queue::connection('commerce_checkout_database')->pushOn('commerce-checkout', new RunBuyerHostedCheckout($request->id, $request->generation));
+            Queue::connection('commerce_checkout_database')->pushOn('commerce-checkout', new RunAutomaticBuyerCheckout($request->id, $request->generation));
 
-            return new BuyerCheckoutStatus('preparing', $facts->billing->verifiedReceived, $facts->billing->remaining);
+            return new BuyerCheckoutStatus('preparing');
         });
+    }
+
+    private function canPrepare(BuyerCheckoutFacts $facts): bool
+    {
+        return BuyerCheckoutGate::enabled() && $facts->order->origin === 'digital' && $facts->billing === null
+            && $facts->holds !== null && $facts->holds->activeCount === 0 && $facts->holds->lineId === $facts->order->lineId && $facts->holds->revision >= 0
+            && $this->eligibility->browserAvailable($facts->order->currency);
+    }
+
+    private function automaticPending(BuyerCheckoutFacts $facts): bool
+    {
+        return AutomaticBuyerCheckoutRequest::query()->where('organization_id', $facts->order->organizationId)->where('order_id', $facts->order->orderId)
+            ->where('buyer_user_id', $facts->witness->buyerUserId)->where('state', 'queued')->where('queued_at', '>', now()->subSeconds(self::RETRY_AFTER_SECONDS))->exists();
+    }
+
+    /** Internal worker handoff: exact current buyer and prepared reservation, never a second charge. */
+    public function handoffAutomatic(Organization $organization, User $buyer, AutomaticBuyerCheckoutRequest $request, int $reservationId): bool
+    {
+        if (! BuyerCheckoutGate::enabled()) {
+            return false;
+        }
+
+        return DB::transaction(function () use ($organization, $buyer, $request, $reservationId): bool {
+            $facts = $this->current($organization, $buyer, $request->order_id);
+            $current = AutomaticBuyerCheckoutRequest::query()->where('organization_id', $organization->id)->whereKey($request->id)
+                ->where('generation', $request->generation)->where('state', 'queued')->where('buyer_user_id', $buyer->id)->lockForUpdate()->first();
+            $candidate = $facts === null ? null : $this->eligibility->candidate($facts);
+            if ($current === null || $facts === null || $candidate === null || $candidate->reservation->id !== $reservationId || ! $this->eligibility->canRequest($candidate)) {
+                return false;
+            }
+            if ($this->enqueueReservation($facts, $candidate) === null) {
+                return false;
+            }
+            $current->forceFill(['state' => 'finished'])->save();
+
+            return true;
+        });
+    }
+
+    private function enqueueReservation(BuyerCheckoutFacts $facts, BuyerCheckoutCandidate $candidate): ?BuyerCheckoutStatus
+    {
+        $r = $candidate->reservation;
+        $billing = $facts->billing;
+        if ($billing === null) {
+            return null;
+        }
+        $buyerId = $facts->witness->buyerUserId;
+        $request = HostedCheckoutBuyerRequest::query()->where('organization_id', $r->organization_id)->where('reservation_id', $r->id)->lockForUpdate()->first();
+        if ($request !== null && ($request->buyer_user_id !== $buyerId || $request->state === 'finished')) {
+            return null;
+        }
+        if ($request === null) {
+            $request = HostedCheckoutBuyerRequest::create(['organization_id' => $r->organization_id, 'reservation_id' => $r->id, 'buyer_user_id' => $buyerId,
+                'generation' => 1, 'state' => 'queued', 'requested_at' => now(), 'queued_at' => now()]);
+        } elseif (self::pending($request)) {
+            return new BuyerCheckoutStatus('preparing', $billing->verifiedReceived, $billing->remaining);
+        } else {
+            $request->forceFill(['generation' => $request->generation + 1, 'state' => 'queued', 'queued_at' => now()])->save();
+        }
+        Queue::connection('commerce_checkout_database')->pushOn('commerce-checkout', new RunBuyerHostedCheckout($request->id, $request->generation));
+
+        return new BuyerCheckoutStatus('preparing', $billing->verifiedReceived, $billing->remaining);
     }
 
     public function redirect(Organization $organization, User $buyer, int $orderId): ?BuyerCheckoutDestination
