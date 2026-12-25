@@ -2,6 +2,7 @@
 
 namespace Modules\Media\Http\Controllers;
 
+use App\Contracts\Media\PlayableMedia;
 use App\Models\Organization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,10 +59,11 @@ final class LibraryController
     public function upload(Request $request, UploadMediaVersion $action, MediaLibrary $library): RedirectResponse
     {
         Gate::authorize('createFolder', $library);
+        $learningMime = $library->code === 'learning' && $library->visibility === 'private' ? ','.implode(',', array_keys(PlayableMedia::TYPES)) : '';
         $request->validate([
             'folder_id' => ['required', 'integer', 'min:1'], 'internal' => ['sometimes', 'boolean'],
             'title' => ['required', 'string', 'max:240'],
-            'file' => ['required', 'file', 'max:51200', 'mimetypes:application/pdf,image/jpeg,image/png,image/webp,image/svg+xml,text/plain,text/csv,application/zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+            'file' => ['required', 'file', 'max:51200', 'mimetypes:application/pdf,image/jpeg,image/png,image/webp,image/svg+xml,text/plain,text/csv,application/zip,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation'.$learningMime],
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 

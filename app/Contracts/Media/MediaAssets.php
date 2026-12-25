@@ -38,4 +38,7 @@ interface MediaAssets
     public function availableForClient(int $organizationId, int $projectId, int $assetId): bool;
 
     public function download(int $organizationId, int $assetId): Response;
+
+    /** Private original, browser-safe MIME only. Caller must authorize the specific asset. */
+    public function playback(int $organizationId, int $assetId, ?string $range): Response;
 }

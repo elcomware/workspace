@@ -4,6 +4,7 @@ namespace Modules\Media\Services\Contracts;
 
 use App\Contracts\Media\MediaAsset;
 use App\Contracts\Media\MediaAssets;
+use App\Contracts\Media\PlayableMedia;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Modules\Media\Models\Asset;
@@ -115,5 +116,67 @@ final class AssetDirectory implements MediaAssets
         abort_unless($disk->exists($asset->object_key), 404);
 
         return $disk->download($asset->object_key, $asset->original_name, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    public function playback(int $organizationId, int $assetId, ?string $range): Response
+    {
+        $asset = Asset::query()->where('organization_id', $organizationId)->where('scan_status', 'clean')->findOrFail($assetId);
+        $mime = strtolower($asset->media_type);
+        $diskName = app(MediaStorage::class)->normalizeDisk($asset->disk);
+        // Only the configured private local disk supports verified random reads here.
+        abort_unless($diskName === MediaStorage::PRIVATE_DISK && PlayableMedia::kind($mime) !== null, 404);
+        $disk = Storage::disk($diskName);
+        abort_unless($disk->exists($asset->object_key), 404);
+        $path = $disk->path($asset->object_key);
+        $length = $disk->size($asset->object_key);
+        abort_unless($length > 0 && $length === $asset->bytes, 404);
+        $actualMime = (new \finfo(FILEINFO_MIME_TYPE))->file($path);
+        abort_unless(is_string($actualMime) && PlayableMedia::kind($actualMime) === PlayableMedia::kind($mime) && ($actualMime === $mime || in_array($actualMime, ['audio/wav', 'audio/x-wav'], true) && in_array($mime, ['audio/wav', 'audio/x-wav'], true)), 404);
+        $headers = ['Content-Type' => $mime, 'Content-Disposition' => 'inline', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'Accept-Ranges' => 'bytes'];
+        $start = 0;
+        $end = $length - 1;
+        if ($range !== null) {
+            if (! preg_match('/^bytes=([0-9]{0,19})-([0-9]{0,19})$/D', $range, $matches) || ($matches[1] === '' && $matches[2] === '')) {
+                return response('', 416, $headers + ['Content-Range' => 'bytes */'.$length]);
+            }
+            if ($matches[1] === '') {
+                $suffix = (int) $matches[2];
+                if ($suffix <= 0) {
+                    return response('', 416, $headers + ['Content-Range' => 'bytes */'.$length]);
+                }
+                $start = max(0, $length - $suffix);
+            } else {
+                $start = (int) $matches[1];
+                $end = $matches[2] === '' ? $end : min($end, (int) $matches[2]);
+            }
+            if ($start >= $length || $start > $end) {
+                return response('', 416, $headers + ['Content-Range' => 'bytes */'.$length]);
+            }
+            $headers['Content-Range'] = "bytes {$start}-{$end}/{$length}";
+        }
+        $remaining = $end - $start + 1;
+        $headers['Content-Length'] = (string) $remaining;
+
+        return response()->stream(function () use ($path, $start, $remaining): void {
+            $file = fopen($path, 'rb');
+            if ($file === false) {
+                return;
+            }
+            try {
+                if (fseek($file, $start) !== 0) {
+                    return;
+                }
+                while ($remaining > 0 && ! feof($file) && ! connection_aborted()) {
+                    $chunk = fread($file, min($remaining, 64 * 1024));
+                    if ($chunk === false || $chunk === '') {
+                        break;
+                    }
+                    echo $chunk;
+                    $remaining -= strlen($chunk);
+                }
+            } finally {
+                fclose($file);
+            }
+        }, $range === null ? 200 : 206, $headers);
     }
 }

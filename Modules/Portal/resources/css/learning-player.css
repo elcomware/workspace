@@ -184,3 +184,185 @@
     width: 6.5rem;
     flex-shrink: 0;
 }
+/* Reference 11: a real lesson canvas and a compact, independent resource rail. */
+.client-lesson-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 0.55fr);
+    align-items: start;
+    gap: 0.65rem;
+    min-width: 0;
+}
+.client-lesson-body,
+.client-lesson-rail {
+    min-width: 0;
+}
+.client-lesson-body {
+    gap: 0.55rem;
+    padding: 0.7rem;
+}
+.client-lesson-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+.client-lesson-heading h1 {
+    font-size: var(--fs-xl);
+    font-weight: 680;
+    margin: 0;
+}
+.client-lesson-status {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--success);
+    font-size: var(--fs-xs);
+}
+.client-lesson-objectives {
+    display: flex;
+    align-items: start;
+    gap: 0.6rem;
+    background: color-mix(in srgb, var(--warning) 7%, var(--surface));
+    margin: 0;
+}
+.client-lesson-objectives ul {
+    margin: 0;
+    padding-inline-start: 1.1rem;
+}
+.client-lesson-body h3 {
+    margin: 0 0 0.3rem;
+    font-size: var(--fs-md);
+    font-weight: 650;
+}
+.client-lesson-media {
+    display: grid;
+    gap: 0.4rem;
+    min-width: 0;
+}
+.client-lesson-media video,
+.client-lesson-media audio {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    border-radius: var(--r-sm);
+}
+.client-lesson-media video {
+    background: var(--ink);
+    aspect-ratio: 16/9;
+    object-fit: contain;
+}
+.client-lesson-media details {
+    padding: 0.4rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+}
+.client-lesson-media details summary {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    cursor: pointer;
+}
+.client-lesson-media details p {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.client-lesson-action {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.45rem;
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-sm);
+    color: var(--ink);
+    text-decoration: none;
+}
+.client-lesson-action strong {
+    flex: 1;
+}
+.client-lesson-action > span:last-child {
+    display: flex;
+    align-items: center;
+    color: var(--quiet);
+    gap: 0.25rem;
+    font-size: var(--fs-xs);
+}
+.client-lesson-footer {
+    border-top: 1px solid var(--rule);
+}
+.client-lesson-rail {
+    display: grid;
+    gap: 0.65rem;
+}
+.client-lesson-rail .v-panel {
+    padding: 0.5rem;
+    gap: 0;
+}
+.client-lesson-rail-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: var(--fs-md);
+}
+.client-lesson-rail-title svg {
+    color: var(--info);
+}
+.client-lesson-resource-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.4rem;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--rule);
+}
+.client-lesson-resource-row:last-child {
+    border-bottom: 0;
+}
+.client-lesson-resource-row > span:nth-child(2) {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: var(--fs-sm);
+}
+.client-lesson-resource-row small {
+    color: var(--quiet);
+}
+.client-lesson-top-progress {
+    min-width: 9rem;
+}
+@media (max-width: 1150px) {
+    .client-lesson-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.client-course-workspace .client-learning-title h1 {
+    font-size: var(--fs-md);
+    font-weight: 650;
+}
+.client-course-workspace .client-learning-course-cover {
+    width: 3.3rem;
+}
+.client-course-workspace .client-learning-title {
+    padding: 0.35rem 0.55rem;
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-sm);
+}
+.client-course-workspace .client-lesson-heading h1 {
+    font-size: var(--fs-xl);
+    font-weight: 690;
+}
+.client-course-workspace .kit-tree-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.client-course-workspace .kit-tree-row {
+    padding-inline-start: calc(0.25rem + var(--kit-depth) * 0.6rem);
+}
+.client-course-workspace .client-learning-title h1 a {
+    color: var(--ink);
+    text-decoration: none;
+}
+.client-course-workspace .client-learning-title h1 a:hover {
+    text-decoration: underline;
+}
