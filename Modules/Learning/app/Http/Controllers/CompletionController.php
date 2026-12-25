@@ -20,6 +20,7 @@ use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\CredentialDirectory;
+use Modules\Learning\Services\LearningTranscript;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class CompletionController
@@ -35,6 +36,25 @@ final readonly class CompletionController
         $record = LearningCompletionRecord::query()->where('organization_id', $organization->id)->where('grant_id', $row->id)->first();
         $response = Inertia::render('learning/completion', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name], 'grant' => ['id' => $row->id, 'learner' => $learner->name, 'offeringId' => $offering->id, 'course' => $offering->title], 'completion' => $evidence->evaluate($row), 'record' => $record === null ? null : ['reference' => $record->reference, 'recordedAt' => $record->recorded_at->toIso8601String(), 'evidence' => $record->evidence, 'reviewNeeded' => $evidence->reviewNeeded($record)], 'credentials' => $record === null ? [] : $credentials->forRecord($record)])->toResponse($request);
         $response->headers->set('Cache-Control', 'private, no-store');
+
+        return $response;
+    }
+
+    public function transcript(Request $request, Organization $organization, string $grant, LearningTranscript $transcripts): Response
+    {
+        $this->actor($request, $organization);
+        $row = LearningGrant::query()->where('organization_id', $organization->id)->whereKey((int) $grant)->firstOrFail();
+        $report = $transcripts->report($row, max(1, min(1000, $request->integer('page', 1))));
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex', 'Referrer-Policy' => 'no-referrer'];
+        if ($request->expectsJson()) {
+            return response()->json($report)->withHeaders($headers);
+        }
+        if ($request->boolean('print')) {
+            return response()->view('learning-transcript-print', ['transcript' => $report])->withHeaders($headers);
+        }
+
+        $response = Inertia::render('learning/transcript', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name], 'transcript' => $report])->toResponse($request);
+        $response->headers->add($headers);
 
         return $response;
     }

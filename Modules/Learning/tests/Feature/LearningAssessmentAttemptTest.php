@@ -169,6 +169,8 @@ final class LearningAssessmentAttemptTest extends TestCase
         /* Result was marked by the assigned facilitator and remains unreleased. */
         expect($marked->score)->toBe(9000)->and($marked->passed)->toBeTrue()->and($marked->released_at)->toBeNull();
         $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->missing('assessment.attempt.score'));
+        $transcriptPath = '/portal/learning/'.$grant->id.'/transcript';
+        $this->getJson($transcriptPath)->assertOk()->assertJsonPath('rows.1.score', null)->assertJsonPath('rows.1.status', 'pending')->assertJsonMissingPath('rows.0.answers');
         app(LearningPlayer::class)->complete($learner, $grant->id, $node->id, 'fr');
         $completion = app(CompletionEvidence::class);
         expect($completion->evaluate($grant)['eligible'])->toBeFalse();
@@ -206,7 +208,9 @@ final class LearningAssessmentAttemptTest extends TestCase
 
         $recordPath = '/portal/learning/records/'.$award->id;
         $this->get($recordPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-record')->where('record.evidence.assessments.0.score', 9000)->where('record.reviewNeeded', false));
-        $this->actingAs($otherLearner)->get($recordPath)->assertNotFound();
+        $this->getJson($transcriptPath)->assertOk()->assertJsonPath('rows.1.score', 9000)->assertJsonPath('rows.1.status', 'passed');
+        $this->actingAs($otherLearner)->getJson($transcriptPath)->assertNotFound();
+        $this->get($recordPath)->assertNotFound();
         $this->actingAs($learner);
 
         $correction = app(CorrectLearningGrade::class);
@@ -215,6 +219,7 @@ final class LearningAssessmentAttemptTest extends TestCase
         expect(fn () => $corrected->update(['score' => 5000]))->toThrow(LogicException::class);
         expect(fn () => $corrected->delete())->toThrow(LogicException::class);
         expect($attempt->fresh()->score)->toBe(9000)->and($attempt->fresh()->feedback)->toBe('Good evidence');
+        $this->getJson($transcriptPath)->assertOk()->assertJsonPath('rows.1.score', 8000)->assertJsonPath('rows.1.revision', 1)->assertJsonMissingPath('rows.0.reason');
         $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 8000)->where('assessment.attempt.feedback', 'Revised feedback')->where('assessment.attempt.gradeRevision', 1)->missing('assessment.attempt.correctionReason'));
         expect(fn () => $correction->handle($org, $actor, $attempt->id, 0, ['essay' => ['reason' => 10000]], 'Stale', 'Stale correction'))->toThrow(ValidationException::class);
         $this->actingAs($owner)->get("/work/{$org->slug}/learning/marking?attempt=".$attempt->id)->assertOk()->assertInertia(fn (Assert $page) => $page->where('selected.score', 8000)->where('selected.gradeRevision', 1)->where('selected.corrections.0.reason', 'Rubric moderation'));
@@ -249,6 +254,12 @@ final class LearningAssessmentAttemptTest extends TestCase
         expect(fn () => $start->handle($learner, $grant->id, $version->id, 'en'))->toThrow(ValidationException::class);
         app(ChangeLearningGrant::class)->handle($org, $actor, $grant->id, 'suspend', 'Synthetic access suspension');
         $this->get($recordPath)->assertOk();
+        $this->getJson($transcriptPath)->assertOk()->assertJsonPath('total', 3)->assertJsonPath('rows.1.score', 9000)->assertJsonPath('rows.2.score', null);
+        $this->get($transcriptPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-transcript')->where('transcript.total', 3));
+        $staffTranscript = "/work/{$org->slug}/learning/completions/".$grant->id.'/transcript';
+        $this->actingAs($owner)->get($staffTranscript)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/transcript')->where('transcript.total', 3));
+        $this->actingAs($facilitator)->get($staffTranscript)->assertForbidden();
+        $this->actingAs($learner)->get($transcriptPath.'?print=1')->assertOk()->assertSee('Transcript')->assertDontSee('Good evidence')->assertDontSee('Rubric moderation')->assertHeader('Cache-Control', 'no-store, private');
         $this->get($pdfPath)->assertOk();
         $this->get('/portal/learning/'.$grant->id)->assertNotFound();
         $this->get('/portal/learning')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.rows.0.completionRecordId', $award->id)->where('learning.rows.0.grantId', null));

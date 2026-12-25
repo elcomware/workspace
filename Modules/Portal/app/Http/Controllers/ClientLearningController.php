@@ -34,6 +34,21 @@ final readonly class ClientLearningController
         return $this->render($request, $user, $landing, 'portal/learning-course', ['course' => $course]);
     }
 
+    public function transcript(Request $request, string $grant, ClientLearning $learning, ClientLanding $landing): Response
+    {
+        $user = $this->user($request);
+        $row = $learning->transcript($user, (int) $grant, max(1, min(1000, $request->integer('page', 1))));
+        abort_if($row === null, 404);
+        if ($request->expectsJson()) {
+            return response()->json($row)->withHeaders(self::HEADERS);
+        }
+        if ($request->boolean('print')) {
+            return response()->view('learning-transcript-print', ['transcript' => $row])->withHeaders(self::HEADERS);
+        }
+
+        return $this->render($request, $user, $landing, 'portal/learning-transcript', ['transcript' => $row]);
+    }
+
     public function record(Request $request, string $record, ClientLearning $learning, ClientLanding $landing): Response
     {
         $user = $this->user($request);
