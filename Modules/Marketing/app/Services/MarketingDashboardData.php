@@ -5,6 +5,7 @@ namespace Modules\Marketing\Services;
 use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\MemberDirectory;
 use App\Contracts\Delivery\ProjectPortfolio;
+use App\Contracts\Media\MediaSlots;
 use App\Contracts\Publishing\ContentItem;
 use App\Contracts\Publishing\SiteContent;
 use App\Contracts\Sales\CampaignAttribution;
@@ -23,6 +24,7 @@ final class MarketingDashboardData
         private readonly SiteContent $siteContent,
         private readonly PageEnquiryAttribution $pageAttribution,
         private readonly ProjectPortfolio $portfolio,
+        private readonly MediaSlots $mediaSlots,
     ) {}
 
     /** @return array<string, mixed> */
@@ -103,6 +105,27 @@ final class MarketingDashboardData
             ];
         }
 
+        $locale = app()->getLocale();
+        $slots = $this->mediaSlots->all($organization->id);
+        $articles = array_map(static function (ContentItem $item) use ($locale, $slots): array {
+            $key = $item->publishedImageKeyFor($locale);
+            $slot = $key !== null ? ($slots[$key] ?? null) : null;
+            $thumbnail = $slot !== null && str_starts_with($slot->type, 'image/')
+                ? ($slot->preview ?? ($slot->variants[array_key_first($slot->variants)] ?? $slot->url))
+                : null;
+
+            return [
+                'id' => $item->id,
+                'kind' => $item->kind,
+                'title' => $item->titleFor($locale),
+                'summary' => $item->summaryFor($locale),
+                'published' => $item->published,
+                'updated' => $item->updatedAt,
+                'path' => $item->publicPath,
+                'thumbnail' => $thumbnail,
+            ];
+        }, array_values(array_filter($this->siteContent->contentItems($organization->id), static fn (ContentItem $item): bool => $item->kind === 'article')));
+
         return [
             'organization' => [
                 'id' => $organization->id,
@@ -111,15 +134,8 @@ final class MarketingDashboardData
                 'currency' => $organization->currency,
             ],
             'campaigns' => $rows,
-            'articles' => array_map(static fn (ContentItem $c): array => [
-                'id' => $c->id,
-                'kind' => $c->kind,
-                'title' => $c->titleFor('en'),
-                'summary' => $c->summaryFor('en'),
-                'published' => $c->published,
-                'updated' => $c->updatedAt,
-                'path' => $c->publicPath,
-            ], array_values(array_filter($this->siteContent->contentItems($organization->id), static fn (ContentItem $item): bool => $item->kind === 'article'))),
+            'articles' => $articles,
+            'today' => $today,
             'members' => $members,
             'stats' => [
                 'active_campaigns' => $activeCount,
