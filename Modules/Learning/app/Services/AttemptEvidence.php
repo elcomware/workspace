@@ -17,13 +17,13 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class AttemptEvidence
 {
-    private const MAX_BYTES = 8 * 1024 * 1024;
+    private const MAX_BYTES = PrivateLearningArtifacts::EVIDENCE_MAX_BYTES;
 
     private const MAX_ATTEMPT_BYTES = 80 * 1024 * 1024;
 
     private const TYPES = ['application/pdf' => 'pdf', 'image/png' => 'png', 'image/jpeg' => 'jpg'];
 
-    public function __construct(private LearnerAccess $access) {}
+    public function __construct(private LearnerAccess $access, private PrivateLearningArtifacts $artifacts) {}
 
     /** @return array<string,mixed>|null */
     public function upload(User $user, int $grantId, int $versionId, int $attemptId, string $question, UploadedFile $file): ?array
@@ -62,7 +62,7 @@ final readonly class AttemptEvidence
                 $query = LearningAttemptEvidence::query()->where('organization_id', $grant->organization_id)->where('attempt_id', $attemptId);
                 $existing = (clone $query)->where('question_key', $question)->where('checksum', $checksum)->first();
                 if ($existing !== null) {
-                    if (! Storage::disk('local')->exists($existing->storage_key)) {
+                    if ($this->artifacts->evidence($existing)['status'] !== 'valid') {
                         $this->invalid();
                     }
 
@@ -106,7 +106,7 @@ final readonly class AttemptEvidence
      * @param  array<string,mixed>  $definition
      * @param  array<string,mixed>  $answers
      */
-    public function verify(LearningAttempt $attempt, array $definition, array $answers): void
+    public function verify(LearningAttempt $attempt, array $definition, array $answers, bool $checkBytes = true): void
     {
         $expected = [];
         foreach ($definition['sections'] as $section) {
@@ -122,7 +122,7 @@ final readonly class AttemptEvidence
         $rows = LearningAttemptEvidence::query()->where('organization_id', $attempt->organization_id)->where('attempt_id', $attempt->id)->whereIn('public_key', array_values($expected))->get()->keyBy('public_key');
         foreach ($expected as $question => $key) {
             $row = $rows->get($key);
-            if ($row === null || $row->question_key !== $question || ! Storage::disk('local')->exists($row->storage_key)) {
+            if ($row === null || $row->question_key !== $question || ($checkBytes ? $this->artifacts->evidence($row)['status'] !== 'valid' : ! Storage::disk('local')->exists($row->storage_key))) {
                 $this->invalid();
             }
         }
@@ -152,11 +152,17 @@ final readonly class AttemptEvidence
     private function download(LearningAttempt $attempt, string $key, bool $submittedOnly): ?Response
     {
         $row = LearningAttemptEvidence::query()->where('organization_id', $attempt->organization_id)->where('attempt_id', $attempt->id)->where('public_key', $key)->first();
-        if ($row === null || ($submittedOnly && ($attempt->answers[$row->question_key] ?? null) !== $key) || ! Storage::disk('local')->exists($row->storage_key)) {
+        if ($row === null || ($submittedOnly && ($attempt->answers[$row->question_key] ?? null) !== $key)) {
+            return null;
+        }
+        $bytes = $this->artifacts->evidence($row, true)['bytes'];
+        if ($bytes === null) {
             return null;
         }
 
-        return Storage::disk('local')->download($row->storage_key, 'evidence-'.$row->public_key.'.'.self::TYPES[$row->mime], ['Content-Type' => 'application/octet-stream', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex']);
+        return response()->streamDownload(static function () use ($bytes): void {
+            echo $bytes;
+        }, 'evidence-'.$row->public_key.'.'.self::TYPES[$row->mime], ['Content-Type' => 'application/octet-stream', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff', 'X-Robots-Tag' => 'noindex']);
     }
 
     private function invalid(): never

@@ -34,7 +34,8 @@ final readonly class SaveLearningAttemptDraft
             }
             $version = LearningAssessmentVersion::query()->where('organization_id', $grant->organization_id)->whereKey($attempt->version_id)->firstOrFail();
             $answers = $this->scoring->answers($version->definition, $answers, true);
-            $this->evidence->verify($attempt, $version->definition, $answers);
+            // Draft autosave only checks scoped reference/existence; final submit hashes evidence.
+            $this->evidence->verify($attempt, $version->definition, $answers, checkBytes: false);
             $attempt->update(['draft_answers' => $answers, 'draft_revision' => $revision + 1]);
 
             return true;

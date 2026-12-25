@@ -15,7 +15,9 @@ export type Credential = {
         | 'valid'
         | 'review_required'
         | 'withdrawn'
-        | 'superseded';
+        | 'superseded'
+        | 'unavailable';
+    artifactAvailable?: boolean;
     verificationPath: string;
     reviewNeeded: boolean;
     issuedAt: string;
@@ -29,6 +31,7 @@ const states = {
     withdrawn: msg('Withdrawn'),
     superseded: msg('Superseded'),
     failed: msg('Certificate rendering failed'),
+    unavailable: msg('Certificate file unavailable'),
 };
 export function LearningCredentialCards({
     credentials,
@@ -95,17 +98,23 @@ export function LearningCredentialCards({
                     )}
                     {row.state === 'ready' && (
                         <div className="learning-evidence-row">
-                            <a
-                                className="learning-evidence-download"
-                                href={base + '/' + row.id}
-                            >
-                                <Download size={16} />
-                                {t(
-                                    row.status !== 'valid'
-                                        ? 'Download historical copy'
-                                        : 'Download certificate',
-                                )}
-                            </a>
+                            {row.artifactAvailable !== false ? (
+                                <a
+                                    className="learning-evidence-download"
+                                    href={base + '/' + row.id}
+                                >
+                                    <Download size={16} />
+                                    {t(
+                                        row.status !== 'valid'
+                                            ? 'Download historical copy'
+                                            : 'Download certificate',
+                                    )}
+                                </a>
+                            ) : (
+                                <small>
+                                    {t('Certificate file unavailable')}
+                                </small>
+                            )}
                             <a
                                 className="learning-evidence-download"
                                 href={row.verificationPath}
@@ -116,7 +125,8 @@ export function LearningCredentialCards({
                             </a>
                             {withdraw &&
                                 (row.status === 'valid' ||
-                                    row.status === 'review_required') && (
+                                    row.status === 'review_required' ||
+                                    row.status === 'unavailable') && (
                                     <Button
                                         size="sm"
                                         onClick={() => withdraw(row)}
