@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Workspace\Publishing;
 
+use App\Contracts\Media\MediaSlot;
+use App\Contracts\Media\MediaSlots;
 use App\Contracts\Publishing\ContentItem;
 use App\Contracts\Publishing\SiteContent;
 use App\Models\Membership;
@@ -54,17 +56,35 @@ final class PublishingSiteContentGroupingTest extends TestCase
         $this->assertSame('Summary Live FR', $a->summaryFor('fr'));
         $this->assertSame('Body Live EN', $a->bodyFor('en'));
         $this->assertSame('Body Live FR', $a->bodyFor('fr'));
+        $this->assertSame('site.image.identity', $a->publishedImageKeyFor('en'));
+        $this->assertSame('site.image.technology', $a->publishedImageKeyFor('fr'));
+        $this->assertSame('site.image.identity', $a->publishedImageKeyFor('pt'));
         $this->assertSame('/article-fr', $a->publicPath);
         $this->assertStringStartsWith('2026-05-06', $a->updatedAt);
         $b = $items->get($landing);
         $this->assertInstanceOf(ContentItem::class, $b);
         $this->assertFalse($b->published);
         $this->assertNull($b->publicPath);
+        $this->assertNull($b->publishedImageKeyFor('fr'));
         $this->assertSame('Newest landing', $b->titleFor('fr'));
         $this->assertSame('No versions', $items->get($empty)?->title);
         $this->assertFalse($items->has($decoy));
-        $dashboard = app(MarketingDashboardData::class)->forOrganization($org, $actor);
-        $this->assertSame([$article], array_column($dashboard['articles'], 'id'));
+        $slots = \Mockery::mock(MediaSlots::class);
+        $slots->shouldReceive('all')->once()->with($org->id)->andReturn([
+            'site.image.technology' => new MediaSlot('site.image.technology', '/public-technology.webp', 'image/webp'),
+            'site.image.console' => new MediaSlot('site.image.console', '/draft-decoy.webp', 'image/webp'),
+        ]);
+        $this->app->instance(MediaSlots::class, $slots);
+        $previousLocale = app()->getLocale();
+        app()->setLocale('fr');
+        try {
+            $dashboard = app(MarketingDashboardData::class)->forOrganization($org, $actor);
+            $this->assertSame([$article], array_column($dashboard['articles'], 'id'));
+            $this->assertSame('Live FR', $dashboard['articles'][0]['title']);
+            $this->assertSame('/public-technology.webp', $dashboard['articles'][0]['thumbnail']);
+        } finally {
+            app()->setLocale($previousLocale);
+        }
     }
 
     /** @return array{Organization, Membership, int, array<string,int>} */
@@ -96,6 +116,11 @@ final class PublishingSiteContentGroupingTest extends TestCase
 
     private function version(Organization $org, Membership $actor, int $route, int $revision, string $state, string $title, string $date): void
     {
-        DB::table('page_versions')->insert(['organization_id' => $org->id, 'route_id' => $route, 'revision' => $revision, 'status' => $state, 'author_id' => $actor->id, 'title' => $title, 'description' => 'Summary '.$title, 'fields' => json_encode(['body' => 'Body '.$title], JSON_THROW_ON_ERROR), 'updated_at' => $date]);
+        $image = match ($title) {
+            'Live EN' => 'identity',
+            'Live FR' => 'technology',
+            default => 'console',
+        };
+        DB::table('page_versions')->insert(['organization_id' => $org->id, 'route_id' => $route, 'revision' => $revision, 'status' => $state, 'author_id' => $actor->id, 'title' => $title, 'description' => 'Summary '.$title, 'fields' => json_encode(['body' => 'Body '.$title, 'image' => $image], JSON_THROW_ON_ERROR), 'updated_at' => $date]);
     }
 }

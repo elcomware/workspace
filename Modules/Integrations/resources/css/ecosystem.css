@@ -1018,3 +1018,21 @@ html
         gap: 0.25rem;
     }
 }
+
+/* The public locale chooser replaces one shortcut without changing the map grid. */
+.eco-map .eco-map-links .eco-website-locale {
+    min-block-size: 3rem;
+    font-size: var(--fs-lg);
+}
+.eco-map .eco-website-empty {
+    display: grid;
+    place-items: center;
+    text-align: center;
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+}
+@container eco (max-width: 720px) {
+    .eco-map .eco-map-links .eco-website-locale {
+        font-size: var(--fs-md);
+    }
+}

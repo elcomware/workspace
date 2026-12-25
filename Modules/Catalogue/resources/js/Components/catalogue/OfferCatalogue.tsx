@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
     ChevronLeft,
     ChevronRight,
@@ -152,6 +152,34 @@ export function OfferCatalogue({
     const page = Math.max(1, Math.min(requestedPage, pages));
     const start = (page - 1) * pageSize;
     const visible = filtered.slice(start, start + pageSize);
+    const persistBrowse = (next: {
+        search?: string;
+        status?: string;
+        grid?: boolean;
+        page?: number;
+        size?: number;
+    }) => {
+        const p = new URLSearchParams();
+        const q = next.search ?? search,
+            v = next.status ?? visibility,
+            g = next.grid ?? grid,
+            n = next.page ?? page,
+            size = next.size ?? pageSize;
+        if (q) p.set('q', q);
+        if (v !== 'all') p.set('status', v);
+        if (g) p.set('view', 'grid');
+        if (n !== 1) p.set('page', String(n));
+        if (size !== 9) p.set('perPage', String(size));
+        router.replace({
+            url: base + (p.size ? '?' + p.toString() : ''),
+            preserveState: true,
+            preserveScroll: true,
+        });
+    };
+    const changePage = (n: number) => {
+        setRequestedPage(n);
+        persistBrowse({ page: n });
+    };
     const href = (id: string) => {
         const p = new URLSearchParams({ open: id });
         if (search) p.set('q', search);
@@ -165,6 +193,7 @@ export function OfferCatalogue({
         setSearch('');
         setVisibility('all');
         setRequestedPage(1);
+        persistBrowse({ search: '', status: 'all', page: 1 });
     };
     const label = (entry: Entry) =>
         t(canManage ? 'Edit offer' : 'View') + ' ' + title(entry);
@@ -274,6 +303,7 @@ export function OfferCatalogue({
                             onChange={(v) => {
                                 setVisibility(v);
                                 setRequestedPage(1);
+                                persistBrowse({ status: v, page: 1 });
                             }}
                             options={[
                                 { value: 'all', label: t('All statuses') },
@@ -292,7 +322,10 @@ export function OfferCatalogue({
                                 size="sm"
                                 aria-label={t('List view')}
                                 aria-pressed={!grid}
-                                onClick={() => setGrid(false)}
+                                onClick={() => {
+                                    setGrid(false);
+                                    persistBrowse({ grid: false });
+                                }}
                             >
                                 <Rows3 size={17} />
                             </Button>
@@ -301,7 +334,10 @@ export function OfferCatalogue({
                                 size="sm"
                                 aria-label={t('Gallery view')}
                                 aria-pressed={grid}
-                                onClick={() => setGrid(true)}
+                                onClick={() => {
+                                    setGrid(true);
+                                    persistBrowse({ grid: true });
+                                }}
                             >
                                 <LayoutGrid size={17} />
                             </Button>
@@ -372,7 +408,12 @@ export function OfferCatalogue({
                                         </Link>
                                     </td>
                                     <td>
-                                        <span className="offer-group">
+                                        <span
+                                            className={
+                                                'offer-group ' +
+                                                entry.draft.service
+                                            }
+                                        >
                                             <OfferGlyph
                                                 content={entry.draft}
                                                 size={15}
@@ -423,6 +464,7 @@ export function OfferCatalogue({
                             onChange={(v) => {
                                 setPageSize(Number(v));
                                 setRequestedPage(1);
+                                persistBrowse({ size: Number(v), page: 1 });
                             }}
                             options={[9, 18, 36].map((n) => ({
                                 value: n,
@@ -434,7 +476,7 @@ export function OfferCatalogue({
                             size="sm"
                             aria-label={t('Previous page')}
                             disabled={page === 1}
-                            onClick={() => setRequestedPage(page - 1)}
+                            onClick={() => changePage(page - 1)}
                         >
                             <ChevronLeft size={16} />
                         </Button>
@@ -450,7 +492,7 @@ export function OfferCatalogue({
                                     aria-current={
                                         n === page ? 'page' : undefined
                                     }
-                                    onClick={() => setRequestedPage(n)}
+                                    onClick={() => changePage(n)}
                                 >
                                     {f.number(n)}
                                 </Button>
@@ -461,7 +503,7 @@ export function OfferCatalogue({
                             size="sm"
                             aria-label={t('Next page')}
                             disabled={page === pages}
-                            onClick={() => setRequestedPage(page + 1)}
+                            onClick={() => changePage(page + 1)}
                         >
                             <ChevronRight size={16} />
                         </Button>

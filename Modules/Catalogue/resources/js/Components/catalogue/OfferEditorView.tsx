@@ -384,27 +384,47 @@ export function OfferEditorView({
                                         )}
                                     </small>
                                 </label>
+                                <details className="offer-icons">
+                                    <summary>
+                                        <Glyph name={draft.icon} size={20} />
+                                        {t('Content icon')}
+                                    </summary>
+                                    <div
+                                        role="group"
+                                        aria-label={t('Select an icon')}
+                                    >
+                                        {Object.keys(icons).map((icon) => (
+                                            <Button
+                                                key={icon}
+                                                variant={
+                                                    draft.icon === icon
+                                                        ? 'secondary'
+                                                        : 'ghost'
+                                                }
+                                                size="sm"
+                                                disabled={disabled}
+                                                aria-label={t(
+                                                    'Use icon :name',
+                                                    { name: icon },
+                                                )}
+                                                title={icon}
+                                                aria-pressed={
+                                                    draft.icon === icon
+                                                }
+                                                onClick={() =>
+                                                    change({ ...draft, icon })
+                                                }
+                                            >
+                                                <Glyph name={icon} size={20} />
+                                            </Button>
+                                        ))}
+                                    </div>
+                                </details>
                                 <label>
-                                    <Glyph name={draft.icon} size={18} />
-                                    {t('Content icon')}
-                                    <Combobox
-                                        label={t('Content icon')}
-                                        value={draft.icon || 'compass'}
-                                        options={Object.keys(icons).map(
-                                            (value) => ({
-                                                value,
-                                                label: value,
-                                            }),
-                                        )}
-                                        onChange={(icon) =>
-                                            change({ ...draft, icon })
-                                        }
-                                        disabled={disabled}
-                                    />
-                                </label>
-                                <label>
-                                    <Image size={16} />
-                                    {t('Cover image')}
+                                    <span className="offer-inline-label">
+                                        <Image size={16} />
+                                        {t('Cover image')}
+                                    </span>
                                     <span className="offer-cover-picker">
                                         <OfferCover content={draft} />
                                         <Combobox

@@ -549,3 +549,76 @@
         height: 170px;
     }
 }
+
+.ws-root .offer-panel .v-panel-head.v-card-heading {
+    padding: 3px 5px;
+}
+.offer-panel .v-panel-head h2,
+.offer-field-scope h3,
+.offer-preview-title h3 {
+    margin: 0;
+}
+.offer-field-scope h3 {
+    font-size: var(--fs-sm);
+    line-height: 1.25;
+    padding: 6px 8px;
+}
+.offer-field-scope h3.before,
+.offer-scope-preview.before {
+    --scope-tone: var(--info);
+}
+.offer-preview-title p,
+.offer-scope-preview p {
+    margin: 4px 0 0;
+}
+.offer-card-bottom {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+}
+.offer-card-bottom > svg {
+    margin: 0;
+    justify-self: end;
+}
+.offer-group {
+    --offer-tone: var(--warning);
+    background: color-mix(in srgb, var(--offer-tone) 8%, var(--surface));
+    border-radius: var(--r-xs);
+    padding: 2px 5px 2px 2px;
+}
+.offer-group.identity {
+    --offer-tone: var(--ws-marketing);
+}
+.offer-group.technology {
+    --offer-tone: var(--ws-delivery);
+}
+.offer-status.is-live:not(:has(svg))::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: var(--r-pill);
+    background: currentColor;
+}
+.offer-inline-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.offer-icons {
+    min-width: 0;
+}
+.offer-icons summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    cursor: pointer;
+    border-radius: var(--r-xs);
+    box-shadow: var(--cut-frame);
+    padding: 7px 9px;
+}
+.offer-icons > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: 5px 0;
+}
