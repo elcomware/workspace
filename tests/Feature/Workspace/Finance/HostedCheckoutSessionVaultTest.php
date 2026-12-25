@@ -15,12 +15,13 @@ use Modules\Finance\Models\HostedCheckoutReservation;
 use Modules\Finance\Models\HostedCheckoutSession;
 use Modules\Finance\Services\CheckoutLookupKey;
 use Modules\Finance\Services\HostedCheckoutSessionVault;
+use Tests\Support\Commerce\HostedCheckoutResolverFixture;
 use Tests\Support\Commerce\OrderBillingFixture;
 use Tests\TestCase;
 
 final class HostedCheckoutSessionVaultTest extends TestCase
 {
-    use OrderBillingFixture, RefreshDatabase;
+    use HostedCheckoutResolverFixture, OrderBillingFixture, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -45,18 +46,29 @@ final class HostedCheckoutSessionVaultTest extends TestCase
         [$org, $actor, $order, $invoice, $reviewer] = $this->fixture($slug);
         $this->freezeReviewedFixture($org, $actor, $order, $invoice, $reviewer);
         app(LinkAcceptedOrderInvoice::class)->handle($org, $actor, $order->orderId, $invoice->id);
-        $this->mock(HostedCheckout::class, function ($mock) use ($context): void {
+        $this->useHostedCheckout($this->mock(HostedCheckout::class, function ($mock) use ($context): void {
             $mock->shouldReceive('contextForCurrency')->with('XOF')->andReturn($context);
             $mock->shouldNotReceive('create', 'confirm', 'notificationIdentity');
-        });
+        }));
         $reservation = app(ReserveHostedCheckout::class)->handle($org, $actor, $order->orderId);
         if ($dispatching) {
-            // Synthetic test-only state: there is deliberately no real dispatch claim or provider request in production code.
+            // Synthetic test-only claim isolates storage tests from the actual guarded claim action.
+            DB::table('hosted_checkout_dispatch_claims')->insert(['organization_id' => $org->id, 'reservation_id' => $reservation->id,
+                'buyer_user_id' => null, 'buyer_origin' => 'fixed_request', 'proof_kind' => 'fixed_binding', 'proof_reference' => '1',
+                'order_line_id' => $order->lineId, 'hold_revision' => 0, 'claimed_at' => now()]);
             DB::table('hosted_checkout_reservations')->where('id', $reservation->id)->update(['state' => 'dispatching']);
             $reservation->refresh();
         }
 
         return [$org, $reservation];
+    }
+
+    private function prepareKeyWitness(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Exact session persistence requires PostgreSQL.');
+        }
+        expect(DB::transaction(fn () => app(HostedCheckoutSessionVault::class)->prepareLookupWitness()))->toBeTrue();
     }
 
     private function syntheticSession(string $token = 'synthetic-external-token-one', ?string $url = null, string $merchant = 'synthetic-merchant', string $mode = 'sandbox'): CheckoutSession
@@ -103,9 +115,10 @@ final class HostedCheckoutSessionVaultTest extends TestCase
 
     public function test_exact_session_is_encrypted_and_only_minimal_locator_is_replayed(): void
     {
-        [$org, $reservation] = $this->reservation('vault-exact');
         $key = $this->key();
         config(['finance-hosted-checkout.lookup_key' => $key]);
+        $this->prepareKeyWitness();
+        [$org, $reservation] = $this->reservation('vault-exact');
         $session = $this->syntheticSession();
         $vault = app(HostedCheckoutSessionVault::class);
         $first = $vault->attach($org->id, $reservation->id, $session);
@@ -135,9 +148,10 @@ final class HostedCheckoutSessionVaultTest extends TestCase
 
     public function test_changed_lookup_key_fails_closed_for_existing_and_new_slots(): void
     {
-        [$org, $reservation] = $this->reservation('vault-key-original');
         $originalKey = $this->key();
         config(['finance-hosted-checkout.lookup_key' => $originalKey]);
+        $this->prepareKeyWitness();
+        [$org, $reservation] = $this->reservation('vault-key-original');
         $vault = app(HostedCheckoutSessionVault::class);
         $session = $this->syntheticSession();
         $first = $vault->attach($org->id, $reservation->id, $session);
@@ -161,6 +175,7 @@ final class HostedCheckoutSessionVaultTest extends TestCase
     public function test_same_scoped_identity_never_moves_to_another_tenant_but_distinct_merchant_is_distinct(): void
     {
         config(['finance-hosted-checkout.lookup_key' => $this->key()]);
+        $this->prepareKeyWitness();
         $vault = app(HostedCheckoutSessionVault::class);
         [$org, $firstReservation] = $this->reservation('vault-token-original');
         $session = $this->syntheticSession();
@@ -186,6 +201,7 @@ final class HostedCheckoutSessionVaultTest extends TestCase
     public function test_mismatches_and_ambiguous_result_hold_without_overwriting(): void
     {
         config(['finance-hosted-checkout.lookup_key' => $this->key()]);
+        $this->prepareKeyWitness();
         $vault = app(HostedCheckoutSessionVault::class);
         [$org, $reservation] = $this->reservation('vault-mismatch');
         $session = $this->syntheticSession();
@@ -222,6 +238,7 @@ final class HostedCheckoutSessionVaultTest extends TestCase
     public function test_corrupt_ciphertext_and_lost_witness_never_reconstruct_identity(): void
     {
         config(['finance-hosted-checkout.lookup_key' => $this->key()]);
+        $this->prepareKeyWitness();
         $vault = app(HostedCheckoutSessionVault::class);
         [$org, $reservation] = $this->reservation('vault-corrupt-ciphertext');
         $session = $this->syntheticSession();
@@ -242,9 +259,22 @@ final class HostedCheckoutSessionVaultTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_dispatching_without_exact_durable_claim_is_held_without_session(): void
+    {
+        [$org, $reservation] = $this->reservation('vault-claim-missing', false);
+        config(['finance-hosted-checkout.lookup_key' => $this->key()]);
+        $this->prepareKeyWitness();
+        DB::table('hosted_checkout_reservations')->where('id', $reservation->id)->update(['state' => 'dispatching']);
+        expect(app(HostedCheckoutSessionVault::class)->attach($org->id, $reservation->id, $this->syntheticSession()))->toBeNull();
+        expect($reservation->refresh()->state)->toBe('uncertain');
+        $this->assertDatabaseCount('hosted_checkout_sessions', 0);
+        Http::assertNothingSent();
+    }
+
     public function test_database_rejects_invalid_session_scope_duplicate_digest_and_non_single_witness(): void
     {
         config(['finance-hosted-checkout.lookup_key' => $this->key()]);
+        $this->prepareKeyWitness();
         $vault = app(HostedCheckoutSessionVault::class);
         [$org, $reservation] = $this->reservation('vault-storage-constraint');
         $this->assertNotNull($vault->attach($org->id, $reservation->id, $this->syntheticSession()));
