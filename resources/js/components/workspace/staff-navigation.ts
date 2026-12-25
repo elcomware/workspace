@@ -359,6 +359,13 @@ function buildSections(
                                         ownHeading: true,
                                     },
                                     {
+                                        key: 'learning-records',
+                                        label: t('Learner records'),
+                                        href: work('learning/records'),
+                                        icon: UsersRound,
+                                        ownHeading: true,
+                                    },
+                                    {
                                         key: 'learning-assessments',
                                         label: t('Assessments'),
                                         href: work('learning/assessments'),

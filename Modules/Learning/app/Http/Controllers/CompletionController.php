@@ -20,12 +20,28 @@ use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\CredentialDirectory;
+use Modules\Learning\Services\LearningRegister;
 use Modules\Learning\Services\LearningTranscript;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class CompletionController
 {
     public function __construct(private AccessControl $access) {}
+
+    public function index(Request $request, Organization $organization, LearningRegister $register): Response
+    {
+        $this->actor($request, $organization);
+        $valid = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'state' => ['nullable', 'in:all,active,suspended,revoked,expired,not_started'], 'page' => ['nullable', 'integer', 'min:1', 'max:1000'], 'perPage' => ['nullable', 'integer', 'in:10,20,50']]);
+        $rows = $register->load($organization, trim($valid['search'] ?? ''), $valid['state'] ?? 'all', (int) ($valid['page'] ?? 1), (int) ($valid['perPage'] ?? 20));
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex'];
+        if ($request->expectsJson()) {
+            return response()->json($rows)->withHeaders($headers);
+        }
+        $response = Inertia::render('learning/records', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name], 'register' => $rows])->toResponse($request);
+        $response->headers->add($headers);
+
+        return $response;
+    }
 
     public function show(Request $request, Organization $organization, string $grant, CompletionEvidence $evidence, CredentialDirectory $credentials): Response
     {

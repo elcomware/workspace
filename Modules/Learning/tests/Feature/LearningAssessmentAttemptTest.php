@@ -5,6 +5,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -35,6 +36,7 @@ use Modules\Learning\Actions\WithdrawLearningCredential;
 use Modules\Learning\Jobs\BuildLearningCredential;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\LearningPlayer;
+use Modules\Learning\Services\LearningRegister;
 use Tests\TestCase;
 
 final class LearningAssessmentAttemptTest extends TestCase
@@ -258,6 +260,29 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->get($transcriptPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-transcript')->where('transcript.total', 3));
         $staffTranscript = "/work/{$org->slug}/learning/completions/".$grant->id.'/transcript';
         $this->actingAs($owner)->get($staffTranscript)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/transcript')->where('transcript.total', 3));
+        $registerPath = "/work/{$org->slug}/learning/records";
+        $this->get($registerPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/records')->where('register.stats.total', 2)->where('register.stats.completed', 1)->where('register.total', 2));
+        $this->getJson($registerPath.'?state=suspended')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('rows.0.id', $grant->id)->assertJsonMissingPath('rows.0.email')->assertJsonMissingPath('rows.0.answers');
+        $this->actingAs($foreignOwner)->getJson("/work/{$foreign->slug}/learning/records")->assertOk()->assertJsonPath('total', 0);
+        $register = app(LearningRegister::class);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $register->load($org, '', 'all', 1, 20);
+        $smallQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        for ($i = 0; $i < 30; $i++) {
+            $newLearner = User::factory()->create();
+            $newRegistration = app(RequestLearningRegistration::class)->handle($newLearner, $otherOffering->public_key);
+            app(DecideLearningRegistration::class)->handle($org, $actor, $newRegistration->id, 'approve', null);
+        }
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $big = $register->load($org, '', 'all', 1, 20);
+        $bigQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($smallQueries)->toBe(3)->and($bigQueries)->toBe(3)->and($big['total'])->toBe(32)->and(count($big['rows']))->toBe(20);
+        expect($register->load($org, $learner->name, 'suspended', 1, 20)['rows'][0]['id'])->toBe($grant->id);
+        $this->actingAs($facilitator)->get($registerPath)->assertForbidden();
         $this->actingAs($facilitator)->get($staffTranscript)->assertForbidden();
         $this->actingAs($learner)->get($transcriptPath.'?print=1')->assertOk()->assertSee('Transcript')->assertDontSee('Good evidence')->assertDontSee('Rubric moderation')->assertHeader('Cache-Control', 'no-store, private');
         $this->get($pdfPath)->assertOk();
