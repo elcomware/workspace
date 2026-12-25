@@ -13,7 +13,7 @@ final class TeachingContent
     public function validate(array $content): array
     {
         $validated = Validator::make(['content' => $content], [
-            'content' => ['required', 'array:format,outcomes,activities,resources'],
+            'content' => ['required', 'array:format,outcomes,activities,resources,native_resources'],
             'content.format' => ['required', 'in:plain,rich'],
             'content.outcomes' => ['present', 'array', 'list', 'max:20'],
             'content.outcomes.*' => ['required', 'array:level,text'],
@@ -29,6 +29,14 @@ final class TeachingContent
             'content.resources.*.kind' => ['required', 'in:document,video,audio,website,worksheet'],
             'content.resources.*.title' => ['required', 'string', 'max:180'],
             'content.resources.*.url' => ['required', 'string', 'max:1500', 'url:http,https'],
+            'content.native_resources' => ['sometimes', 'array', 'list', 'max:20'],
+            'content.native_resources.*' => ['required', 'array:item_id,version_id,asset_id,title,caption,transcript'],
+            'content.native_resources.*.item_id' => ['required', 'integer', 'min:1'],
+            'content.native_resources.*.version_id' => ['sometimes', 'integer', 'min:1'],
+            'content.native_resources.*.asset_id' => ['sometimes', 'integer', 'min:1'],
+            'content.native_resources.*.title' => ['required', 'string', 'max:180'],
+            'content.native_resources.*.caption' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'content.native_resources.*.transcript' => ['sometimes', 'nullable', 'string', 'max:16000'],
         ])->validate()['content'];
         foreach ($validated['activities'] as &$activity) {
             $activity['minutes'] = (int) $activity['minutes'];

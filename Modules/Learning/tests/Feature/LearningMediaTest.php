@@ -1,0 +1,98 @@
+<?php
+
+use App\Contracts\Media\MediaSpaceDefinition;
+use App\Contracts\Media\MediaSpaces;
+use App\Models\Membership;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Learning\Actions\CreateCurriculumNode;
+use Modules\Learning\Actions\PublishCurriculumRelease;
+use Modules\Learning\Actions\ReviewCurriculumTranslation;
+use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Tests\TestCase;
+
+final class LearningMediaTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_private_resources_are_pinned_only_from_learning_space(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($owner, 'Synthetic author', 'learning-media-author');
+        $actor = Membership::query()->where('organization_id', $org->id)->where('user_id', $owner->id)->firstOrFail();
+        app(MediaSpaces::class)->syncOrganizationSpaces($org->id, $actor->id);
+        $space = DB::table('media_libraries')->where('organization_id', $org->id)->where('code', 'learning')->first();
+        expect($space)->not->toBeNull()->and($space->visibility)->toBe('private');
+        $folder = DB::table('media_folders')->where('library_id', $space->id)->first();
+        $this->actingAs($owner)->post('/media/'.$space->id.'/items', ['folder_id' => $folder->id, 'title' => 'Practice illustration', 'file' => UploadedFile::fake()->image('practice.png', 300, 200)])->assertRedirect();
+        $item = DB::table('media_items')->where('library_id', $space->id)->first();
+        $version = DB::table('media_versions')->where('id', $item->current_version_id)->first();
+        $create = app(CreateCurriculumNode::class);
+        $save = app(SaveCurriculumTranslation::class);
+        $review = app(ReviewCurriculumTranslation::class);
+        $parent = null;
+        foreach (['course', 'module', 'unit', 'lesson'] as $kind) {
+            $node = $create->handle($org, $actor, $parent, $kind, 'en');
+            $row = $save->handle($org, $actor, $node->id, 'en', 0, $kind, 'Notes');
+            $review->handle($org, $actor, $node->id, 'en', $row->revision);
+            $parent = $node->id;
+            if ($kind === 'course') {
+                $root = $node;
+            }
+        }
+        $content = ['format' => 'plain', 'outcomes' => [], 'activities' => [], 'resources' => [], 'native_resources' => [['item_id' => $item->id, 'title' => 'Practice illustration']]];
+        $saved = $save->handle($org, $actor, $node->id, 'en', 1, 'Lesson', 'Notes', $content);
+        $resource = $saved->content['native_resources'][0];
+        expect($resource['version_id'])->toBe((int) $version->id)->and($resource['asset_id'])->toBe((int) $version->asset_id);
+        $review->handle($org, $actor, $node->id, 'en', 2);
+        $release = app(PublishCurriculumRelease::class)->handle($org, $actor, $root->id, ['en'], 0);
+        expect($release->snapshot[3]['translations']['en']['content']['native_resources'][0])->toBe($resource)
+            ->and(DB::table('media_attachments')->where('organization_id', $org->id)->where('mediable_type', 'learning_curriculum_release')->where('mediable_id', $release->id)->where('version_id', $version->id)->exists())->toBeTrue();
+        $forged = $content;
+        $forged['native_resources'][0]['version_id'] = $version->id + 100;
+        expect(fn () => $save->handle($org, $actor, $node->id, 'en', 2, 'Lesson', 'Notes', $forged))->toThrow(ValidationException::class);
+        $brand = DB::table('media_libraries')->where('organization_id', $org->id)->where('code', 'brand')->first();
+        $folder = DB::table('media_folders')->where('library_id', $brand->id)->first();
+        $this->post('/media/'.$brand->id.'/items', ['folder_id' => $folder->id, 'title' => 'Another space', 'file' => UploadedFile::fake()->image('brand.png', 400, 300)])->assertRedirect();
+        $foreignItem = DB::table('media_items')->where('library_id', $brand->id)->first();
+        $content['native_resources'] = [['item_id' => $foreignItem->id, 'title' => 'Unauthorized']];
+        expect(fn () => $save->handle($org, $actor, $node->id, 'en', 2, 'Lesson', 'Notes', $content))->toThrow(ValidationException::class);
+        expect($saved->fresh()->revision)->toBe(2);
+        $content['native_resources'] = [];
+        $save->handle($org, $actor, $node->id, 'en', 2, 'Lesson', 'Notes', $content);
+        expect(DB::table('media_attachments')->where('mediable_type', 'learning_curriculum_translation')->where('mediable_id', $saved->id)->count())->toBe(0)
+            ->and($release->fresh()->snapshot[3]['translations']['en']['content']['native_resources'][0])->toBe($resource)
+            ->and(DB::table('media_attachments')->where('mediable_type', 'learning_curriculum_release')->where('mediable_id', $release->id)->count())->toBe(1);
+    }
+
+    public function test_only_access_administrator_can_provision_learning_media(): void
+    {
+        $owner = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($owner, 'Learning media setup', 'learning-media-setup');
+        $staff = User::factory()->create();
+        Membership::query()->create(['organization_id' => $org->id, 'user_id' => $staff->id, 'status' => 'active']);
+        $route = "/work/{$org->slug}/learning/media/prepare";
+        $this->actingAs($staff)->post($route)->assertForbidden();
+        $this->actingAs($owner)->post($route)->assertRedirect();
+        $this->actingAs($owner)->post($route)->assertRedirect();
+        expect(DB::table('media_libraries')->where('organization_id', $org->id)->where('code', 'learning')->count())->toBe(1);
+    }
+
+    public function test_setup_refuses_a_colliding_non_learning_space(): void
+    {
+        $owner = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($owner, 'Media collision', 'learning-media-collision');
+        $actor = Membership::query()->where('organization_id', $org->id)->where('user_id', $owner->id)->firstOrFail();
+        $spaceId = app(MediaSpaces::class)->ensureSpace($org->id, $actor->id, new MediaSpaceDefinition('learning', 'Other space', 'core', publicCapable: true));
+        $this->actingAs($owner)->postJson("/work/{$org->slug}/learning/media/prepare")->assertUnprocessable();
+        $space = DB::table('media_libraries')->where('id', $spaceId)->first();
+        expect($space->module)->toBe('core')->and($space->visibility)->toBe('public-capable');
+    }
+}

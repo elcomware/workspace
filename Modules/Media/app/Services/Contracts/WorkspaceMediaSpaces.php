@@ -127,24 +127,31 @@ final class WorkspaceMediaSpaces implements MediaSpaces
             ->orderBy('id')
             ->get();
 
-        $out = [];
-        foreach ($rows as $row) {
-            $out[] = new MediaSpaceSummary(
-                id: $row->id,
-                key: $row->code,
-                title: $row->title,
-                module: (string) ($row->module ?? 'core'),
-                classification: $row->classification,
-                visibility: (string) ($row->visibility ?? ($row->classification === 'publishable' ? 'public-capable' : 'private')),
-                restrictedRoot: (bool) ($row->restricted_root ?? false),
-                retentionDays: (int) ($row->default_retention_days ?? 1825),
-                quotaBytes: (int) ($row->quota_bytes ?? 5_368_709_120),
-                scopeType: $row->scope_type,
-                scopeId: $row->scope_id,
-            );
-        }
+        return array_values($rows->map(fn (MediaLibrary $row): MediaSpaceSummary => $this->summary($row))->all());
+    }
 
-        return $out;
+    public function findForOrganization(int $organizationId, string $key): ?MediaSpaceSummary
+    {
+        $row = MediaLibrary::query()->where('organization_id', $organizationId)->where('code', $key)->whereNull('archived_at')->first();
+
+        return $row === null ? null : $this->summary($row);
+    }
+
+    private function summary(MediaLibrary $row): MediaSpaceSummary
+    {
+        return new MediaSpaceSummary(
+            id: $row->id,
+            key: $row->code,
+            title: $row->title,
+            module: (string) ($row->module ?? 'core'),
+            classification: $row->classification,
+            visibility: (string) ($row->visibility ?? ($row->classification === 'publishable' ? 'public-capable' : 'private')),
+            restrictedRoot: (bool) ($row->restricted_root ?? false),
+            retentionDays: (int) ($row->default_retention_days ?? 1825),
+            quotaBytes: (int) ($row->quota_bytes ?? 5_368_709_120),
+            scopeType: $row->scope_type,
+            scopeId: $row->scope_id,
+        );
     }
 
     public function documentSpace(int $organizationId, ?int $projectId): string

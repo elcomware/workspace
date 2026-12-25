@@ -10,10 +10,11 @@ use Modules\Learning\Models\CurriculumNode;
 use Modules\Learning\Models\CurriculumRelease;
 use Modules\Learning\Models\CurriculumTranslation;
 use Modules\Learning\Services\CurriculumAuthority;
+use Modules\Learning\Services\LearningMediaResources;
 
 final readonly class PublishCurriculumRelease
 {
-    public function __construct(private CurriculumAuthority $authority, private AuditTrail $audit) {}
+    public function __construct(private CurriculumAuthority $authority, private AuditTrail $audit, private LearningMediaResources $media) {}
 
     /** @param list<string> $locales */
     public function handle(Organization $organization, Membership $actor, int $rootId, array $locales, int $expectedRevision): CurriculumRelease
@@ -46,6 +47,7 @@ final readonly class PublishCurriculumRelease
             }
 
             $snapshot = [];
+            $nativeResources = [];
             foreach ($nodes as $node) {
                 $source = $byNode[$node->id][$node->source_locale] ?? null;
                 if ($source === null || $source->state !== 'reviewed') {
@@ -65,6 +67,9 @@ final readonly class PublishCurriculumRelease
                     ];
                     if ($translation->content !== null) {
                         $versions[$locale]['content'] = $translation->content;
+                        foreach ($translation->content['native_resources'] ?? [] as $resource) {
+                            $nativeResources[$resource['version_id']] = $resource;
+                        }
                     }
                 }
                 $snapshot[] = [
@@ -74,10 +79,17 @@ final readonly class PublishCurriculumRelease
                 ];
             }
 
+            if (count($nativeResources) > 100) {
+                $this->authority->invalid('curriculum', 'This release exceeds the native resource limit.');
+            }
+            $this->media->checkAssets($organization->id, array_values($nativeResources));
             $release = CurriculumRelease::query()->create([
                 'organization_id' => $organization->id, 'root_node_id' => $rootId,
                 'revision' => $latest + 1, 'locales' => $locales, 'snapshot' => $snapshot,
             ]);
+            if ($nativeResources !== []) {
+                $this->media->attach($actor, 'learning_curriculum_release', $release->id, array_values($nativeResources));
+            }
             $this->audit->record($organization, $actor, 'learning.curriculum_released', 'learning_curriculum_release', $release->id, ['revision' => $release->revision, 'root_id' => $rootId]);
 
             return $release;

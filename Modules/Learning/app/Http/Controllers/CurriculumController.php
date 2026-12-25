@@ -3,6 +3,7 @@
 namespace Modules\Learning\Http\Controllers;
 
 use App\Contracts\Access\AccessControl;
+use App\Contracts\Media\MediaSpaces;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -17,6 +18,7 @@ use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Models\CurriculumNode;
 use Modules\Learning\Services\CurriculumAuthority;
 use Modules\Learning\Services\CurriculumWorkspace;
+use Modules\Learning\Services\LearningMediaSpace;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class CurriculumController
@@ -30,16 +32,36 @@ final readonly class CurriculumController
         return $this->page($request, 'learning/index', ['organization' => $this->organization($organization), 'overview' => $workspace->overview($organization)]);
     }
 
-    public function curriculum(Request $request, Organization $organization, CurriculumWorkspace $workspace): Response
+    public function curriculum(Request $request, Organization $organization, CurriculumWorkspace $workspace, MediaSpaces $media): Response
     {
-        $this->actor($request, $organization);
+        $actor = $this->actor($request, $organization);
         $valid = $request->validate(['root' => ['nullable', 'integer', 'min:1'], 'node' => ['nullable', 'integer', 'min:1'], 'locale' => ['nullable', 'string', 'max:24'], 'search' => ['nullable', 'string', 'max:120'], 'page' => ['nullable', 'integer', 'min:1', 'max:100']]);
         $locale = $this->authority->locale($valid['locale'] ?? (app()->getLocale() === 'fr' ? 'fr' : 'en'));
         $root = isset($valid['root']) ? (int) $valid['root'] : null;
         $node = isset($valid['node']) ? (int) $valid['node'] : null;
         $search = trim($valid['search'] ?? '');
+        $space = $root === null ? null : $media->findForOrganization($organization->id, 'learning');
+        $mediaLibrary = LearningMediaSpace::isPrivate($space) ? $space?->id : null;
 
-        return $this->page($request, 'learning/curriculum', ['organization' => $this->organization($organization), 'locale' => $locale, 'search' => $search, 'catalogue' => $root === null ? $workspace->catalogue($organization, $locale, $search, (int) ($valid['page'] ?? 1)) : ['rows' => [], 'total' => 0, 'page' => 1, 'lastPage' => 1]] + $workspace->selection($organization, $root, $node, $locale));
+        return $this->page($request, 'learning/curriculum', ['organization' => $this->organization($organization), 'locale' => $locale, 'search' => $search, 'mediaLibrary' => $mediaLibrary, 'canPrepareMedia' => $this->access->hasPermission($actor->user, $organization, 'access.manage'), 'catalogue' => $root === null ? $workspace->catalogue($organization, $locale, $search, (int) ($valid['page'] ?? 1)) : ['rows' => [], 'total' => 0, 'page' => 1, 'lastPage' => 1]] + $workspace->selection($organization, $root, $node, $locale));
+    }
+
+    public function prepareMedia(Request $request, Organization $organization, MediaSpaces $media): RedirectResponse
+    {
+        $actor = $this->actor($request, $organization);
+        DB::transaction(function () use ($organization, $actor, $media): void {
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'access.manage');
+            Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
+            $existing = $media->findForOrganization($organization->id, 'learning');
+            if ($existing !== null && ! LearningMediaSpace::isPrivate($existing)) {
+                $this->authority->invalid('media', 'A different media space already uses this name.');
+            }
+            if ($media->ensureSpace($organization->id, $actor->id, LearningMediaSpace::definition()) <= 0 || ! LearningMediaSpace::isPrivate($media->findForOrganization($organization->id, 'learning'))) {
+                $this->authority->invalid('media', 'Media library unavailable.');
+            }
+        });
+
+        return back();
     }
 
     public function store(Request $request, Organization $organization, CreateCurriculumNode $create, SaveCurriculumTranslation $save): RedirectResponse
