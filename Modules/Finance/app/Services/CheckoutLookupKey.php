@@ -44,6 +44,25 @@ final readonly class CheckoutLookupKey
         return hash_hmac('sha256', "workspace:hosted-checkout:identity:v1\0".$scope, $this->key);
     }
 
+    /** Stable opaque provider-scoped capture identity; pin the result on the immutable observation. */
+    public function captureDigest(#[\SensitiveParameter] CheckoutIdentity $identity, string $kind, #[\SensitiveParameter] ?string $captureReference): ?string
+    {
+        if ($this->digest($identity) === null) {
+            return null;
+        }
+        $source = match ($kind) {
+            'session_full_capture' => $captureReference === null ? $identity->externalReference : null,
+            'provider_capture_reference' => $captureReference,
+            default => null,
+        };
+        if ($source === null || preg_match('/\A[!-~]{1,512}\z/', $source) !== 1) {
+            return null;
+        }
+        $scope = json_encode([$identity->provider, $identity->merchant, $identity->mode, $kind, $source], JSON_THROW_ON_ERROR);
+
+        return hash_hmac('sha256', "workspace:hosted-checkout:capture:v1\0".$scope, $this->key);
+    }
+
     /** @return array<string,mixed> */
     public function __serialize(): array
     {
