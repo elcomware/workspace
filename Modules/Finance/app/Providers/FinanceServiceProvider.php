@@ -8,6 +8,7 @@ use App\Contracts\Finance\ClientInvoices;
 use App\Contracts\Finance\EntityMonetaryEvidence;
 use App\Contracts\Finance\OrderAccessHolds;
 use App\Contracts\Finance\OrderBilling;
+use App\Contracts\Finance\OrderSettlementAuthority;
 use App\Contracts\Finance\ProjectExpenses;
 use App\Contracts\Finance\ProviderClearingPolicies;
 use App\Contracts\Finance\Receivables;
@@ -24,6 +25,7 @@ use Modules\Finance\Services\Contracts\FinanceMediaSpace;
 use Modules\Finance\Services\Contracts\FinanceMonetaryEvidence;
 use Modules\Finance\Services\Contracts\FinanceOrderAccessHolds;
 use Modules\Finance\Services\Contracts\FinanceOrderBilling;
+use Modules\Finance\Services\Contracts\FinanceOrderSettlementAuthority;
 use Modules\Finance\Services\Contracts\FinanceReceivables;
 use Modules\Finance\Services\Contracts\IssuedClientInvoices;
 use Modules\Finance\Services\PostedProjectExpenses;
@@ -41,6 +43,7 @@ class FinanceServiceProvider extends ModuleServiceProvider
         OrderAccessHolds::class => FinanceOrderAccessHolds::class,
         ProviderClearingPolicies::class => ApprovedProviderClearingPolicies::class,
         OrderBilling::class => FinanceOrderBilling::class,
+        OrderSettlementAuthority::class => FinanceOrderSettlementAuthority::class,
         ReceivingInstructions::class => ApprovedReceivingInstructions::class,
     ];
 
