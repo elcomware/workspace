@@ -6,15 +6,19 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Modules\Finance\Actions\AllocatePayment;
 use Modules\Finance\Actions\ApplyChartOfAccounts;
 use Modules\Finance\Actions\PostJournalEntry;
 use Modules\Finance\Actions\RecordInvoicePayment;
+use Modules\Finance\Actions\ReverseJournalEntry;
 use Modules\Finance\Actions\SetBankTransactionMatch;
 use Modules\Finance\Actions\VerifyBankReceipt;
 use Modules\Finance\Models\Allocation;
 use Modules\Finance\Models\BankAccount;
 use Modules\Finance\Models\BankTransaction;
+use Modules\Finance\Models\BankTransactionMatch;
 use Modules\Finance\Models\Invoice;
 use Modules\Finance\Models\InvoiceLine;
 use Modules\Finance\Models\JournalEntry;
@@ -23,6 +27,7 @@ use Modules\Finance\Models\Payment;
 use Modules\Finance\Models\VerifiedReceipt;
 use Modules\Jurisdictions\Database\Seeders\JurisdictionPackSeeder;
 use Modules\Sales\Actions\CreateAccount;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 
 final class VerifiedSettlementIntegrityTest extends TestCase
@@ -56,6 +61,17 @@ final class VerifiedSettlementIntegrityTest extends TestCase
         [$transaction, $entry] = $this->matched($org, $owner, $actor, $bank, '40.0000');
         $action = app(VerifyBankReceipt::class);
         $data = ['entity_id' => $bank->legal_entity_id, 'account_id' => $invoice->account_id, 'currency' => 'XOF', 'amount' => '40.0000', 'minor_units' => 0];
+        if (DB::getDriverName() !== 'pgsql') {
+            try {
+                $action->handle($org, $owner, $invoice->id, $bank->id, $transaction->id, $data);
+                $this->fail('Verified settlement must require fixed-precision storage');
+            } catch (ValidationException) {
+                $this->assertSame(0, VerifiedReceipt::query()->count());
+                $this->assertSame(0, Payment::query()->count());
+            }
+
+            return;
+        }
         $first = $action->handle($org, $owner, $invoice->id, $bank->id, $transaction->id, $data);
         $repeat = $action->handle($org, $owner, $invoice->id, $bank->id, $transaction->id, $data);
         $this->assertSame($first->id, $repeat->id);
@@ -66,6 +82,94 @@ final class VerifiedSettlementIntegrityTest extends TestCase
         $this->assertSame(1, Payment::query()->count());
         $this->assertSame(1, Allocation::query()->count());
         $this->assertSame(1, VerifiedReceipt::query()->count());
+        $match = BankTransactionMatch::query()->where('bank_transaction_id', $transaction->id)->sole();
+        try {
+            app(SetBankTransactionMatch::class)->unmatch($org, $owner, $bank->legal_entity_id, $bank->id, $transaction->id, $match->id);
+            $this->fail('Verified evidence cannot be removed without refund review');
+        } catch (HttpException $e) {
+            $this->assertSame(409, $e->getStatusCode());
+        }
+        $this->refused(fn () => app(ReverseJournalEntry::class)->handle($org, $actor, $entry, $entry->period_id, '2026-02-11'));
+        $this->refused(fn () => app(RecordInvoicePayment::class)->handle($org, $actor, $invoice, ['amount' => '40.0000', 'date' => '2026-02-10', 'reference' => $transaction->reference]));
+        $this->assertSame(1, Payment::query()->count());
+        $this->assertSame(1, JournalEntry::query()->count());
+        $this->assertSame($match->id, BankTransactionMatch::query()->sole()->id);
+    }
+
+    public function test_rejects_invalid_precision_and_wrong_payer_without_recording_any_payment(): void
+    {
+        [$org, , $actor, $invoice] = $this->fixture('invalid', '10.0000');
+        foreach (['1.00001', '1e1', '-1', '0', '10000000000000000'] as $value) {
+            $this->refused(fn () => app(RecordInvoicePayment::class)->handle($org, $actor, $invoice, ['amount' => $value, 'date' => '2026-02-10']));
+        }
+        $other = app(CreateAccount::class)->handle($org, $actor, ['name' => 'Other synthetic buyer', 'kind' => 'client', 'status' => 'active', 'website' => null, 'country' => 'TG', 'owner_id' => $actor->id]);
+        $payment = Payment::create(['organization_id' => $org->id, 'account_id' => $other->id, 'reference' => 'WRONG', 'currency' => 'XOF', 'amount' => '1', 'method' => 'bank', 'paid_on' => '2026-02-10']);
+        $this->refused(fn () => app(AllocatePayment::class)->handle($org, $actor, $payment, $invoice, '1'));
+        $this->assertSame(1, Payment::query()->count());
+        $this->assertSame(0, Allocation::query()->count());
+        $this->assertSame('issued', $invoice->refresh()->status);
+    }
+
+    public function test_verified_settlement_refuses_mismatch_unmatched_and_unauthorised_actor(): void
+    {
+        [$org, $owner, $actor, $invoice, $bank] = $this->fixture('deny', '100.0000');
+        [$transaction] = $this->matched($org, $owner, $actor, $bank, '40.0000');
+        $action = app(VerifyBankReceipt::class);
+        $data = ['entity_id' => $bank->legal_entity_id, 'account_id' => $invoice->account_id, 'currency' => 'XOF', 'amount' => '40.0000', 'minor_units' => 0];
+        $member = User::factory()->create();
+        app(OrganizationProvisioning::class)->addMember($org, $member, $member->name, 'member', $actor);
+        try {
+            $action->handle($org, $member, $invoice->id, $bank->id, $transaction->id, $data);
+            $this->fail('Finance permission is required');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+        $outer = User::factory()->create();
+        try {
+            $action->handle($org, $outer, $invoice->id, $bank->id, $transaction->id, $data);
+            $this->fail('Tenant membership is required');
+        } catch (HttpException $e) {
+            $this->assertSame(403, $e->getStatusCode());
+        }
+        foreach ([['amount' => '40.0001'], ['amount' => '40.01'], ['amount' => '39'], ['currency' => 'EUR'], ['account_id' => $invoice->account_id + 999]] as $bad) {
+            $this->refused(fn () => $action->handle($org, $owner, $invoice->id, $bank->id, $transaction->id, array_replace($data, $bad)));
+        }
+        $unmatched = BankTransaction::create(['organization_id' => $org->id, 'bank_id' => $bank->id, 'booked_on' => '2026-02-10', 'reference' => 'UNMATCHED', 'amount' => '40']);
+        $this->refused(fn () => $action->handle($org, $owner, $invoice->id, $bank->id, $unmatched->id, $data));
+        $this->assertSame(0, Payment::query()->count());
+        $this->assertSame(0, Allocation::query()->count());
+        $this->assertSame(0, VerifiedReceipt::query()->count());
+        $this->assertSame('issued', $invoice->refresh()->status);
+    }
+
+    public function test_postgres_preserves_the_largest_exact_precision_and_rejects_verified_overpayment(): void
+    {
+        if (DB::getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('Fixed NUMERIC precision requires PostgreSQL.');
+        }
+        [$org, , $actor, $invoice] = $this->fixture('large', '8999999999999999.9999');
+        $one = app(RecordInvoicePayment::class)->handle($org, $actor, $invoice, ['amount' => '8999999999999999.9998', 'date' => '2026-02-10', 'reference' => 'BIG-1']);
+        $this->assertSame('8999999999999999.9998', $one->refresh()->amount);
+        $this->assertSame('partially_paid', $invoice->refresh()->status);
+        app(RecordInvoicePayment::class)->handle($org, $actor, $invoice, ['amount' => '0.0001', 'date' => '2026-02-10', 'reference' => 'BIG-2']);
+        $this->assertSame('paid', $invoice->refresh()->status);
+        [$secondOrg, $owner, $secondActor, $smallInvoice, $bank] = $this->fixture('overpay', '100.0000');
+        [$transaction] = $this->matched($secondOrg, $owner, $secondActor, $bank, '101.0000');
+        $data = ['entity_id' => $bank->legal_entity_id, 'account_id' => $smallInvoice->account_id, 'currency' => 'XOF', 'amount' => '101.0000', 'minor_units' => 0];
+        $this->refused(fn () => app(VerifyBankReceipt::class)->handle($secondOrg, $owner, $smallInvoice->id, $bank->id, $transaction->id, $data));
+        $this->assertSame(0, Payment::query()->where('organization_id', $secondOrg->id)->count());
+        $this->assertSame(0, VerifiedReceipt::query()->where('organization_id', $secondOrg->id)->count());
+        $this->assertSame('issued', $smallInvoice->refresh()->status);
+    }
+
+    private function refused(Closure $action): void
+    {
+        try {
+            $action();
+            $this->fail('Expected settlement validation refusal');
+        } catch (ValidationException) {
+            $this->addToAssertionCount(1);
+        }
     }
 
     /** @return array{Organization, User, Membership, Invoice, BankAccount} */

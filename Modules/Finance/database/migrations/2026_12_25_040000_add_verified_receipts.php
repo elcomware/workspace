@@ -10,7 +10,7 @@ return new class extends Migration
     public function up(): void
     {
         // Refuse ambiguous historical references; never alter or remove old payments.
-        if (DB::table('payments')->whereNotNull('external_reference')
+        if (DB::table('payments')->selectRaw('1')->whereNotNull('external_reference')
             ->whereRaw("trim(external_reference) <> ''")
             ->groupBy('organization_id')->groupByRaw('lower(trim(external_reference))')->havingRaw('count(*) > 1')->exists()) {
             throw new RuntimeException('Duplicate historical payment references need Finance review before verified receipts can be enabled.');

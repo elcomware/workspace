@@ -38,6 +38,9 @@ final class VerifyBankReceipt
     public function handle(Organization $organization, User $user, int $invoiceId, int $bankId, int $transactionId, array $expected): Payment
     {
         $this->actor($user, $organization);
+        if (DB::getDriverName() !== 'pgsql') {
+            throw ValidationException::withMessages(['amount' => __('Verified settlement requires fixed-precision storage.')]);
+        }
         $amount = SettlementAmount::positive($expected['amount']);
         // Minor unit policy belongs to the accepted offer/invoice configuration, not a
         // guessed default. Four storage decimals are supported, but never rounded.
