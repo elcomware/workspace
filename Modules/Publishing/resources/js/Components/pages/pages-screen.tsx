@@ -41,6 +41,7 @@ import { HelpTip } from '@/components/design-system/HelpTip';
 import {
     isAllowedEditorVisit,
     matchesScope,
+    reconcileSavedPage,
     type ConfirmedDeparture,
     type ParkedPageDraft,
 } from './page-draft-guard';
@@ -48,7 +49,7 @@ import { Slider } from '@/components/design-system/Slider';
 import type { Entry } from '@/components/design-system/cmsModel';
 import type { Props } from '../../types';
 import { PageCanvas, type Device } from './page-canvas';
-import { downloadPath, downloads } from './site-downloads';
+import { downloadPath, downloads, isPageDownloadAddress } from './site-downloads';
 import { SectionIconPicker } from './SectionIconPicker';
 import {
     block,
@@ -635,6 +636,8 @@ function Editor({
         publishedOffers.some((offer) => offer.code === code);
     const key = 'ew-editor:layout:' + member + ':' + saved.id;
     const [draft, setDraft] = useState<BuilderLayout>(saved);
+    const latestDraft = useRef(draft);
+    latestDraft.current = draft;
     const [baseSerial, setBaseSerial] = useState(serial(saved));
     const [selected, setSelected] = useState(draft.blocks[0]?.id ?? '');
     const [lang, setLang] = useState<Lang>('en');
@@ -927,6 +930,7 @@ function Editor({
 
     function change(next: BuilderLayout) {
         setError('');
+        latestDraft.current = next;
         setDraft(next);
         setStored(
             remember(
@@ -1032,10 +1036,7 @@ function Editor({
                 else if (
                     item.kind === 'download' &&
                     item.href.trim() &&
-                    !/^https:\/\//i.test(item.href.trim()) &&
-                    !/^\/downloads\/[a-z0-9-]+\.(?:pdf|docx)$/i.test(
-                        item.href.trim(),
-                    )
+                    !isPageDownloadAddress(item.href)
                 )
                     problem = t(
                         'Choose a library file or enter an HTTPS address for a published document.',
@@ -1117,8 +1118,37 @@ function Editor({
 
         router.post(endpoint, payload, {
             preserveScroll: true,
-            onSuccess: () => {
-                setStored(remember(key, null));
+            onSuccess: (page) => {
+                const fresh = page.props as typeof page.props & {
+                    organization?: { id: number };
+                    capabilities?: { manage: boolean };
+                    view?: string;
+                    pageBuilder?: PageBuilderProp;
+                };
+                const canonical = fresh.pageBuilder?.pages?.find(
+                    (entry) => entry.id === active.id,
+                )?.draft;
+                if (
+                    page.component !== 'publishing/index' ||
+                    fresh.view !== 'pages' ||
+                    String(fresh.auth?.user?.id ?? '') !== member ||
+                    fresh.organization?.id !== organization.id ||
+                    !fresh.capabilities?.manage ||
+                    !canonical ||
+                    canonical.id !== active.id
+                ) {
+                    setBusy(false);
+                    return;
+                }
+                const result = reconcileSavedPage(
+                    how === 'unpublish' ? saved : draft,
+                    latestDraft.current,
+                    canonical,
+                    serial,
+                );
+                setBaseSerial(result.base);
+                setDraft(result.page);
+                setStored(remember(key, serial(result.page) === result.base ? null : result));
                 if (
                     parkedHistoryDraft &&
                     matchesScope(parkedHistoryDraft.scope, {
@@ -1128,7 +1158,6 @@ function Editor({
                     })
                 )
                     parkedHistoryDraft = null;
-                setBaseSerial(serial(draft));
                 setDialog('');
                 setBusy(false);
             },
