@@ -1893,3 +1893,13 @@ html .ws-root .ws-main .pg-section-tabs > .ew-tab[role='tab'] {
 .pgc-feature .pgc-inner:not(:has(.pgc-media)) {
     grid-template-columns: minmax(0, 1fr);
 }
+/* On a wide editor the inspector scrolls inside its column instead of
+   extending the entire workspace behind the persistent save bar. */
+@container page-builder (width >= 1050px) {
+    html .ws-root .pg-studio .pg-inspector {
+        max-height: max(22rem, calc(100dvh - 10.9rem));
+        overflow-y: auto;
+        overscroll-behavior-y: contain;
+        scrollbar-width: thin;
+    }
+}
