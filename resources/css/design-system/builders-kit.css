@@ -521,3 +521,14 @@ button.kit-tree-chevron:hover {
         )
         0 0/1rem 1rem;
 }
+
+.kit-split.is-start-collapsed {
+    grid-template-columns: 0 1.1rem minmax(0, 1fr);
+}
+.kit-split-restore {
+    min-height: var(--control-h);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-md);
+}

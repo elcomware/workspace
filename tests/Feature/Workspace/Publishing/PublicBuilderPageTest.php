@@ -139,12 +139,17 @@ it('limits native homepage preview to the configured tenant first site exact hom
         ->and($rows[(string) $secondary->id])->not->toHaveKey('publicHome');
     $path = '/work/'.$org->slug.'/publishing/page-builder/pages/'.$primary->id.'/preview';
     get($path)->assertRedirect('/login');
+    get($path.'?view=canvas')->assertRedirect('/login');
     $ordinary = User::factory()->create();
     Membership::create(['organization_id' => $org->id, 'user_id' => $ordinary->id, 'status' => 'active']);
     $this->actingAs($ordinary)->get($path)->assertForbidden();
+    $this->actingAs($ordinary)->get($path.'?view=canvas')->assertForbidden();
+    $this->actingAs($actor->user)->get($path.'?view=canvas&lang=fr')->assertInertia(fn ($view) => $view->component('publishing/public-page')->where('previewCanvas', true)->where('locale.tag', 'fr-TG'));
+    $this->actingAs($actor->user)->get($path)->assertInertia(fn ($view) => $view->component('publishing/public-page')->where('previewCanvas', false));
     $other = app(BootstrapOrganization::class)->handle(User::factory()->create(), 'Foreign studio', 'foreign-preview', 'XOF');
     $foreignOwner = Membership::query()->where('organization_id', $other->id)->firstOrFail();
     $this->actingAs($foreignOwner->user)->get('/work/'.$other->slug.'/publishing/page-builder/pages/'.$primary->id.'/preview')->assertNotFound();
+    $this->actingAs($foreignOwner->user)->get('/work/'.$other->slug.'/publishing/page-builder/pages/'.$primary->id.'/preview?view=canvas')->assertNotFound();
 });
 
 it('only advertises the same published and enabled builder page and keeps actual misses out of search', function () {
