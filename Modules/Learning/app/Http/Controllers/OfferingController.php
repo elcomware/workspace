@@ -33,9 +33,9 @@ final readonly class OfferingController
     public function index(Request $request, Organization $organization, OfferingWorkspace $workspace): Response
     {
         $this->actor($request, $organization);
-        $valid = $request->validate(['root' => ['nullable', 'integer', 'min:1'], 'offering' => ['nullable', 'integer', 'min:1'], 'page' => ['nullable', 'integer', 'min:1', 'max:100'], 'registrationPage' => ['nullable', 'integer', 'min:1', 'max:100']]);
-        $props = $workspace->load($organization, isset($valid['root']) ? (int) $valid['root'] : null, isset($valid['offering']) ? (int) $valid['offering'] : null, (int) ($valid['page'] ?? 1), (int) ($valid['registrationPage'] ?? 1));
-        $response = Inertia::render('learning/offerings', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name]] + $props)->toResponse($request);
+        $valid = $request->validate(['root' => ['nullable', 'integer', 'min:1'], 'offering' => ['nullable', 'integer', 'min:1'], 'page' => ['nullable', 'integer', 'min:1', 'max:100'], 'registrationPage' => ['nullable', 'integer', 'min:1', 'max:100'], 'registrationSearch' => ['nullable', 'string', 'max:100'], 'registrationStatus' => ['nullable', 'in:all,requested,approved,rejected'], 'registrationPerPage' => ['nullable', 'integer', 'in:10,20,50'], 'section' => ['nullable', 'in:participants,registration']]);
+        $props = $workspace->load($organization, isset($valid['root']) ? (int) $valid['root'] : null, isset($valid['offering']) ? (int) $valid['offering'] : null, (int) ($valid['page'] ?? 1), (int) ($valid['registrationPage'] ?? 1), trim($valid['registrationSearch'] ?? ''), $valid['registrationStatus'] ?? 'all', (int) ($valid['registrationPerPage'] ?? 10));
+        $response = Inertia::render('learning/offerings', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name], 'section' => $valid['section'] ?? 'participants'] + $props)->toResponse($request);
         $response->headers->set('Cache-Control', 'private, no-store');
 
         return $response;
@@ -99,7 +99,7 @@ final readonly class OfferingController
         $valid = $request->validate(['membership' => ['required', 'integer', 'min:1'], 'active' => ['required', 'boolean']]);
         $set->handle($organization, $this->actor($request, $organization), (int) $offering, (int) $valid['membership'], (bool) $valid['active']);
 
-        return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering]);
+        return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering, 'section' => 'registration']);
     }
 
     public function trainingPurchases(Request $request, Organization $organization, TrainingPurchasePolicies $purchases): Response
@@ -144,7 +144,7 @@ final readonly class OfferingController
         $valid = $request->validate(['code' => ['required', 'string', 'max:180'], 'currency' => ['required', 'string', 'size:3'], 'holdMinutes' => ['required', 'integer', 'min:5', 'max:10080'], 'accessDays' => ['nullable', 'integer', 'min:1', 'max:3660']]);
         $configure->handle($organization, $this->actor($request, $organization), (int) $offering, $valid['code'], $valid['currency'], (int) $valid['holdMinutes'], isset($valid['accessDays']) ? (int) $valid['accessDays'] : null);
 
-        return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering]);
+        return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering, 'section' => 'registration']);
     }
 
     public function completionPolicy(Request $request, Organization $organization, string $offering, SetLearningCompletionPolicy $set): RedirectResponse
@@ -152,7 +152,7 @@ final readonly class OfferingController
         $valid = $request->validate(['rule' => ['required', 'in:none,lessons,summative']]);
         $set->handle($organization, $this->actor($request, $organization), (int) $offering, $valid['rule']);
 
-        return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering]);
+        return to_route('learning.offerings.index', ['organization' => $organization->slug, 'offering' => $offering, 'section' => 'registration']);
     }
 
     private function actor(Request $request, Organization $organization): Membership

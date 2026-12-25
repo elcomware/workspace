@@ -375,6 +375,13 @@ function buildSections(
                                 ]
                               : []),
                           {
+                              key: 'learning-sessions',
+                              label: t('Sessions'),
+                              href: work('learning/sessions'),
+                              icon: CalendarDays,
+                              ownHeading: true,
+                          },
+                          {
                               key: 'learning-marking',
                               label: t('Marking'),
                               href: work('learning/marking'),
