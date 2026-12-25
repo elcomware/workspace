@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $locale
  * @property string $title
  * @property string $notes
+ * @property array<string,mixed>|null $content
  * @property int $revision
  * @property int $source_revision
  * @property string $state
@@ -19,5 +20,10 @@ final class CurriculumTranslation extends Model
 {
     protected $table = 'learning_curriculum_translations';
 
-    protected $fillable = ['organization_id', 'node_id', 'locale', 'title', 'notes', 'revision', 'source_revision', 'state'];
+    protected function casts(): array
+    {
+        return ['content' => 'array'];
+    }
+
+    protected $fillable = ['organization_id', 'node_id', 'locale', 'title', 'notes', 'content', 'revision', 'source_revision', 'state'];
 }

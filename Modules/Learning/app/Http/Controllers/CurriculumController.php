@@ -59,8 +59,8 @@ final readonly class CurriculumController
     public function save(Request $request, Organization $organization, string $node, SaveCurriculumTranslation $save): RedirectResponse
     {
         $actor = $this->actor($request, $organization);
-        $valid = $request->validate(['locale' => ['required', 'string', 'max:24'], 'revision' => ['required', 'integer', 'min:0'], 'title' => ['required', 'string', 'max:180'], 'notes' => ['nullable', 'string', 'max:16000']]);
-        $save->handle($organization, $actor, (int) $node, $valid['locale'], (int) $valid['revision'], $valid['title'], $valid['notes'] ?? '');
+        $valid = $request->validate(['locale' => ['required', 'string', 'max:24'], 'revision' => ['required', 'integer', 'min:0'], 'title' => ['required', 'string', 'max:180'], 'notes' => ['nullable', 'string', 'max:16000'], 'content' => ['nullable', 'array']]);
+        $save->handle($organization, $actor, (int) $node, $valid['locale'], (int) $valid['revision'], $valid['title'], $valid['notes'] ?? '', $valid['content'] ?? null);
 
         return $this->back($organization, $this->authority->node($organization, (int) $node), $valid['locale']);
     }

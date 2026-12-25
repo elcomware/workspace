@@ -5,6 +5,7 @@ import {
     useTreeState,
 } from '@/components/design-system/CollapsibleTree';
 import { Panel } from '@/components/design-system/Panel';
+import { CircleCheck, CircleDashed, Clock3, CircleAlert } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { kindIcons, kindLabels, stateLabels, childKind } from './labels';
 import type { Node, Selected } from './types';
@@ -42,7 +43,16 @@ export function CurriculumTree({
         return entries.flatMap((row) => {
             const Icon = kindIcons[row.kind],
                 expandable = children.has(row.id),
-                label = row.title ?? t(kindLabels[row.kind]);
+                label = row.title ?? t(kindLabels[row.kind]),
+                status = t(stateLabels[row.state] ?? stateLabels.missing),
+                StatusIcon =
+                    row.state === 'reviewed'
+                        ? CircleCheck
+                        : row.state === 'draft'
+                          ? Clock3
+                          : row.state === 'needs_review'
+                            ? CircleAlert
+                            : CircleDashed;
             return [
                 <TreeRow
                     key={row.id}
@@ -52,7 +62,7 @@ export function CurriculumTree({
                     }
                     depth={depth}
                     label={<span title={label}>{label}</span>}
-                    name={label}
+                    name={label + ' · ' + status}
                     icon={
                         <span className="v-icon-tile is-sm">
                             <Icon size={15} />
@@ -60,9 +70,13 @@ export function CurriculumTree({
                     }
                     selected={row.id === selected.id}
                     trailing={
-                        <small>
-                            {t(stateLabels[row.state] ?? stateLabels.missing)}
-                        </small>
+                        <span
+                            className="learning-tree-status"
+                            title={status}
+                            aria-hidden="true"
+                        >
+                            <StatusIcon size={15} />
+                        </span>
                     }
                     open={expandable ? tree.isOpen(String(row.id)) : undefined}
                     onToggle={(open) => tree.setOpen(String(row.id), open)}

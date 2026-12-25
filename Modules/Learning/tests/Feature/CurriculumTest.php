@@ -112,3 +112,39 @@ it('refuses a child that would make the shared curriculum exceed its bounded dis
     expect(fn () => $create->handle($org, $actor, (int) $course, 'module', 'en'))->toThrow(ValidationException::class);
     expect(DB::table('learning_curriculum_nodes')->where('organization_id', $org->id)->count())->toBe(500);
 });
+
+it('freezes structured teaching content in each reviewed language without changing older releases', function (): void {
+    [$org, $actor] = learningFixture('learning-teaching-content');
+    $create = app(CreateCurriculumNode::class);
+    $save = app(SaveCurriculumTranslation::class);
+    $review = app(ReviewCurriculumTranslation::class);
+    $publish = app(PublishCurriculumRelease::class);
+    $parent = null;
+    foreach (['course', 'module', 'unit', 'lesson'] as $kind) {
+        $node = $create->handle($org, $actor, $parent, $kind, 'en');
+        $translation = $save->handle($org, $actor, $node->id, 'en', 0, $kind, 'Plain original');
+        $review->handle($org, $actor, $node->id, 'en', $translation->revision);
+        $parent = $node->id;
+        if ($kind === 'course') {
+            $root = $node;
+        }
+    }
+    $previous = $publish->handle($org, $actor, $root->id, ['en'], 0);
+    $content = [
+        'format' => 'rich',
+        'outcomes' => [['level' => 'apply', 'text' => 'Create a safe worksheet']],
+        'activities' => [['stage' => 'diagnose', 'minutes' => 5, 'text' => 'Identify prior knowledge'], ['stage' => 'practice', 'minutes' => 20, 'text' => 'Complete the guided exercise']],
+        'resources' => [['kind' => 'document', 'title' => 'Reference', 'url' => 'https://example.org/worksheet.pdf']],
+    ];
+    $saved = $save->handle($org, $actor, $node->id, 'en', 1, 'Lesson', '<b>Practice</b>', $content);
+    expect($saved->fresh()->content)->toBe($content);
+    $review->handle($org, $actor, $node->id, 'en', 2);
+    $next = $publish->handle($org, $actor, $root->id, ['en'], 1);
+    expect($next->snapshot[3]['translations']['en']['content'])->toBe($content)
+        ->and($previous->fresh()->snapshot[3]['translations']['en']['notes'])->toBe('Plain original')
+        ->and($previous->snapshot[3]['translations']['en'])->not->toHaveKey('content');
+    $unsafe = $content;
+    $unsafe['resources'][0]['url'] = 'javascript:alert(1)';
+    expect(fn () => $save->handle($org, $actor, $node->id, 'en', 2, 'Lesson', 'Notes', $unsafe))->toThrow(ValidationException::class);
+    expect($saved->fresh()->revision)->toBe(2);
+});

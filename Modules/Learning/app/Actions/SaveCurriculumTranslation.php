@@ -8,14 +8,16 @@ use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use Modules\Learning\Models\CurriculumTranslation;
 use Modules\Learning\Services\CurriculumAuthority;
+use Modules\Learning\Services\TeachingContent;
 
 final readonly class SaveCurriculumTranslation
 {
-    public function __construct(private CurriculumAuthority $authority, private AuditTrail $audit) {}
+    public function __construct(private CurriculumAuthority $authority, private AuditTrail $audit, private TeachingContent $teaching) {}
 
-    public function handle(Organization $organization, Membership $actor, int $nodeId, string $locale, int $expectedRevision, string $title, string $notes): CurriculumTranslation
+    /** @param array<string,mixed>|null $content */
+    public function handle(Organization $organization, Membership $actor, int $nodeId, string $locale, int $expectedRevision, string $title, string $notes, ?array $content = null): CurriculumTranslation
     {
-        return DB::transaction(function () use ($organization, $actor, $nodeId, $locale, $expectedRevision, $title, $notes): CurriculumTranslation {
+        return DB::transaction(function () use ($organization, $actor, $nodeId, $locale, $expectedRevision, $title, $notes, $content): CurriculumTranslation {
             $actor = $this->authority->lock($organization, $actor);
             $node = $this->authority->node($organization, $nodeId);
             $locale = $this->authority->locale($locale);
@@ -42,7 +44,7 @@ final readonly class SaveCurriculumTranslation
                 'locale' => $locale,
             ]);
             $row->fill([
-                'title' => $title, 'notes' => $notes, 'revision' => $revision,
+                'title' => $title, 'notes' => $notes, 'content' => $content === null ? $current?->content : $this->teaching->validate($content), 'revision' => $revision,
                 'source_revision' => $locale === $node->source_locale ? $revision : $source?->revision,
                 'state' => 'draft',
             ])->save();
