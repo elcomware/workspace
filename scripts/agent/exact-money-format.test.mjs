@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeFormatter } from '../../resources/js/lib/format.ts';
 
-test('exact decimal string money preserves large amounts and currency scale in both languages', () => {
+await test('exact decimal string money preserves large amounts and currency scale in both languages', () => {
     const en = makeFormatter('en-GB');
     const fr = makeFormatter('fr-FR');
     const digits = (value) => value.replace(/[^0-9]/g, '');
