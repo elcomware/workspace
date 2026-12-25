@@ -30,10 +30,11 @@ use Illuminate\Support\Carbon;
  * @property string $amount
  * @property int $amount_minor
  * @property string $state
- * @property int $reserved_by
+ * @property int|null $reserved_by
+ * @property int|null $automatic_execution_id
  * @property Carbon $reserved_at
  */
-#[Fillable(['organization_id', 'order_id', 'order_line_id', 'purchase_policy_id', 'publication_hash', 'order_reference', 'invoice_id', 'account_id', 'seller_id', 'reference', 'provider', 'merchant', 'mode', 'currency', 'minor_units', 'order_total', 'verified_received', 'amount', 'amount_minor', 'state', 'reserved_by', 'reserved_at'])]
+#[Fillable(['organization_id', 'order_id', 'order_line_id', 'purchase_policy_id', 'publication_hash', 'order_reference', 'invoice_id', 'account_id', 'seller_id', 'reference', 'provider', 'merchant', 'mode', 'currency', 'minor_units', 'order_total', 'verified_received', 'amount', 'amount_minor', 'state', 'reserved_by', 'automatic_execution_id', 'reserved_at'])]
 final class HostedCheckoutReservation extends Model
 {
     public $timestamps = false;

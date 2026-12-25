@@ -26,7 +26,6 @@ final class CheckoutDigitalPreflight
         if ($reviewed === null) {
             return null;
         }
-        $accepted = $reviewed->accepted;
         $window = $reviewed->window;
         $kind = $reviewed->kind;
         if (in_array($kind, [FulfilmentKind::Software, FulfilmentKind::Template], true)) {
@@ -35,15 +34,34 @@ final class CheckoutDigitalPreflight
 
             return $proof === null ? null : ['digital_snapshot_digest' => $window->snapshotDigest, 'digital_window_digest' => $window->policyDigest, 'release_readiness_id' => $proof->id];
         }
+
+        return $this->supportedCapability($reviewed) ? ['digital_snapshot_digest' => $window->snapshotDigest, 'digital_window_digest' => $window->policyDigest, 'release_readiness_id' => null] : null;
+    }
+
+    public function metadataReady(ReviewedCheckoutDigitalOrder $reviewed): bool
+    {
+        if (in_array($reviewed->kind, [FulfilmentKind::Software, FulfilmentKind::Template], true)) {
+            return $this->files->resolve($reviewed) !== null;
+        }
+
+        return $this->supportedCapability($reviewed);
+    }
+
+    private function supportedCapability(ReviewedCheckoutDigitalOrder $reviewed): bool
+    {
+        $accepted = $reviewed->accepted;
+        $kind = $reviewed->kind;
+        $order = $accepted->order;
         $pinned = $accepted->capability;
         if ($accepted->release !== null || $pinned === null || $pinned->kind !== $kind) {
-            return null;
+            return false;
         }
         $current = $this->capabilities->find($order->organizationId, $kind, $pinned->key, $pinned->version);
         if ($current === null || $current != $pinned) {
-            return null;
+            return false;
         }
-        $supported = match ($kind) {
+
+        return match ($kind) {
             FulfilmentKind::Premium => $accepted->durationDays !== null && $current->maxDurationDays !== null && $accepted->durationDays > 0
                 && $accepted->durationDays <= $current->maxDurationDays && $accepted->generationQuota === null && $accepted->outputFormat === null,
             FulfilmentKind::Generation => $accepted->durationDays === null && $accepted->generationQuota === 1 && $accepted->outputFormat !== null
@@ -51,6 +69,5 @@ final class CheckoutDigitalPreflight
             default => false,
         };
 
-        return $supported ? ['digital_snapshot_digest' => $window->snapshotDigest, 'digital_window_digest' => $window->policyDigest, 'release_readiness_id' => null] : null;
     }
 }

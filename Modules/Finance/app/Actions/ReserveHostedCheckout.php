@@ -17,7 +17,10 @@ use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Modules\Finance\Models\AutomaticCheckoutPolicy;
 use Modules\Finance\Models\HostedCheckoutReservation;
+use Modules\Finance\Models\OrderInvoiceBinding;
+use Modules\Finance\Services\AutomaticCheckoutExecutionPermit;
 
 /** Internal-only reservation. No provider request, payment or public checkout authority. */
 final class ReserveHostedCheckout
@@ -32,10 +35,26 @@ final class ReserveHostedCheckout
 
     public function handle(Organization $organization, Membership $actor, int $orderId): HostedCheckoutReservation
     {
-        return DB::transaction(function () use ($organization, $actor, $orderId): HostedCheckoutReservation {
+        return $this->reserve($organization, $actor, $orderId, null);
+    }
+
+    public function handleAutomatic(Organization $org, AutomaticCheckoutExecutionPermit $execution): HostedCheckoutReservation
+    {
+        $execution->assertFor($org, $execution->order_id);
+
+        return $this->reserve($org, null, $execution->order_id, $execution);
+    }
+
+    private function reserve(Organization $organization, ?Membership $actor, int $orderId, ?AutomaticCheckoutExecutionPermit $execution): HostedCheckoutReservation
+    {
+        return DB::transaction(function () use ($organization, $actor, $orderId, $execution): HostedCheckoutReservation {
             // Same serialization root as verified receipts and binding creation.
             Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
-            $actor = $this->access->lockGlobalPermission($organization, $actor, 'finance.manage');
+            if ($actor !== null) {
+                $actor = $this->access->lockGlobalPermission($organization, $actor, 'finance.manage');
+            } elseif ($execution === null) {
+                throw self::unavailable();
+            }
             if (DB::getDriverName() !== 'pgsql' || $orderId <= 0) {
                 throw self::unavailable();
             }
@@ -46,6 +65,9 @@ final class ReserveHostedCheckout
             }
             $order = $this->orders->find($organization->id, $orderId);
             if ($order === null || ! self::matches($organization->id, $orderId, $billing, $order)) {
+                throw self::unavailable();
+            }
+            if ($execution !== null && ! OrderInvoiceBinding::query()->where('organization_id', $organization->id)->where('order_id', $orderId)->where('invoice_id', $billing->invoiceId)->where('automatic_execution_id', $execution->id)->exists()) {
                 throw self::unavailable();
             }
             try {
@@ -60,7 +82,9 @@ final class ReserveHostedCheckout
                 throw self::unavailable();
             }
             $context = $this->checkouts->selected()->contextForCurrency($order->currency);
-            if ($context === null || ! self::validContext($context)) {
+            $automaticPolicy = $execution === null ? null : AutomaticCheckoutPolicy::query()->where('organization_id', $organization->id)->whereKey($execution->policy_id)->first();
+            if ($context === null || ! self::validContext($context)
+                || ($execution !== null && ($automaticPolicy === null || $context != new CheckoutContext($automaticPolicy->provider, $automaticPolicy->merchant, $automaticPolicy->mode)))) {
                 throw self::unavailable();
             }
             $facts = [
@@ -70,7 +94,7 @@ final class ReserveHostedCheckout
                 'seller_id' => $order->sellerId, 'provider' => $context->provider, 'merchant' => $context->merchant, 'mode' => $context->mode,
                 'currency' => $order->currency, 'minor_units' => $order->minorUnits, 'order_total' => $billing->total,
                 'verified_received' => $billing->verifiedReceived, 'amount' => $billing->remaining, 'amount_minor' => $request->amountMinor,
-                'state' => 'reserved',
+                'state' => 'reserved', 'automatic_execution_id' => $execution?->id,
             ];
             $existing = HostedCheckoutReservation::query()->where('organization_id', $organization->id)->where('order_id', $orderId)->lockForUpdate()->first();
             if ($existing !== null) {
@@ -85,7 +109,7 @@ final class ReserveHostedCheckout
             }
             // The exact triple FK additionally prevents a mismatched or nonexistent binding at storage level.
             $reservation = HostedCheckoutReservation::create($facts + [
-                'reference' => $request->reference, 'reserved_by' => $actor->id, 'reserved_at' => now(),
+                'reference' => $request->reference, 'reserved_by' => $actor?->id, 'reserved_at' => now(),
             ]);
             $this->audit->record($organization, $actor, 'finance.checkout.reserved', 'hosted_checkout_reservation', $reservation->id, [
                 'order_id' => $orderId, 'invoice_id' => $billing->invoiceId, 'currency' => $request->currency,
