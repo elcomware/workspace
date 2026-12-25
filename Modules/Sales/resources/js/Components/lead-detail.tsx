@@ -2,6 +2,11 @@ import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import {
     ChevronLeft,
+    ClipboardList,
+    UserRound,
+    CalendarClock,
+    History,
+    BadgeCheck,
     FileText,
     Mail,
     MessageSquare,
@@ -39,6 +44,7 @@ import {
 
 function ProposalRows({ c, quotes }: { c: Ctx; quotes: Quote[] }) {
     const formatter = useFormat();
+    const { t } = useT();
     return (
         <div className="sales-quotes">
             {quotes.map((q) => {
@@ -50,12 +56,13 @@ function ProposalRows({ c, quotes }: { c: Ctx; quotes: Quote[] }) {
                             <strong>{q.title}</strong>
                             <small>
                                 {l?.organisation || l?.name} · {refNo(q)} ·
-                                Valid until {stamp(formatter, q.validUntil)}
+                                {t('Valid until')}{' '}
+                                {stamp(formatter, q.validUntil)}
                             </small>
                         </span>
                         <span>
                             <b>{money(formatter, q.total, q.currency)}</b>
-                            <Badge value={q.status} />
+                            <Badge value={q.status} label={t(q.status)} />
                         </span>
                     </button>
                 );
@@ -66,6 +73,7 @@ function ProposalRows({ c, quotes }: { c: Ctx; quotes: Quote[] }) {
 
 function AccountProgress({ c, l }: { c: Ctx; l: Lead }) {
     const formatter = useFormat();
+    const { t } = useT();
     const quote = current(c, l);
     const signed = !!l.contractReference;
     const status = signed
@@ -83,11 +91,13 @@ function AccountProgress({ c, l }: { c: Ctx; l: Lead }) {
     return (
         <section className="sales-panel sales-progress">
             <div className="sales-between">
-                <h3>{status}</h3>
+                <h3>
+                    <BadgeCheck aria-hidden="true" /> {t(status)}
+                </h3>
                 <span>
                     {quote
                         ? money(formatter, quote.total, quote.currency)
-                        : 'No proposal yet'}
+                        : t('No proposal yet')}
                 </span>
             </div>
             {l.stage !== 'Lost' && (
@@ -104,7 +114,7 @@ function AccountProgress({ c, l }: { c: Ctx; l: Lead }) {
                             aria-current={index === i ? 'step' : undefined}
                             data-done={i < index}
                         >
-                            {step}
+                            {t(step)}
                         </li>
                     ))}
                 </ol>
@@ -113,15 +123,16 @@ function AccountProgress({ c, l }: { c: Ctx; l: Lead }) {
                 <p className="sales-help">
                     {signed
                         ? [
-                              'Contract ' + l.contractReference,
+                              t('Contract') + ' ' + l.contractReference,
                               person(c, l.owner),
-                              'Starts ' +
+                              t('Starts') +
+                                  ' ' +
                                   stamp(formatter, l.contractStarts || ''),
                           ].join(' · ')
                         : l.stage === 'Lost'
-                          ? 'Reopen the enquiry from the follow-up panel if the client returns.'
+                          ? t('Reopen the enquiry if the client returns.')
                           : [
-                                l.nextAction || 'Arrange a conversation',
+                                l.nextAction || t('Arrange a conversation'),
                                 person(c, l.owner),
                                 stamp(formatter, l.followUp),
                             ].join(' · ')}
@@ -131,7 +142,7 @@ function AccountProgress({ c, l }: { c: Ctx; l: Lead }) {
                         className="sales-link"
                         onClick={() => c.go('finance')}
                     >
-                        Project billing
+                        {t('Project billing')}
                     </button>
                 )}
             </div>
@@ -206,16 +217,21 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
     }
     return (
         <>
-            <div className="sales-head">
+            <div className="sales-head sales-lead-head">
                 <div className="sales-record-title">
                     <button className="sales-link" onClick={() => c.go(c.view)}>
                         <ChevronLeft />
-                        {c.view === 'contacts' ? 'Contacts' : 'Sales pipeline'}
+                        {t(
+                            c.view === 'contacts'
+                                ? 'Contacts'
+                                : 'Sales pipeline',
+                        )}
                     </button>
                     <div>
                         <h2>{title(l)}</h2>
                         <p className="sales-help">
-                            {l.source} · Received {stamp(formatter, l.created)}
+                            {l.source} · {t('Received')}{' '}
+                            {stamp(formatter, l.created)}
                         </p>
                     </div>
                 </div>
@@ -226,7 +242,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                             onClick={() => setModal('edit')}
                         >
                             <Pencil />
-                            Edit details
+                            {t('Edit details')}
                         </button>
                     )}
                     {c.canManage && (
@@ -235,12 +251,12 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                             onClick={() => draftNote(c, l)}
                         >
                             <Mail />
-                            Draft outreach
+                            {t('Draft outreach')}
                         </button>
                     )}
                     <button className="sales-btn" onClick={() => c.go('inbox')}>
                         <MessageSquare />
-                        Messages
+                        {t('Messages')}
                     </button>
                     {c.canManage && isOpen(l) && (
                         <button
@@ -257,7 +273,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                 c.go('projects', l.projectId ?? undefined)
                             }
                         >
-                            Open project
+                            {t('Open project')}
                         </button>
                     ) : (
                         isOpen(l) && (
@@ -268,26 +284,33 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                 }
                             >
                                 <FileText />
-                                {currentQuote
-                                    ? 'Open proposal'
-                                    : 'Create proposal'}
+                                {t(
+                                    currentQuote
+                                        ? 'Open proposal'
+                                        : 'Create proposal',
+                                )}
                             </button>
                         )
                     )}
                 </div>
             </div>
             <AccountProgress c={c} l={l} />
-            <div className="sales-split">
+            <div className="sales-split sales-lead-detail">
                 <div>
                     <section className="sales-panel">
                         <div className="sales-between">
-                            <h3>Project brief</h3>
-                            <Badge value={l.stage} />
+                            <h3 className="sales-detail-heading">
+                                <span className="v-icon-tile is-sm">
+                                    <ClipboardList aria-hidden="true" />
+                                </span>
+                                {t('Project brief')}
+                            </h3>
+                            <Badge value={l.stage} label={t(l.stage)} />
                         </div>
                         <p className="sales-prose">{l.objective}</p>
                         {!!l.requestedOffers.length && (
                             <div className="sales-request">
-                                <h3>Selected offers</h3>
+                                <h3>{t('Selected offers')}</h3>
                                 {l.requestedOffers.map((o) => (
                                     <p key={o.id}>
                                         <span>{o.label}</span>
@@ -298,7 +321,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                                       o.price,
                                                       l.currency,
                                                   )
-                                                : 'To price'}
+                                                : t('To price')}
                                         </strong>
                                     </p>
                                 ))}
@@ -306,7 +329,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                         )}
                         {!!l.answers.length && (
                             <div className="sales-request">
-                                <h3>Brief answers</h3>
+                                <h3>{t('Brief answers')}</h3>
                                 {l.answers.map((a) => (
                                     <p key={a.question}>
                                         <span>{a.question}</span>
@@ -321,44 +344,56 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                         )}
                         <dl className="sales-grid">
                             <div>
-                                <dt>Service</dt>
-                                <dd>{serviceNames[l.service]}</dd>
+                                <dt>{t('Service')}</dt>
+                                <dd>{t(serviceNames[l.service])}</dd>
                             </div>
                             <div>
-                                <dt>Project type</dt>
-                                <dd>{lookup(goals, l.goal)}</dd>
+                                <dt>{t('Project type')}</dt>
+                                <dd>{t(lookup(goals, l.goal))}</dd>
                             </div>
                             <div>
-                                <dt>Budget</dt>
-                                <dd>{l.budget || 'To discuss'}</dd>
+                                <dt>{t('Budget')}</dt>
+                                <dd>{l.budget || t('To discuss')}</dd>
                             </div>
                             <div>
-                                <dt>Timeframe</dt>
-                                <dd>{lookup(timeframes, l.timeframe)}</dd>
+                                <dt>{t('Timeframe')}</dt>
+                                <dd>{t(lookup(timeframes, l.timeframe))}</dd>
                             </div>
                         </dl>
                     </section>
                     {quotes.length > 0 && (
                         <section className="sales-panel">
-                            <h3>Proposals</h3>
+                            <h3 className="sales-detail-heading">
+                                <span className="v-icon-tile is-sm">
+                                    <FileText aria-hidden="true" />
+                                </span>
+                                {t('Proposals')}
+                            </h3>
                             <ProposalRows c={c} quotes={quotes} />
                         </section>
                     )}
                     <section className="sales-panel">
-                        <h3>Internal activity</h3>
+                        <h3 className="sales-detail-heading">
+                            <span className="v-icon-tile is-sm">
+                                <History aria-hidden="true" />
+                            </span>
+                            {t('Internal activity')}
+                        </h3>
                         {c.canManage && (
                             <form onSubmit={note} className="sales-note">
                                 <textarea
-                                    aria-label="Activity note"
+                                    aria-label={t('Activity note')}
                                     rows={3}
                                     name="note"
-                                    placeholder="What did you learn? Record a decision or next step."
+                                    placeholder={t(
+                                        'What did you learn? Record a decision or next step.',
+                                    )}
                                     required
                                     maxLength={1600}
                                 />
                                 <div className="sales-between">
                                     <select
-                                        aria-label="Activity type"
+                                        aria-label={t('Activity type')}
                                         name="kind"
                                     >
                                         {[
@@ -368,14 +403,16 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                             'Email',
                                             'WhatsApp',
                                         ].map((s) => (
-                                            <option key={s}>{s}</option>
+                                            <option key={s} value={s}>
+                                                {t(s)}
+                                            </option>
                                         ))}
                                     </select>
                                     <button
                                         className="sales-btn"
                                         disabled={saving}
                                     >
-                                        Log activity
+                                        {t('Log activity')}
                                     </button>
                                 </div>
                             </form>
@@ -395,14 +432,19 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                 </div>
                 <div>
                     <section className="sales-panel">
-                        <h3>Contact</h3>
+                        <h3 className="sales-detail-heading">
+                            <span className="v-icon-tile is-sm">
+                                <UserRound aria-hidden="true" />
+                            </span>
+                            {t('Contact')}
+                        </h3>
                         <p className="sales-person">
                             <Avatar name={l.name} />
                             <strong>{l.name}</strong>
                         </p>
                         <p className="sales-person">
                             {l.preferred === 'email' ? <Mail /> : <Phone />}
-                            {lookup(channels, l.preferred)}
+                            {t(lookup(channels, l.preferred))}
                         </p>
                         <p>{l.contact}</p>
                         {c.canManage && (
@@ -411,19 +453,19 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                 onClick={() => setModal('repeat')}
                             >
                                 <Plus />
-                                Another enquiry
+                                {t('Another enquiry')}
                             </button>
                         )}
                         {linked.length > 0 && (
                             <div className="sales-related">
-                                <small>Other enquiries</small>
+                                <small>{t('Other enquiries')}</small>
                                 {linked.map((item) => (
                                     <button
                                         className="sales-link"
                                         key={item.id}
                                         onClick={() => c.go(c.view, item.id)}
                                     >
-                                        {serviceNames[item.service]} ·{' '}
+                                        {t(serviceNames[item.service])} ·{' '}
                                         {stamp(formatter, item.created)}
                                     </button>
                                 ))}
@@ -432,7 +474,12 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                     </section>
                     {isOpen(l) && c.canManage && (
                         <section className="sales-panel">
-                            <h3>Next step</h3>
+                            <h3 className="sales-detail-heading">
+                                <span className="v-icon-tile is-sm">
+                                    <CalendarClock aria-hidden="true" />
+                                </span>
+                                {t('Next step')}
+                            </h3>
                             <form
                                 className="sales-stack"
                                 key={JSON.stringify([
@@ -444,17 +491,19 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                 onSubmit={saveNext}
                             >
                                 <label>
-                                    Stage
+                                    {t('Stage')}
                                     <select name="stage" defaultValue={l.stage}>
                                         {['New', 'Discovery', 'Proposal'].map(
                                             (v) => (
-                                                <option key={v}>{v}</option>
+                                                <option key={v} value={v}>
+                                                    {t(v)}
+                                                </option>
                                             ),
                                         )}
                                     </select>
                                 </label>
                                 <label>
-                                    Owner
+                                    {t('Owner')}
                                     <select
                                         name="owner"
                                         defaultValue={
@@ -465,16 +514,18 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                     </select>
                                 </label>
                                 <label>
-                                    Next action
+                                    {t('Next action')}
                                     <input
                                         maxLength={220}
                                         name="nextAction"
                                         defaultValue={l.nextAction}
-                                        placeholder="Discuss the brief with the client"
+                                        placeholder={t(
+                                            'Discuss the brief with the client',
+                                        )}
                                     />
                                 </label>
                                 <label>
-                                    Follow-up date
+                                    {t('Follow-up date')}
                                     <input
                                         name="followUp"
                                         type="date"
@@ -482,7 +533,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                     />
                                 </label>
                                 <button className="sales-btn" disabled={saving}>
-                                    Save follow-up
+                                    {t('Save follow-up')}
                                 </button>
                                 {error && (
                                     <p role="alert" className="sales-warn">
@@ -490,8 +541,9 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                                     </p>
                                 )}
                                 <small>
-                                    Acceptance of a shared proposal moves this
-                                    enquiry to Won and signs its contract.
+                                    {t(
+                                        'Acceptance of a shared proposal moves this enquiry to Won and signs its contract.',
+                                    )}
                                 </small>
                             </form>
                         </section>

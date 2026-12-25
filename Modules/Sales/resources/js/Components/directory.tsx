@@ -6,12 +6,20 @@ import type { DataServerState } from '@/components/design-system/DataTable';
 import {
     ArrowUpRight,
     BadgeCheck,
+    BadgePlus,
+    Compass,
+    FileText,
+    Palette,
+    Laptop,
+    LayoutGrid,
+    Briefcase,
+    CircleCheck,
+    CalendarClock,
     BadgeDollarSign,
     Building2,
     CalendarDays,
     Columns3,
     GripVertical,
-    Handshake,
     Inbox,
     List,
     Plus,
@@ -57,6 +65,7 @@ import {
     type Stage,
 } from './sales-model';
 import { actionIcons } from '@/components/design-system/actionIcons';
+import { visiblePipelineStage } from './pipeline-stage';
 
 const help = [
     'New enquiries appear here.',
@@ -318,15 +327,17 @@ export function ImportProspects({
         <Dialog
             label={t('Import prospects')}
             closeLabel={t('Close')}
-            close={close}
+            close={() => {
+                if (!busy) close();
+            }}
         >
             <p className="sales-help">
                 {t(
                     'Paste spreadsheet rows or open a CSV with a header. Include name, contact and need. Organisation, source and deliverables are optional. Separate deliverables with |.',
                 )}
             </p>
-            <div className="sales-import">
-                <div className="sales-between">
+            <div className="sales-import sales-import-workbench">
+                <div className="sales-between sales-file-drop">
                     <input
                         aria-label={t('Prospect file')}
                         type="file"
@@ -410,7 +421,7 @@ export function ImportProspects({
                 </div>
                 {!!rows.length && (
                     <div>
-                        <strong>
+                        <strong className="sales-import-counts">
                             {t(':ready ready · :skipped skipped', {
                                 ready: formatter.number(ready.length),
                                 skipped: formatter.number(
@@ -438,11 +449,10 @@ export function ImportProspects({
                                         </small>
                                         <small>{r.objective}</small>
                                     </div>
-                                    <span
-                                        className={r.reason ? 'sales-warn' : ''}
-                                    >
-                                        {t(r.reason || 'New prospect')}
-                                    </span>
+                                    <Badge
+                                        value={r.reason ? 'Lost' : 'Won'}
+                                        label={t(r.reason || 'New prospect')}
+                                    />
                                 </div>
                             ))}
                         </div>
@@ -620,9 +630,12 @@ export function EnquiryForm({
                       : 'New enquiry',
             )}
             closeLabel={t('Close')}
-            close={close}
+            close={() => {
+                if (!busy) close();
+            }}
         >
             <form
+                className="sales-enquiry-form"
                 onSubmit={save}
                 onChange={() => {
                     if (!check.current) return;
@@ -640,10 +653,14 @@ export function EnquiryForm({
                         : t('Record the brief as the client described it.')}
                 </p>
                 <div className="sales-grid">
+                    <h3 className="sales-wide sales-form-heading">
+                        <UsersRound aria-hidden="true" /> {t('Contact')}
+                    </h3>
                     <label>
                         {t('Contact name')}
                         <input
                             name="name"
+                            data-dialog-initial-focus
                             required
                             defaultValue={lead?.name}
                             maxLength={120}
@@ -693,6 +710,9 @@ export function EnquiryForm({
                             }
                         />
                     </label>
+                    <h3 className="sales-wide sales-form-heading">
+                        <FileText aria-hidden="true" /> {t('Project brief')}
+                    </h3>
                     <label>
                         {t('Service')}
                         <select
@@ -787,6 +807,9 @@ export function EnquiryForm({
                             )}
                         </div>
                     )}
+                    <h3 className="sales-wide sales-form-heading">
+                        <CalendarDays aria-hidden="true" /> {t('Next step')}
+                    </h3>
                     <label>
                         {t('Budget')}
                         <input
@@ -908,6 +931,7 @@ function PipelineTable({
     return (
         <DataTable
             title={t(contacts ? 'Contact directory' : 'Opportunity register')}
+            empty={t('No matching enquiries')}
             rows={records}
             serverState={contacts ? contactPage.state : undefined}
             onQueryChange={
@@ -964,7 +988,7 @@ function PipelineTable({
                     key: 'owner',
                     label: t('Owner'),
                     value: (l) => person(c, l.owner),
-                    filter: true,
+                    filter: contacts,
                     render: (l) =>
                         c.members.find((m) => m.id === l.owner)?.name ||
                         t('Unassigned'),
@@ -1206,11 +1230,7 @@ export function Directory({ c }: { c: Ctx }) {
     const visible = c.leads.filter(
         (l) =>
             (!owner || String(l.owner) === owner) &&
-            (list
-                ? stage
-                    ? stage === l.stage
-                    : l.stage !== 'Lost'
-                : l.stage !== 'Lost') &&
+            visiblePipelineStage(l.stage, list, stage) &&
             (!due || (isOpen(l) && l.followUp && l.followUp <= today())) &&
             matched(
                 find,
@@ -1330,9 +1350,6 @@ export function Directory({ c }: { c: Ctx }) {
                             className="sales-overview-heading"
                             data-workspace="sales"
                         >
-                            <span className="v-icon-tile">
-                                <Handshake size={22} aria-hidden="true" />
-                            </span>
                             <h1 className="sr-only">{t('Sales pipeline')}</h1>
                             <HelpTip label={t('Sales stages')}>
                                 {t(
@@ -1371,7 +1388,10 @@ export function Directory({ c }: { c: Ctx }) {
                                 className="sales-icon"
                                 aria-label={t('List view')}
                                 aria-pressed={list}
-                                onClick={() => setList(true)}
+                                onClick={() => {
+                                    setList(true);
+                                    setFind('');
+                                }}
                             >
                                 <List />
                                 {t('List')}
@@ -1406,7 +1426,11 @@ export function Directory({ c }: { c: Ctx }) {
                 </div>
             </div>
             {!contacts && (
-                <div className="sales-overview" data-workspace="sales">
+                <div
+                    className="sales-overview"
+                    data-workspace="sales"
+                    data-list={list}
+                >
                     <div className="sales-overview-metrics" aria-live="polite">
                         {[
                             {
@@ -1453,7 +1477,7 @@ export function Directory({ c }: { c: Ctx }) {
                             </div>
                         ))}
                     </div>
-                    {dueInView.length > 0 && (
+                    {dueInView.length > 0 && !list && (
                         <Panel
                             className="sales-followups"
                             title={
@@ -1501,16 +1525,20 @@ export function Directory({ c }: { c: Ctx }) {
             )}
             {!contacts && (
                 <div className="sales-toolbar">
-                    <label className="sales-search">
-                        <Search />
-                        <input
-                            aria-label={t('Search enquiries')}
-                            placeholder={t('Search people, clients or briefs')}
-                            type="search"
-                            value={find}
-                            onChange={(e) => setFind(e.target.value)}
-                        />
-                    </label>
+                    {!list && (
+                        <label className="sales-search">
+                            <Search />
+                            <input
+                                aria-label={t('Search enquiries')}
+                                placeholder={t(
+                                    'Search people, clients or briefs',
+                                )}
+                                type="search"
+                                value={find}
+                                onChange={(e) => setFind(e.target.value)}
+                            />
+                        </label>
+                    )}
                     <select
                         className="sales-select"
                         aria-label={t('Filter by owner')}
@@ -1607,12 +1635,20 @@ export function Directory({ c }: { c: Ctx }) {
                             const group = records.filter(
                                 (l) => l.stage === lane,
                             );
+                            const LaneIcon = [
+                                BadgePlus,
+                                Compass,
+                                FileText,
+                                CircleCheck,
+                            ][i];
                             return (
                                 <section
                                     className="sales-lane"
                                     data-over={over === lane}
                                     key={lane}
                                     onDragOver={(e) => {
+                                        if (lane === 'Won' || !c.canManage)
+                                            return;
                                         e.preventDefault();
                                         setOver(lane);
                                     }}
@@ -1627,8 +1663,9 @@ export function Directory({ c }: { c: Ctx }) {
                                     }}
                                 >
                                     <h3 data-lane={lane}>
-                                        {t(salesStageLabel(lane))}
-                                        <span>{group.length}</span>
+                                        <LaneIcon aria-hidden="true" />
+                                        {t(salesStageLabel(lane))} ·{' '}
+                                        {formatter.number(group.length)}
                                     </h3>
                                     {group.length === 0 && (
                                         <p className="sales-slot">
@@ -1637,6 +1674,14 @@ export function Directory({ c }: { c: Ctx }) {
                                     )}
                                     {group.map((l) => {
                                         const quote = current(c, l);
+                                        const ServiceIcon =
+                                            l.service === 'identity'
+                                                ? Palette
+                                                : l.service === 'technology'
+                                                  ? Laptop
+                                                  : l.service === 'environment'
+                                                    ? Building2
+                                                    : LayoutGrid;
                                         return (
                                             <article
                                                 key={l.id}
@@ -1654,52 +1699,137 @@ export function Directory({ c }: { c: Ctx }) {
                                                 }}
                                                 onDragEnd={() => setOver('')}
                                             >
-                                                <div className="bc-heading">
-                                                    <button
-                                                        type="button"
-                                                        title={title(l)}
-                                                        onClick={() =>
-                                                            c.go('crm', l.id)
-                                                        }
+                                                <div className="bc-heading sales-card-heading">
+                                                    {isOpen(l) &&
+                                                        c.canManage && (
+                                                            <GripVertical
+                                                                className="sales-drag-grip"
+                                                                aria-hidden="true"
+                                                            />
+                                                        )}
+                                                    <span
+                                                        className="v-icon-tile is-sm sales-service-icon"
+                                                        data-service={l.service}
                                                     >
-                                                        {title(l)}
-                                                    </button>
+                                                        <ServiceIcon aria-hidden="true" />
+                                                    </span>
+                                                    <div className="sales-card-title">
+                                                        <button
+                                                            type="button"
+                                                            title={title(l)}
+                                                            onClick={() =>
+                                                                c.go(
+                                                                    'crm',
+                                                                    l.id,
+                                                                )
+                                                            }
+                                                        >
+                                                            {title(l)}
+                                                        </button>
+                                                        <small>
+                                                            {l.name}
+                                                            {l.source
+                                                                ? ' · ' +
+                                                                  l.source
+                                                                : ''}{' '}
+                                                            ·{' '}
+                                                            {t(
+                                                                serviceNames[
+                                                                    l.service
+                                                                ],
+                                                            )}
+                                                        </small>
+                                                    </div>
                                                     {cards.toggle(
                                                         l.id,
                                                         title(l),
                                                     )}
                                                 </div>
                                                 {cards.isOpen(l.id) && (
-                                                    <div className="bc-details">
-                                                        <div className="sales-cardtop">
-                                                            <span
-                                                                data-service={
-                                                                    l.service
-                                                                }
-                                                            >
-                                                                {t(
-                                                                    serviceNames[
-                                                                        l
-                                                                            .service
-                                                                    ],
+                                                    <div className="bc-details sales-card-detail">
+                                                        {(quote ||
+                                                            l.budget) && (
+                                                            <p className="sales-card-value">
+                                                                <Briefcase aria-hidden="true" />
+                                                                <b>
+                                                                    {quote
+                                                                        ? money(
+                                                                              formatter,
+                                                                              quote.total,
+                                                                              quote.currency,
+                                                                          )
+                                                                        : t(
+                                                                              'Budget',
+                                                                          ) +
+                                                                          ': ' +
+                                                                          l.budget}
+                                                                </b>
+                                                                {quote && (
+                                                                    <Badge
+                                                                        value={
+                                                                            quote.status
+                                                                        }
+                                                                        label={t(
+                                                                            quote.status,
+                                                                        )}
+                                                                    />
                                                                 )}
-                                                            </span>
-                                                            {isOpen(l) && (
-                                                                <GripVertical aria-hidden="true" />
+                                                            </p>
+                                                        )}
+                                                        <div className="sales-card-owner">
+                                                            <Avatar
+                                                                name={person(
+                                                                    c,
+                                                                    l.owner,
+                                                                )}
+                                                            />
+                                                            <small>
+                                                                {person(
+                                                                    c,
+                                                                    l.owner,
+                                                                )}
+                                                            </small>
+                                                            {l.stage ===
+                                                            'Won' ? (
+                                                                <Badge
+                                                                    value="Won"
+                                                                    label={t(
+                                                                        'Won',
+                                                                    )}
+                                                                />
+                                                            ) : (
+                                                                <span
+                                                                    className={
+                                                                        l.followUp &&
+                                                                        l.followUp <=
+                                                                            dueOn
+                                                                            ? 'sales-warn'
+                                                                            : ''
+                                                                    }
+                                                                >
+                                                                    <CalendarClock aria-hidden="true" />{' '}
+                                                                    {l.followUp
+                                                                        ? stamp(
+                                                                              formatter,
+                                                                              l.followUp,
+                                                                          )
+                                                                        : t(
+                                                                              'No date',
+                                                                          )}
+                                                                </span>
                                                             )}
                                                         </div>
-                                                        <span>
-                                                            {l.name}
-                                                            {l.source
-                                                                ? ' · ' +
-                                                                  l.source
-                                                                : ''}
-                                                        </span>
-                                                        {l.objective && (
-                                                            <p>{l.objective}</p>
-                                                        )}
-                                                        {l.nextAction &&
-                                                            isOpen(l) && (
+                                                        {l.stage === 'Won' &&
+                                                            l.contractReference && (
+                                                                <p className="sales-card-value">
+                                                                    <FileText aria-hidden="true" />{' '}
+                                                                    {
+                                                                        l.contractReference
+                                                                    }
+                                                                </p>
+                                                            )}
+                                                        {isOpen(l) &&
+                                                            l.nextAction && (
                                                                 <div className="sales-next">
                                                                     <strong>
                                                                         {t(
@@ -1713,29 +1843,18 @@ export function Directory({ c }: { c: Ctx }) {
                                                                     </p>
                                                                 </div>
                                                             )}
-                                                        {(quote ||
-                                                            l.budget) && (
-                                                            <b>
-                                                                {quote
-                                                                    ? money(
-                                                                          formatter,
-                                                                          quote.total,
-                                                                          quote.currency,
-                                                                      )
-                                                                    : t(
-                                                                          'Budget',
-                                                                      ) +
-                                                                      ' · ' +
-                                                                      l.budget}
-                                                            </b>
-                                                        )}
-                                                        <span>
-                                                            {t('Owner')} ·{' '}
-                                                            {person(c, l.owner)}
-                                                        </span>
+                                                        {isOpen(l) &&
+                                                            l.objective && (
+                                                                <small className="sales-card-brief">
+                                                                    <FileText aria-hidden="true" />{' '}
+                                                                    {
+                                                                        l.objective
+                                                                    }
+                                                                </small>
+                                                            )}
                                                         <button
                                                             type="button"
-                                                            className="sales-link"
+                                                            className="sales-link sales-card-link"
                                                             onClick={() =>
                                                                 c.go(
                                                                     'crm',
@@ -1748,47 +1867,6 @@ export function Directory({ c }: { c: Ctx }) {
                                                         </button>
                                                     </div>
                                                 )}
-                                                <span className="sales-cardbottom">
-                                                    <span
-                                                        className={
-                                                            isOpen(l) &&
-                                                            l.followUp &&
-                                                            l.followUp <=
-                                                                today()
-                                                                ? 'sales-warn'
-                                                                : ''
-                                                        }
-                                                    >
-                                                        {l.stage === 'Won' ? (
-                                                            <>
-                                                                <BadgeCheck />
-                                                                {t(
-                                                                    salesStageLabel(
-                                                                        'Won',
-                                                                    ),
-                                                                )}
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <CalendarDays />
-                                                                {l.followUp
-                                                                    ? stamp(
-                                                                          formatter,
-                                                                          l.followUp,
-                                                                      )
-                                                                    : t(
-                                                                          'No date',
-                                                                      )}
-                                                            </>
-                                                        )}
-                                                    </span>
-                                                    <Avatar
-                                                        name={person(
-                                                            c,
-                                                            l.owner,
-                                                        )}
-                                                    />
-                                                </span>
                                             </article>
                                         );
                                     })}
