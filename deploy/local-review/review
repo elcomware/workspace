@@ -37,7 +37,7 @@ if [[ "$action" == up ]]; then
             echo 'Application source changed; this repair cannot be used as a database upgrade.' >&2
             exit 2
         }
-        for service in web ssr worker mail scheduler edge; do
+        for service in web ssr worker mail scheduler edge commerce-worker; do
             if [[ -n $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$service") ]]; then
                 echo 'Stop the existing local review stack before repairing it.' >&2
                 exit 2
@@ -83,6 +83,38 @@ fi
 compose() {
     docker compose --project-name "$project" --env-file "$secret_file" -f "$REVIEW_BUILD_CONTEXT/deploy/local-review/compose.yaml" "$@"
 }
+# Check only the required connection shape, never dump cached environment or secrets.
+commerce_ready() {
+    compose exec -T web php -r '
+        require "vendor/autoload.php";
+        $app = require "bootstrap/app.php";
+        $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $queue = config("queue.connections.commerce_checkout_database");
+        if (config("database.default") !== "pgsql" || config("queue.default") !== "redis"
+            || config("integrations-paydunya.enabled") !== false || config("workspace.commerce_order_review") !== false
+            || config("finance-hosted-checkout.buyer_enabled", false) !== false
+            || config("finance-hosted-checkout.dispatch_enabled") !== false
+            || config("finance-hosted-checkout.confirmation_enabled") !== false
+            || config("finance-hosted-checkout.reconciliation_enabled", false) !== false
+            || config("finance-provider-capture.enabled") !== false
+            || config("finance-provider-capture.automatic_finalize", false) !== false
+            || config("finance-receivable.enabled", false) !== false
+            || config("finance-refund-review.enabled", false) !== false
+            || config("workspace.commerce_guest_verification") !== false
+            || config("workspace.commerce_guest_registration") !== false
+            || config("commerce-delivery.enabled") !== false
+            || config("workspace.commerce_generation_dispatch") !== false
+            || config("commerce-generation-results.enabled", false) !== false
+            || !is_array($queue) || ($queue["driver"] ?? null) !== "database"
+            || !array_key_exists("connection", $queue) || $queue["connection"] !== null
+            || ($queue["table"] ?? null) !== "jobs" || ($queue["queue"] ?? null) !== "commerce-checkout"
+            || ($queue["retry_after"] ?? null) !== 120 || ($queue["after_commit"] ?? null) !== false) {
+            fwrite(STDERR, "The installed local review lacks the approved disabled transactional commerce queue.\n");
+            exit(2);
+        }
+        echo "Local disabled commerce queue contract confirmed.\n";
+    '
+}
 case "$action" in
     up)
         compose config --quiet
@@ -99,10 +131,24 @@ case "$action" in
         compose ps
         printf '\nOpen https://localhost:8443 (local self-signed certificate)\nMailpit: http://localhost:18025\n'
         ;;
-    stop) compose stop ;;
-    status) compose ps --all ;;
-    logs) compose logs --tail=50 "${@:2}" ;;
+    stop) compose --profile commerce stop ;;
+    status) compose --profile commerce ps --all ;;
+    commerce)
+        [[ $# == 1 ]] || { echo 'Usage: review commerce' >&2; exit 2; }
+        commerce_ready
+        compose --profile commerce up -d --no-build --wait --wait-timeout 180 commerce-worker
+        ;;
+    commerce-restart)
+        [[ $# == 1 ]] || { echo 'Usage: review commerce-restart' >&2; exit 2; }
+        commerce_ready
+        compose --profile commerce restart commerce-worker
+        ;;
+    commerce-stop)
+        [[ $# == 1 ]] || { echo 'Usage: review commerce-stop' >&2; exit 2; }
+        compose --profile commerce stop commerce-worker
+        ;;
+    logs) compose --profile commerce logs --tail=50 "${@:2}" ;;
     tools) compose --profile tools up -d --no-build adminer ;;
     cert) compose cp edge:/run/tls/fullchain.pem "${2:-$state/localhost.crt}" ;;
-    *) echo 'Usage: review up [--demo] | repair [--demo] | status | stop | logs [service] | tools | cert [path]' >&2; exit 2 ;;
+    *) echo 'Usage: review up [--demo] | repair [--demo] | status | stop | commerce | commerce-restart | commerce-stop | logs [service] | tools | cert [path]' >&2; exit 2 ;;
 esac
