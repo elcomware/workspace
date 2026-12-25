@@ -17,6 +17,7 @@ use App\Contracts\Publishing\SiteSummary;
 use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Modules\Sales\Actions\EnsureDefaultPipeline;
 use Modules\Sales\Models\Account;
 use Modules\Sales\Models\Activity;
@@ -102,8 +103,8 @@ final class SalesDashboardData
             $questionPrompts[$q->id] = $q->prompt;
         }
 
-        $open = request()->string('open')->toString();
-        $directory = request()->query('view') === 'contacts' && preg_match('/^[eo][0-9]+$/D', $open) !== 1;
+        $selectedLead = request()->string('open')->toString();
+        $directory = request()->query('view') === 'contacts' && preg_match('/^[eo][0-9]+$/D', $selectedLead) !== 1;
         $contactPage = request()->query('view') === 'contacts' ? ContactDirectory::page($orgId, $memberNames, $campaignNames) : null;
         $ids = ['c' => [], 'e' => [], 'o' => []];
         foreach ($contactPage['ids'] ?? [] as $id) {
@@ -303,6 +304,26 @@ final class SalesDashboardData
         $permissions = $this->access->effectivePermissionCodes($membership);
         $canManage = in_array('sales.manage', $permissions, true) || in_array('access.manage', $permissions, true);
         $public = $this->contactDetails->published($orgId);
+
+        // Only the selected lead needs the immutable commercial request; never send
+        // large frozen scope/terms for every row or query once per lead.
+        foreach ($leads as $index => $lead) {
+            if ($lead['id'] !== $selectedLead || ! is_int($lead['enquiryId'])) {
+                continue;
+            }
+            $fixed = DB::table('enquiry_fixed_requests')->where('organization_id', $orgId)
+                ->where('enquiry_id', $lead['enquiryId'])->value('snapshot');
+            if (is_string($fixed)) {
+                $snapshot = json_decode($fixed, true, flags: JSON_THROW_ON_ERROR);
+                if (is_array($snapshot)) {
+                    $leads[$index]['fixedRequest'] = array_intersect_key($snapshot, array_flip([
+                        'offer_code', 'title_en', 'title_fr', 'scope_en', 'scope_fr', 'terms_en', 'terms_fr',
+                        'terms_version', 'currency', 'minor_units', 'net', 'tax', 'total',
+                    ]));
+                }
+            }
+            break;
+        }
 
         return [
             'organization' => [

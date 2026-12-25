@@ -22,5 +22,6 @@ final readonly class PublicEnquiry
         public ?PublicEnquiryAttribution $attribution = null,
         public array $offerIds = [],
         public ?string $requestId = null,
+        public ?FixedRequestReference $fixedRequest = null,
     ) {}
 }

@@ -2,19 +2,25 @@
 
 namespace Modules\Sales\Services\Contracts;
 
+use App\Contracts\Catalogue\PurchasableOffers;
 use App\Contracts\Marketing\CampaignDirectory;
 use App\Contracts\Publishing\PublishedEntry;
 use App\Contracts\Publishing\PublishedOffers;
 use App\Contracts\Publishing\SiteContent;
 use App\Contracts\Publishing\SiteSummary;
 use App\Contracts\Sales\EnquiryIntake;
+use App\Contracts\Sales\EnquirySubmissionConflict;
+use App\Contracts\Sales\FixedRequestUnavailable;
 use App\Contracts\Sales\PublicEnquiry;
 use App\Contracts\Sales\ReceivedEnquiry;
 use App\Models\Organization;
+use App\Support\PublicFixedRequest;
 use App\Support\PublicOfferRoute;
 use App\Support\PublicSiteRoutes;
 use Illuminate\Encryption\Encrypter;
+use Illuminate\Support\Facades\DB;
 use Modules\Sales\Actions\CaptureEnquiry;
+use Modules\Sales\Models\Enquiry;
 
 /** Records submissions from the public website as sales enquiries. */
 final class WebsiteEnquiryIntake implements EnquiryIntake
@@ -25,6 +31,7 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
         private readonly CampaignDirectory $campaigns,
         private readonly PublishedOffers $publishedOffers,
         private readonly Encrypter $encryption,
+        private readonly PurchasableOffers $purchases,
     ) {}
 
     public function receive(string $organizationSlug, PublicEnquiry $enquiry): ?ReceivedEnquiry
@@ -79,6 +86,10 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
                 $organization->id, $data['sender'], $data['email'], $data['phone'], $data['organisation'],
                 $data['channel'], $data['needs'], $brief, $requested, $attribution, $campaign,
             ];
+            if ($enquiry->fixedRequest !== null) {
+                // A caller's reviewed version is part of the replay identity, not a price.
+                $canonical[] = [$enquiry->fixedRequest->code, $enquiry->fixedRequest->version, $enquiry->fixedRequest->language];
+            }
             $data['public_submission'] = [
                 'id' => $enquiry->requestId,
                 'digest' => hash_hmac('sha256', json_encode($canonical, JSON_THROW_ON_ERROR), $this->encryption->getKey()),
@@ -97,7 +108,60 @@ final class WebsiteEnquiryIntake implements EnquiryIntake
             $data['attribution'] = $attribution;
         }
 
-        $record = $this->capture->handle($organization, null, $data);
+        if ($enquiry->fixedRequest === null) {
+            $record = $this->capture->handle($organization, null, $data);
+
+            return new ReceivedEnquiry($record->id, $record->status);
+        }
+
+        return DB::transaction(function () use ($organization, $enquiry, $data, $published): ReceivedEnquiry {
+            $reference = $enquiry->fixedRequest;
+            $submission = $data['public_submission'] ?? null;
+            if ($reference === null || $submission === null) {
+                throw new FixedRequestUnavailable;
+            }
+            $existing = $this->replay($organization->id, $submission);
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            $policy = $this->purchases->lock($organization->id, $reference->code, $organization->currency, now()->toDateString());
+            // A concurrent identical submit may have committed while obtaining the offer lock.
+            $existing = $this->replay($organization->id, $submission);
+            if ($existing !== null) {
+                return $existing;
+            }
+            $entry = PublicOfferRoute::find($published, $reference->code);
+            if ($policy === null || ! PublicFixedRequest::eligible($policy)
+                || $entry === null || $policy->organizationId !== $organization->id
+                || $policy->offerId !== $entry->catalogueId() || $policy->offerCode !== $reference->code
+                || ! in_array($reference->language, PublicOfferRoute::languages($entry), true)
+                || ! hash_equals(PublicFixedRequest::version($policy, $this->encryption), $reference->version)) {
+                throw new FixedRequestUnavailable;
+            }
+
+            $data['fixed_request'] = [
+                'snapshot' => PublicFixedRequest::snapshot($policy),
+                'language' => $reference->language,
+            ];
+            $record = $this->capture->handle($organization, null, $data);
+
+            return new ReceivedEnquiry($record->id, $record->status);
+        });
+
+    }
+
+    /** @param array{id: string, digest: string} $submission */
+    private function replay(int $organizationId, array $submission): ?ReceivedEnquiry
+    {
+        $record = Enquiry::query()->where('organization_id', $organizationId)
+            ->where('public_request_id', $submission['id'])->first();
+        if ($record === null) {
+            return null;
+        }
+        if ($record->public_request_digest === null || ! hash_equals($record->public_request_digest, $submission['digest'])) {
+            throw new EnquirySubmissionConflict;
+        }
 
         return new ReceivedEnquiry($record->id, $record->status);
     }
