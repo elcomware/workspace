@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Learning\Actions\ChangeLearningGrant;
 use Modules\Learning\Actions\CorrectLearningGrade;
 use Modules\Learning\Actions\CreateCurriculumNode;
 use Modules\Learning\Actions\CreateLearningOffering;
@@ -17,14 +18,18 @@ use Modules\Learning\Actions\MarkLearningAttempt;
 use Modules\Learning\Actions\OpenLearningOffering;
 use Modules\Learning\Actions\PublishCurriculumRelease;
 use Modules\Learning\Actions\PublishLearningAssessment;
+use Modules\Learning\Actions\RecordLearningCompletion;
 use Modules\Learning\Actions\ReleaseLearningGrade;
 use Modules\Learning\Actions\RequestLearningRegistration;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Actions\SaveLearningAssessment;
+use Modules\Learning\Actions\SetLearningCompletionPolicy;
 use Modules\Learning\Actions\SetLearningFacilitator;
 use Modules\Learning\Actions\StartLearningAttempt;
 use Modules\Learning\Actions\SubmitLearningAttempt;
+use Modules\Learning\Services\CompletionEvidence;
+use Modules\Learning\Services\LearningPlayer;
 use Tests\TestCase;
 
 final class LearningAssessmentAttemptTest extends TestCase
@@ -77,11 +82,14 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->actingAs($owner);
 
         $fileDefinition = $definition;
+        $fileDefinition['kind'] = 'formative';
         $fileDefinition['titles'] = ['en' => 'File evidence', 'fr' => 'Justificatif'];
         $fileDefinition['sections'][0]['questions'] = [['id' => 'evidence', 'type' => 'file', 'weight' => 10000, 'prompts' => ['en' => 'Upload your work', 'fr' => 'Déposez votre travail'], 'choices' => [], 'correct' => [], 'rubric' => [['id' => 'quality', 'weight' => 10000, 'labels' => ['en' => 'Quality', 'fr' => 'Qualité']]]]];
         $fileDraft = $save->handle($org, $actor, $release->id, $node->id, null, 0, $fileDefinition);
         $fileVersion = app(PublishLearningAssessment::class)->handle($org, $actor, $fileDraft->id, $fileDraft->revision);
+        app(SetLearningCompletionPolicy::class)->handle($org, $actor, $offering->id, 'summative');
         app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
+        expect(fn () => app(SetLearningCompletionPolicy::class)->handle($org, $actor, $offering->id, 'lessons'))->toThrow(ValidationException::class);
         expect(fn () => $save->handle($org, $actor, $release->id, $node->id, null, 0, $definition))->toThrow(ValidationException::class);
         $learner = User::factory()->create();
         $registration = app(RequestLearningRegistration::class)->handle($learner, $offering->public_key);
@@ -156,9 +164,22 @@ final class LearningAssessmentAttemptTest extends TestCase
         /* Result was marked by the assigned facilitator and remains unreleased. */
         expect($marked->score)->toBe(9000)->and($marked->passed)->toBeTrue()->and($marked->released_at)->toBeNull();
         $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->missing('assessment.attempt.score'));
+        app(LearningPlayer::class)->complete($learner, $grant->id, $node->id, 'fr');
+        $completion = app(CompletionEvidence::class);
+        expect($completion->evaluate($grant)['eligible'])->toBeFalse();
+        expect(fn () => app(RecordLearningCompletion::class)->handle($org, $actor, $grant->id))->toThrow(ValidationException::class);
         $released = app(ReleaseLearningGrade::class)->handle($org, $actor, $attempt->id);
         $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('assessment.attempt.score', 9000)->where('assessment.attempt.passed', true));
         expect($released->released_at)->not->toBeNull()->and($released->locale)->toBe('fr');
+        expect($completion->evaluate($grant)['eligible'])->toBeTrue();
+        $award = app(RecordLearningCompletion::class)->handle($org, $actor, $grant->id);
+        expect($award->evidence['assessments'][0]['score'])->toBe(9000)->and($award->evidence['assessments'][0]['grade_revision'])->toBe(0);
+        expect(app(RecordLearningCompletion::class)->handle($org, $actor, $grant->id)->id)->toBe($award->id);
+        $recordPath = '/portal/learning/records/'.$award->id;
+        $this->get($recordPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-record')->where('record.evidence.assessments.0.score', 9000)->where('record.reviewNeeded', false));
+        $this->actingAs($otherLearner)->get($recordPath)->assertNotFound();
+        $this->actingAs($learner);
+
         $correction = app(CorrectLearningGrade::class);
         $corrected = $correction->handle($org, $actor, $attempt->id, 0, ['essay' => ['reason' => 6000]], 'Revised feedback', 'Rubric moderation');
         expect($corrected->score)->toBe(8000)->and($corrected->revision)->toBe(1);
@@ -176,8 +197,17 @@ final class LearningAssessmentAttemptTest extends TestCase
         expect(fn () => app(MarkLearningAttempt::class)->handle($org, $actor, $attempt->id, ['essay' => ['reason' => 10000]], 'Changed'))->toThrow(ValidationException::class);
         expect(fn () => $submit->handle(User::factory()->create(), $grant->id, $attempt->id, ['choice' => ['b'], 'essay' => 'Other']))->toThrow(ValidationException::class);
         $second = $start->handle($learner, $grant->id, $version->id, 'en');
+        expect($completion->evaluate($grant)['eligible'])->toBeTrue();
+        $correction->handle($org, $actor, $attempt->id, 1, ['essay' => ['reason' => 2000]], 'Moderation', 'Revised score');
+        expect($completion->evaluate($grant)['eligible'])->toBeFalse();
+        expect($completion->reviewNeeded($award))->toBeTrue()->and($award->fresh()->evidence['assessments'][0]['score'])->toBe(9000);
+        $this->get($recordPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('record.reviewNeeded', true)->where('record.evidence.assessments.0.score', 9000));
         $this->travel(31)->minutes();
         expect(fn () => $submit->handle($learner, $grant->id, $second->id, ['choice' => ['a'], 'essay' => 'Late']))->toThrow(ValidationException::class);
         expect(fn () => $start->handle($learner, $grant->id, $version->id, 'en'))->toThrow(ValidationException::class);
+        app(ChangeLearningGrant::class)->handle($org, $actor, $grant->id, 'suspend', 'Synthetic access suspension');
+        $this->get($recordPath)->assertOk();
+        $this->get('/portal/learning/'.$grant->id)->assertNotFound();
+        $this->get('/portal/learning')->assertOk()->assertInertia(fn (Assert $page) => $page->where('learning.rows.0.completionRecordId', $award->id)->where('learning.rows.0.grantId', null));
     }
 }
