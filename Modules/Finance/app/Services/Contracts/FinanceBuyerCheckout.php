@@ -27,6 +27,7 @@ use Modules\Finance\Services\BuyerCheckoutEligibility;
 use Modules\Finance\Services\BuyerCheckoutFacts;
 use Modules\Finance\Services\BuyerCheckoutGate;
 use Modules\Finance\Services\HostedCheckoutSessionVault;
+use Modules\Finance\Services\OrderIncomeScope;
 use Throwable;
 
 final class FinanceBuyerCheckout implements BuyerCheckout
@@ -119,7 +120,7 @@ final class FinanceBuyerCheckout implements BuyerCheckout
 
     private function canPrepare(BuyerCheckoutFacts $facts): bool
     {
-        return BuyerCheckoutGate::enabled() && $facts->order->origin === 'digital' && $facts->billing === null
+        return BuyerCheckoutGate::enabled() && OrderIncomeScope::supportsAutomatic($facts->order) && $facts->billing === null
             && $facts->holds !== null && $facts->holds->activeCount === 0 && $facts->holds->lineId === $facts->order->lineId && $facts->holds->revision >= 0
             && $this->eligibility->browserAvailable($facts->order->currency);
     }

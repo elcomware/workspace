@@ -104,6 +104,10 @@ final class CommercePaymentController
             ->where('organization_id', $seller->id)->where('user_id', $buyer->id)->exists()) {
             return null;
         }
+        $training = $this->orders->trainingByReference($seller, $buyer, $reference);
+        if ($training !== null) {
+            return [$seller, $buyer, $training['orderId'], $training['summary']];
+        }
         $verified = $this->intents->consumedForBuyer($seller, $buyer, $page);
         foreach ($this->orders->indexedForIntents($seller, $buyer, $verified['intents']) as $id => $projection) {
             if (hash_equals($projection->summary->reference, $reference)) {
