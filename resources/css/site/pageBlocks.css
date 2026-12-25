@@ -239,3 +239,10 @@
 .pbx-photo:has(img + img) img:first-child:nth-last-child(odd) {
     grid-column: 1 / -1;
 }
+
+/* Published library documents keep their actual preview aspect ratio in both views. */
+.pbx-photo[data-document] img {
+    aspect-ratio: auto;
+    max-height: 34rem;
+    object-fit: contain;
+}
