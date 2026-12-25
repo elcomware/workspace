@@ -103,6 +103,10 @@ final class VerifyBankReceipt
                 return $payment;
             }
 
+            if ($this->orderReceipts->blocksNewManualAllocation($invoice)) {
+                throw ValidationException::withMessages(['receipt' => __('Online checkout is unresolved. Keep the bank evidence pending for reconciliation.')]);
+            }
+
             if (! in_array($invoice->status, ['issued', 'partially_paid'], true)
                 || Payment::query()->where('organization_id', $organization->id)->where('entry_id', $entry->id)->exists()
                 || Payment::query()->where('organization_id', $organization->id)->whereRaw('lower(trim(external_reference)) = lower(?)', [trim($transaction->reference)])->exists()) {

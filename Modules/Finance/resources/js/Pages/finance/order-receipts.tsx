@@ -6,10 +6,9 @@ import {
     Link2,
     ReceiptText,
     Search,
-    X,
     XCircle,
 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
 import {
@@ -18,11 +17,13 @@ import {
 } from '@/components/design-system/DataTable';
 import { tableVisit } from '@/components/design-system/tableVisit';
 import { Combobox } from '@/components/design-system/Controls';
-import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import '@Modules/Finance/resources/css/order-receipts.css';
+import {
+    orderReviewJson as json,
+    OrderReviewModal as Modal,
+} from '../../Components/finance/OrderReviewShared';
 
 type Status = 'pending' | 'approved' | 'rejected';
 type Row = {
@@ -94,6 +95,7 @@ type Review = {
     sourceReference: string;
     bookedOn: string;
     sourceStillMatches: boolean;
+    allocationBlocked: boolean;
 };
 const labels = {
     pending: 'Pending receipt review',
@@ -101,82 +103,15 @@ const labels = {
     rejected: 'Rejected',
 } as const;
 
-async function json<T>(
-    url: string,
-    signal?: AbortSignal,
-    body?: object,
-): Promise<T> {
-    const cookie = document.cookie
-        .split('; ')
-        .find((part) => part.startsWith('XSRF-TOKEN='));
-    const response = await fetch(url, {
-        method: body ? 'POST' : 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal,
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-XSRF-TOKEN': decodeURIComponent(cookie?.slice(11) ?? ''),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!response.ok) {
-        if (response.status === 422) {
-            const x = (await response.json()) as {
-                errors?: Record<string, string[]>;
-            };
-            throw new Error(Object.values(x.errors ?? {})[0]?.[0] ?? '');
-        }
-        throw new Error('');
-    }
-    return response.json() as Promise<T>;
-}
 function StatusChip({ status }: { status: Status }) {
     const { t } = useT();
     return (
-        <span className="fr-receipt-status" data-kind={status}>
+        <span className="fr-review-status" data-kind={status}>
             <span aria-hidden />
             {t(labels[status])}
         </span>
     );
 }
-function Modal({
-    title,
-    close,
-    children,
-    busy = false,
-}: {
-    title: string;
-    close: () => void;
-    children: ReactNode;
-    busy?: boolean;
-}) {
-    const { t } = useT();
-    return (
-        <NativeModalFrame
-            aria-label={title}
-            className="fr-receipt-dialog"
-            onRequestClose={() => {
-                if (!busy) close();
-            }}
-        >
-            <div className="fr-receipt-modal-head">
-                <h2>{title}</h2>
-                <Button
-                    variant="icon"
-                    onClick={close}
-                    disabled={busy}
-                    aria-label={t('Close')}
-                >
-                    <X size={18} />
-                </Button>
-            </div>
-            {children}
-        </NativeModalFrame>
-    );
-}
-
 function ReceiptForm({
     base,
     mode,
@@ -347,14 +282,14 @@ function ReceiptForm({
             busy={busy}
         >
             <form
-                className="fr-receipt-form"
+                className="fr-review-form"
                 onSubmit={(e) => {
                     e.preventDefault();
                     void submit();
                 }}
                 autoComplete="off"
             >
-                <p className="fr-receipt-help">
+                <p className="fr-review-help">
                     {t(
                         mode === 'link'
                             ? 'Review an existing issued invoice against the accepted order. This does not issue an invoice or record payment.'
@@ -378,7 +313,7 @@ function ReceiptForm({
                     }}
                 />
                 {order && (
-                    <div className="fr-receipt-amount">
+                    <div className="fr-review-amount">
                         <span>
                             {order.reference} · {order.accountName}
                         </span>
@@ -421,7 +356,7 @@ function ReceiptForm({
                                     }))}
                                 />
                                 {options.candidates.length === 0 && (
-                                    <p className="fr-receipt-help">
+                                    <p className="fr-review-help">
                                         {t(
                                             'No matching issued invoice is available. Review billing evidence in Invoices first.',
                                         )}
@@ -440,7 +375,7 @@ function ReceiptForm({
                     <>
                         {options.billing?.state === 'collectible' ? (
                             <>
-                                <dl className="fr-receipt-evidence">
+                                <dl className="fr-review-evidence">
                                     <div>
                                         <dt>{t('Invoice')}</dt>
                                         <dd>{options.invoice}</dd>
@@ -470,7 +405,7 @@ function ReceiptForm({
                                 <label htmlFor="payment-source-reference">
                                     {t('Exact bank statement reference')}
                                 </label>
-                                <div className="fr-receipt-fieldline">
+                                <div className="fr-review-fieldline">
                                     <input
                                         id="payment-source-reference"
                                         value={reference}
@@ -574,7 +509,7 @@ function ReceiptForm({
                                 )}
                             </>
                         ) : (
-                            <p className="fr-receipt-help">
+                            <p className="fr-review-help">
                                 {t(
                                     options.billing?.state === 'settled'
                                         ? 'This order is already settled.'
@@ -585,11 +520,11 @@ function ReceiptForm({
                     </>
                 )}
                 {error && (
-                    <p role="alert" className="fr-receipt-error">
+                    <p role="alert" className="fr-review-error">
                         {error}
                     </p>
                 )}
-                <div className="fr-receipt-actions">
+                <div className="fr-review-actions">
                     <Button onClick={close} disabled={busy}>
                         {t('Cancel')}
                     </Button>
@@ -671,8 +606,8 @@ function ReviewForm({
     return (
         <Modal title={t('Review receipt evidence')} close={close} busy={busy}>
             {data ? (
-                <div className="fr-receipt-form">
-                    <div className="fr-receipt-amount">
+                <div className="fr-review-form">
+                    <div className="fr-review-amount">
                         <span>
                             {row.order} · {row.invoice}
                         </span>
@@ -684,7 +619,7 @@ function ReviewForm({
                             )}
                         </strong>
                     </div>
-                    <dl className="fr-receipt-evidence">
+                    <dl className="fr-review-evidence">
                         <div>
                             <dt>{t('Corroborated payer name')}</dt>
                             <dd>{data.payer}</dd>
@@ -704,15 +639,17 @@ function ReviewForm({
                             </dd>
                         </div>
                     </dl>
-                    <p className="fr-receipt-help">
+                    <p className="fr-review-help">
                         {t(
-                            data.sourceStillMatches
-                                ? 'Confirm the payer, existing bank evidence and exact order. Approval verifies the receipt and records the allocation atomically.'
-                                : 'The bank source no longer matches. Do not approve. Reject the association or leave it pending for review.',
+                            data.allocationBlocked
+                                ? 'Online checkout is unresolved. Keep the bank evidence pending for reconciliation.'
+                                : data.sourceStillMatches
+                                  ? 'Confirm the payer, existing bank evidence and exact order. Approval verifies the receipt and records the allocation atomically.'
+                                  : 'The bank source no longer matches. Do not approve. Reject the association or leave it pending for review.',
                         )}
                     </p>
                     {decision ? (
-                        <div className="fr-receipt-confirm">
+                        <div className="fr-review-confirm">
                             <strong>
                                 {t(
                                     decision === 'approved'
@@ -727,7 +664,7 @@ function ReviewForm({
                                         : 'Rejection does not return funds or change the original bank record.',
                                 )}
                             </small>
-                            <div className="fr-receipt-actions">
+                            <div className="fr-review-actions">
                                 <Button
                                     onClick={() => setDecision(null)}
                                     disabled={busy}
@@ -741,6 +678,11 @@ function ReviewForm({
                                             : 'danger'
                                     }
                                     loading={busy}
+                                    disabled={
+                                        decision === 'approved' &&
+                                        (data.allocationBlocked ||
+                                            !data.sourceStillMatches)
+                                    }
                                     onClick={() => void confirm()}
                                 >
                                     {t(
@@ -752,7 +694,7 @@ function ReviewForm({
                             </div>
                         </div>
                     ) : (
-                        <div className="fr-receipt-actions">
+                        <div className="fr-review-actions">
                             <Button onClick={close}>{t('Close')}</Button>
                             <Button
                                 variant="danger"
@@ -762,7 +704,10 @@ function ReviewForm({
                             </Button>
                             <Button
                                 variant="primary"
-                                disabled={!data.sourceStillMatches}
+                                disabled={
+                                    data.allocationBlocked ||
+                                    !data.sourceStillMatches
+                                }
                                 onClick={() => setDecision('approved')}
                             >
                                 <CheckCircle2 size={16} />
@@ -775,7 +720,7 @@ function ReviewForm({
                 !error && <p>{t('Loading…')}</p>
             )}
             {error && (
-                <p role="alert" className="fr-receipt-error">
+                <p role="alert" className="fr-review-error">
                     {error}
                 </p>
             )}
@@ -813,9 +758,9 @@ export default function OrderReceipts({
     return (
         <>
             <Head title={t('Order receipt reviews')} />
-            <div className="fr-receipt-root">
-                <div className="fr-receipt-overview">
-                    <div className="fr-receipt-counts">
+            <div className="fr-review-root">
+                <div className="fr-review-overview">
+                    <div className="fr-review-counts">
                         {(['pending', 'approved', 'rejected'] as const).map(
                             (s) => {
                                 const Icon =
@@ -827,7 +772,7 @@ export default function OrderReceipts({
                                 return (
                                     <Panel
                                         key={s}
-                                        className="fr-receipt-count"
+                                        className="fr-review-count"
                                         data-kind={s}
                                     >
                                         <span className="v-icon-tile is-sm">
@@ -843,7 +788,7 @@ export default function OrderReceipts({
                         )}
                     </div>
                     <Panel
-                        className="fr-receipt-work"
+                        className="fr-review-work"
                         title={
                             <>
                                 <span className="v-icon-tile is-sm">
@@ -858,7 +803,7 @@ export default function OrderReceipts({
                             </>
                         }
                     >
-                        <div className="fr-receipt-actions">
+                        <div className="fr-review-actions">
                             <Button size="sm" onClick={() => setMode('link')}>
                                 <Link2 size={15} />
                                 {t('Link issued invoice')}
@@ -874,7 +819,7 @@ export default function OrderReceipts({
                         </div>
                     </Panel>
                 </div>
-                <div className="fr-receipt-layout">
+                <div className="fr-review-layout">
                     <DataTable
                         id="finance-order-receipts"
                         title={t('Receipt review register')}
@@ -895,7 +840,7 @@ export default function OrderReceipts({
                                 phone: 'title',
                                 render: (r) => (
                                     <button
-                                        className="fr-receipt-link"
+                                        className="fr-review-link"
                                         type="button"
                                         onClick={() => open(r)}
                                         aria-pressed={selected?.id === r.id}
@@ -948,7 +893,7 @@ export default function OrderReceipts({
                         ]}
                     />
                     <Panel
-                        className="fr-receipt-inspector"
+                        className="fr-review-inspector"
                         title={
                             <>
                                 <span className="v-icon-tile is-sm">
@@ -960,13 +905,13 @@ export default function OrderReceipts({
                     >
                         {selected ? (
                             <>
-                                <div className="fr-receipt-inspector-title">
+                                <div className="fr-review-inspector-title">
                                     <strong>
                                         {selected.order ?? selected.invoice}
                                     </strong>
                                     <StatusChip status={selected.status} />
                                 </div>
-                                <div className="fr-receipt-amount">
+                                <div className="fr-review-amount">
                                     <span>{t('Amount')}</span>
                                     <strong>
                                         {f.money(
@@ -976,7 +921,7 @@ export default function OrderReceipts({
                                         )}
                                     </strong>
                                 </div>
-                                <dl className="fr-receipt-evidence">
+                                <dl className="fr-review-evidence">
                                     <div>
                                         <dt>{t('Invoice')}</dt>
                                         <dd>{selected.invoice}</dd>
@@ -1013,7 +958,7 @@ export default function OrderReceipts({
                                     )}
                                 </dl>
                                 {selected.status === 'pending' && (
-                                    <p className="fr-receipt-help">
+                                    <p className="fr-review-help">
                                         {t(
                                             'Pending evidence is not a verified payment. Only the assigned reviewer can open it.',
                                         )}
@@ -1032,7 +977,7 @@ export default function OrderReceipts({
                                 )}
                             </>
                         ) : (
-                            <p className="fr-receipt-help">
+                            <p className="fr-review-help">
                                 {t(
                                     'Select a receipt review to see its details.',
                                 )}
