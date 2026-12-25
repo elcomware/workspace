@@ -5,6 +5,7 @@ namespace Modules\Learning\Services;
 use App\Contracts\Calendar\CalendarWindow;
 use App\Contracts\Learning\ClientLearning;
 use App\Contracts\Media\MediaAssets;
+use App\Contracts\Media\PlayableMedia;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -151,8 +152,13 @@ final readonly class LearningPlayer implements ClientLearning
         $content = $version['content'] ?? [];
         $assessments = LearningAssessmentVersion::query()->where('organization_id', $grant->organization_id)->where('release_id', $release->id)->where('lesson_node_id', $nodeId)->orderBy('id')->limit(20)->get()->map(fn (LearningAssessmentVersion $assessment) => ['id' => $assessment->id, 'title' => $assessment->definition['titles'][$locale], 'kind' => $assessment->definition['kind']])->all();
         $resources = [];
-        foreach ($content['native_resources'] ?? [] as $index => $row) {
-            $resources[] = ['title' => $row['title'], 'caption' => $row['caption'] ?? null, 'transcript' => $row['transcript'] ?? null, 'index' => $index, 'downloadUrl' => '/portal/learning/'.$grantId.'/lessons/'.$nodeId.'/resources/'.$index.'?locale='.rawurlencode($locale)];
+        $native = $content['native_resources'] ?? [];
+        $assets = $native === [] ? [] : $this->media->find($grant->organization_id, array_column($native, 'asset_id'));
+        foreach ($native as $index => $row) {
+            $asset = $assets[$row['asset_id']] ?? null;
+            $kind = $asset !== null && $asset->scanStatus === 'clean' && $asset->publicUrl === null ? PlayableMedia::kind($asset->mediaType) : null;
+            $url = '/portal/learning/'.$grantId.'/lessons/'.$nodeId.'/resources/'.$index;
+            $resources[] = ['title' => $row['title'], 'caption' => $row['caption'] ?? null, 'transcript' => $row['transcript'] ?? null, 'index' => $index, 'downloadUrl' => $url.'?locale='.rawurlencode($locale), 'playback' => $kind === null ? null : ['kind' => $kind, 'url' => $url.'/play?locale='.rawurlencode($locale), 'mime' => $asset->mediaType], 'bytes' => $asset?->bytes];
         }
         $tree = [];
         foreach ($nodes as $node) {
@@ -244,6 +250,38 @@ final readonly class LearningPlayer implements ClientLearning
                 $stream();
             }
         });
+
+        return $response;
+    }
+
+    public function playback(User $user, int $grantId, int $nodeId, string $locale, int $resource, ?string $range): ?Response
+    {
+        $scope = $this->scope($user, $grantId, $locale);
+        if ($scope === null) {
+            return null;
+        }
+        [$grant,,, $nodes, $locale] = $scope;
+        $node = collect($nodes)->firstWhere('id', $nodeId);
+        $row = $node['translations'][$locale]['content']['native_resources'][$resource] ?? null;
+        if ($row === null) {
+            return null;
+        }
+        $id = (int) $row['asset_id'];
+        $asset = $this->media->find($grant->organization_id, [$id])[$id] ?? null;
+        if ($asset === null || $asset->scanStatus !== 'clean' || $asset->publicUrl !== null || PlayableMedia::kind($asset->mediaType) === null) {
+            return null;
+        }
+        $response = $this->media->playback($grant->organization_id, $id, $range);
+        if ($response instanceof StreamedResponse) {
+            $stream = $response->getCallback();
+            $response->setCallback(function () use ($user, $grantId, $grant, $id, $stream): void {
+                $current = $this->access->active($user, $grantId);
+                $asset = $this->media->find($grant->organization_id, [$id])[$id] ?? null;
+                if ($current !== null && $current->release_id === $grant->release_id && $asset !== null && $asset->scanStatus === 'clean' && $asset->publicUrl === null && PlayableMedia::kind($asset->mediaType) !== null && $stream !== null) {
+                    $stream();
+                }
+            });
+        }
 
         return $response;
     }

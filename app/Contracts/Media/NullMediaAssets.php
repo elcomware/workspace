@@ -35,4 +35,9 @@ final class NullMediaAssets implements MediaAssets
     {
         abort(404);
     }
+
+    public function playback(int $organizationId, int $assetId, ?string $range): Response
+    {
+        abort(404);
+    }
 }
