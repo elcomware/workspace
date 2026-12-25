@@ -5188,6 +5188,7 @@
     "The invitation could not be prepared for this email address.": "Invitation impossible pour cette adresse e-mail.",
     "The invitation goes to the contact’s saved email address.": "L’invitation est envoyée à l’adresse enregistrée du contact.",
     "The issued invoice amount cannot be verified.": "Le montant de la facture émise ne peut pas être vérifié.",
+    "The issued invoice does not match the accepted order and reviewed billing policy.": "La facture émise ne correspond pas à la commande acceptée et aux règles de facturation validées.",
     "The item changed. Refresh and try again.": "La tâche a changé. Actualisez puis réessayez.",
     "The language link appears once this locale is enabled and published.": "Le lien apparaît après activation et publication.",
     "The language tag is invalid. Try pt-BR or ar-EG.": "Code de langue invalide. Essayez pt-BR ou ar-EG.",

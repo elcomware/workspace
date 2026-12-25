@@ -511,6 +511,7 @@
     "The import could not be confirmed. Check the transactions and preview the same file again.": "Impossible de confirmer l’import. Vérifiez les opérations, puis prévisualisez de nouveau le même fichier.",
     "The income statement could not load.": "Impossible de charger le compte de résultat.",
     "The issued invoice amount cannot be verified.": "Le montant de la facture émise ne peut pas être vérifié.",
+    "The issued invoice does not match the accepted order and reviewed billing policy.": "La facture émise ne correspond pas à la commande acceptée et aux règles de facturation validées.",
     "The linked ledger contains posted amounts in another currency.": "Le compte comptable lié contient des écritures dans une autre devise.",
     "The payment reference is too long.": "La référence du paiement est trop longue.",
     "The period does not continue the previous recorded balance.": "La période ne prolonge pas le dernier solde enregistré.",

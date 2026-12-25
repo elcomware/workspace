@@ -511,6 +511,7 @@
     "The import could not be confirmed. Check the transactions and preview the same file again.": "The import could not be confirmed. Check the transactions and preview the same file again.",
     "The income statement could not load.": "The income statement could not load.",
     "The issued invoice amount cannot be verified.": "The issued invoice amount cannot be verified.",
+    "The issued invoice does not match the accepted order and reviewed billing policy.": "The issued invoice does not match the accepted order and reviewed billing policy.",
     "The linked ledger contains posted amounts in another currency.": "The linked ledger contains posted amounts in another currency.",
     "The payment reference is too long.": "The payment reference is too long.",
     "The period does not continue the previous recorded balance.": "The period does not continue the previous recorded balance.",

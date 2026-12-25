@@ -5188,6 +5188,7 @@
     "The invitation could not be prepared for this email address.": "The invitation could not be prepared for this email address.",
     "The invitation goes to the contact’s saved email address.": "The invitation goes to the contact’s saved email address.",
     "The issued invoice amount cannot be verified.": "The issued invoice amount cannot be verified.",
+    "The issued invoice does not match the accepted order and reviewed billing policy.": "The issued invoice does not match the accepted order and reviewed billing policy.",
     "The item changed. Refresh and try again.": "The item changed. Refresh and try again.",
     "The language link appears once this locale is enabled and published.": "The language link appears once this locale is enabled and published.",
     "The language tag is invalid. Try pt-BR or ar-EG.": "The language tag is invalid. Try pt-BR or ar-EG.",
