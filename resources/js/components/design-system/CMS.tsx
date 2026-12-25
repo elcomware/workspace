@@ -3,12 +3,23 @@ import { useT } from '@/lib/i18n';
 import { usePage } from '@inertiajs/react';
 import { MediaField } from '@/components/design-system/MediaPicker';
 import { EditorTabs } from './EditorTabs';
+import { TabList } from './TabList';
+import { CmsLocalePicker } from './CmsLocalePicker';
+import { CmsContentInspector } from './CmsContentInspector';
+import {
+    CMS_LANGUAGES,
+    CMS_LANGUAGE_NAMES,
+    cmsLocaleStatus,
+    cmsCopyComplete,
+} from './cms-locales';
 import { HelpTip } from './HelpTip';
 import { PreviewFrame } from './PreviewFrame';
 import { RichEditor, RichText } from './RichEditor';
 import { useEffect, useRef, useState } from 'react';
 import {
+    ArrowLeft,
     BookOpenText,
+    SlidersHorizontal,
     Files,
     ChevronDown,
     Clock3,
@@ -72,7 +83,7 @@ export type CmsProps = {
 };
 type PanelProps = CmsProps;
 
-const names: Record<EntryKind, string> = {
+export const names: Record<EntryKind, string> = {
     home: 'Homepage',
     story: 'Our story',
     service: 'Service',
@@ -90,8 +101,8 @@ const photos: Record<string, string> = {
     technology: 'Software',
     environment: 'Spaces',
 };
-const languages: Lang[] = ['en', 'fr'];
-const languageNames = { en: 'English', fr: 'French' };
+const languages = CMS_LANGUAGES;
+const languageNames = CMS_LANGUAGE_NAMES;
 const scopeFields = [
     {
         key: 'before',
@@ -128,7 +139,7 @@ const empty: Content = {
     icon: 'layers',
 };
 const timestamp = (formatter: Formatter, at: string) => formatter.dateTime(at);
-const photo = (name: string) =>
+export const photo = (name: string) =>
     ['kit', 'console', 'atelier'].includes(name)
         ? siteImage(name)
         : siteImage(Object.hasOwn(photos, name) ? name : 'studio', 640);
@@ -155,9 +166,9 @@ function OfferIndexCover({ src }: { src: string }) {
     );
 }
 
-const same = (a: Content | null, b: Content | null) =>
+export const same = (a: Content | null, b: Content | null) =>
     JSON.stringify(a) === JSON.stringify(b);
-const status = (item: Entry) =>
+export const status = (item: Entry) =>
     !item.published
         ? 'Draft'
         : same(item.draft, item.published)
@@ -165,12 +176,13 @@ const status = (item: Entry) =>
           : 'Draft changes';
 const heading = (draft: Content) =>
     draft.en.title.trim() || draft.fr.title.trim() || 'Untitled';
-const keyFor = (member: string, id: string) => 'ew-editor:' + member + ':' + id;
+export const keyFor = (member: string, id: string) =>
+    'ew-editor:' + member + ':' + id;
 type LocalCopy = { base: string; content: Content };
 
 // A tab-local working copy protects unfinished typing between screens.
 // Only explicit save and publish actions write to the shared workspace.
-function readCopy(key: string) {
+export function readCopy(key: string) {
     try {
         const data = JSON.parse(
             sessionStorage.getItem(key) ?? 'null',
@@ -689,7 +701,7 @@ function Editor({
     homeUrl,
     canPublish = true,
 }: PanelProps & { id: string; item?: Entry; kind: EntryKind }) {
-    const { t } = useT();
+    const { t, locale } = useT();
     const formatter = useFormat();
     const key = keyFor(member, id);
     const stored: Content =
@@ -708,8 +720,11 @@ function Editor({
         setSeen(item?.updated ?? '');
         if (same(item?.draft ?? null, draft)) setBase(item?.updated ?? '');
     }
-    const [lang, setLang] = useState<Lang>('en');
-    const previewT = usePreviewText(lang);
+    const initialLang: Lang = locale === 'fr' ? 'fr' : 'en';
+    const [lang, setLang] = useState<Lang>(initialLang);
+    const [previewLang, setPreviewLang] = useState<Lang>(initialLang);
+    const shownLang = view === 'cms' ? previewLang : lang;
+    const previewT = usePreviewText(shownLang);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState('');
     const [storageError, setStorageError] = useState(false);
@@ -719,6 +734,7 @@ function Editor({
     const [restore, setRestore] = useState<Content | null>(null);
     const [expanded, setExpanded] = useState(false);
     const tabbed = kind === 'home' || kind === 'story' || kind === 'article';
+    const premium = view === 'cms';
     const [tab, setTab] = useState(0);
     const [narrow, setNarrow] = useState(
         () => window.matchMedia('(max-width: 700px)').matches,
@@ -726,9 +742,9 @@ function Editor({
     const tabPanel = (index: number) =>
         tabbed
             ? {
-                  id: 'cms-panel-' + index,
-                  role: 'tabpanel',
-                  'aria-labelledby': 'cms-tab-' + index,
+                  id: premium ? undefined : 'cms-panel-' + index,
+                  role: premium ? undefined : 'tabpanel',
+                  'aria-labelledby': premium ? undefined : 'cms-tab-' + index,
                   hidden: tab !== index,
               }
             : {};
@@ -883,51 +899,86 @@ function Editor({
             );
     }
     const selected = compare && live ? live : draft;
-    const text = selected[lang];
+    const text = selected[shownLang];
+    const localeOptions = languages.map((locale) => ({
+        code: locale,
+        label: t(languageNames[locale]) + ' (' + locale.toUpperCase() + ')',
+        status: cmsLocaleStatus(draft, live, locale),
+    }));
     const languageTabs = (
-        <div
-            className="cms-languages"
-            role="group"
-            aria-label={t('Editing language')}
-        >
-            {languages.map((locale) => (
+        <CmsLocalePicker
+            value={lang}
+            locales={localeOptions}
+            onChange={setLang}
+            label={t('Editing language')}
+            disabled={saving}
+            showSummary={premium}
+            progress={
+                premium
+                    ? {
+                          completed: languages.filter((locale) =>
+                              cmsCopyComplete(draft[locale], kind),
+                          ).length,
+                          total: languages.length,
+                      }
+                    : undefined
+            }
+        />
+    );
+    const previewLocalePicker = (
+        <CmsLocalePicker
+            value={shownLang}
+            locales={localeOptions.map(({ code, label }) => ({ code, label }))}
+            onChange={premium ? setPreviewLang : setLang}
+            label={t('Preview language')}
+        />
+    );
+    const publishActions = (
+        <div className="cms-actions">
+            <button
+                type="button"
+                className="cms-button"
+                disabled={saving || !changed || stale}
+                onClick={() => save('draft')}
+            >
+                <Save size={16} /> {t('Save draft')}
+            </button>
+            <button
+                type="button"
+                className="cms-button cms-primary"
+                disabled={saving || liveDraft || stale || !canPublish}
+                title={
+                    canPublish ? undefined : t('You need publishing permission')
+                }
+                onClick={() => save('publish')}
+            >
+                <Globe2 size={16} /> {t('Publish')}
+            </button>
+        </div>
+    );
+    const previewSource = live &&
+        (!premium || (kind !== 'home' && kind !== 'story')) && (
+            <div
+                className="cms-versions"
+                role="group"
+                aria-label={t('Preview source')}
+            >
                 <button
                     type="button"
-                    key={locale}
-                    aria-label={t(languageNames[locale])}
-                    aria-pressed={lang === locale}
-                    onClick={() => setLang(locale)}
+                    aria-pressed={!compare}
+                    onClick={() => setCompare(false)}
                 >
-                    <span className="cms-long">{t(languageNames[locale])}</span>
-                    <span className="cms-short" aria-hidden="true">
-                        {locale.toUpperCase()}
-                    </span>
+                    {t('Draft')}
                 </button>
-            ))}
-        </div>
-    );
-    const previewSource = live && (
-        <div
-            className="cms-versions"
-            role="group"
-            aria-label={t('Preview source')}
-        >
-            <button
-                type="button"
-                aria-pressed={!compare}
-                onClick={() => setCompare(false)}
-            >
-                {t('Draft')}
-            </button>
-            <button
-                type="button"
-                aria-pressed={compare}
-                onClick={() => setCompare(true)}
-            >
-                {t('Live')}
-            </button>
-        </div>
-    );
+                <button
+                    type="button"
+                    aria-pressed={compare}
+                    onClick={() => setCompare(true)}
+                >
+                    {t('Live')}
+                </button>
+            </div>
+        );
     const previewControls = tabbed && tab === 2 && (
         <div className="cms-proof-controls">
             <div
@@ -954,7 +1005,11 @@ function Editor({
                     <span>{t('Phone')}</span>
                 </button>
             </div>
-            {previewSource}
+            {premium && (kind === 'home' || kind === 'story') ? (
+                <span className="cms-note">{t('Live on site')}</span>
+            ) : (
+                previewSource
+            )}
             {kind !== 'article' && (
                 <div
                     className="cms-jumps"
@@ -992,8 +1047,13 @@ function Editor({
     );
     return (
         <section
-            className={'cms-area cms-editor' + (tabbed ? ' cms-tabbed' : '')}
+            className={
+                'cms-area cms-editor' +
+                (tabbed ? ' cms-tabbed' : '') +
+                (premium ? ' cms-wb-editor' : '')
+            }
         >
+            {premium && <h1 className="sr-only">{t('Website CMS')}</h1>}
             <div className="cms-head">
                 <div className="cms-title">
                     <div className="cms-breadcrumb">
@@ -1008,19 +1068,29 @@ function Editor({
                                     : t('Website content')
                             }
                         >
-                            <Files
-                                size={16}
-                                className="cms-short"
-                                aria-hidden="true"
-                            />
-                            <span className="cms-long">
-                                {view === 'offers'
-                                    ? t('Offers & pricing')
-                                    : t('Website content')}
-                            </span>
+                            {premium ? (
+                                <ArrowLeft size={17} aria-hidden="true" />
+                            ) : (
+                                <Files
+                                    size={16}
+                                    className="cms-short"
+                                    aria-hidden="true"
+                                />
+                            )}
+                            {!premium && (
+                                <span className="cms-long">
+                                    {t('Offers & pricing')}
+                                </span>
+                            )}
                         </button>
-                        <span aria-hidden="true">/</span>
-                        <h2>{title}</h2>
+                        {!premium && <span aria-hidden="true">/</span>}
+                        <h2
+                            lang={
+                                premium && copy.title.trim() ? lang : undefined
+                            }
+                        >
+                            {premium && copy.title.trim() ? copy.title : title}
+                        </h2>
                     </div>
                     <div className="cms-actions">
                         {item && (
@@ -1065,7 +1135,7 @@ function Editor({
                         </HelpTip>
                     </div>
                 </div>
-                {tabbed && (
+                {tabbed && !premium && (
                     <div className="cms-workbar">
                         <EditorTabs
                             id="cms"
@@ -1080,7 +1150,10 @@ function Editor({
                 <div className="cms-actions">
                     {live && item && (
                         <a
-                            href={liveUrl(item, lang)}
+                            href={liveUrl(
+                                item,
+                                premium && tab === 2 ? shownLang : lang,
+                            )}
                             target="_blank"
                             rel="noreferrer"
                             className="cms-button"
@@ -1090,6 +1163,7 @@ function Editor({
                             <span className="cms-long">{t('View live')}</span>
                         </a>
                     )}
+                    {premium && publishActions}
                     {!tabbed && (
                         <button
                             type="button"
@@ -1105,694 +1179,826 @@ function Editor({
                     )}
                 </div>
             </div>
-            <div className="cms-editor-grid">
-                <div
-                    className="cms-edit-body"
-                    ref={form}
-                    hidden={tabbed && tab === 2}
-                >
-                    <fieldset
-                        {...tabPanel(0)}
-                        disabled={saving}
-                        className="cms-panel cms-section"
-                    >
-                        {!tabbed && languageTabs}
-                        <div className="cms-copy-fields">
-                            <label>
-                                {t('Title')}
-                                <input
-                                    lang={lang}
-                                    name="title"
-                                    value={copy.title}
-                                    onChange={(ev) =>
-                                        edit('title', ev.target.value)
-                                    }
-                                    placeholder={t('Write a title')}
-                                />
-                            </label>
-                            <label>
-                                {t('Summary')}
-                                <textarea
-                                    lang={lang}
-                                    name="summary"
-                                    rows={3}
-                                    value={copy.summary}
-                                    onChange={(ev) =>
-                                        edit('summary', ev.target.value)
-                                    }
-                                    placeholder={t('Introduce the subject')}
-                                />
-                            </label>
+            <div
+                className={
+                    premium && tabbed ? 'ew-tab-frame cms-wb-editor-frame' : ''
+                }
+            >
+                {premium && tabbed && (
+                    <>
+                        <TabList
+                            id="cms"
+                            label={t('Editor sections')}
+                            attached
+                            className="cms-wb-editor-tabs"
+                            items={[
+                                {
+                                    id: '0',
+                                    label: t('Content'),
+                                    icon: FilePenLine,
+                                    panelId: 'cms-panel-0',
+                                },
+                                {
+                                    id: '1',
+                                    label: t('Design'),
+                                    icon: SlidersHorizontal,
+                                    panelId: 'cms-panel-1',
+                                },
+                                {
+                                    id: '2',
+                                    label: t('Preview'),
+                                    icon: Eye,
+                                    panelId: 'cms-panel-2',
+                                },
+                            ]}
+                            value={String(tab)}
+                            onChange={(next) => setTab(Number(next))}
+                        />
+                        <div className="cms-wb-editor-locale">
+                            {tab === 2 ? previewLocalePicker : languageTabs}
                         </div>
-                        {tabbed ? (
-                            <RichEditor
-                                key={lang}
-                                label={t(
-                                    kind === 'home'
-                                        ? 'Story caption'
-                                        : kind === 'story'
-                                          ? 'Story text'
-                                          : 'Article text',
-                                )}
-                                value={copy.body}
-                                onChange={(body) => edit('body', body)}
-                                maxLength={18000}
-                            />
-                        ) : (
-                            <label>
-                                {bodyTitle}
-                                <textarea
-                                    lang={lang}
-                                    name="body"
-                                    rows={5}
-                                    value={copy.body}
-                                    onChange={(ev) =>
-                                        edit('body', ev.target.value)
-                                    }
-                                />
-                            </label>
-                        )}
-                        {kind === 'home' && (
-                            <div className="cms-actions">
-                                <button
-                                    type="button"
-                                    className="cms-link"
-                                    onClick={() => go('cms', 'story')}
-                                >
-                                    <FilePenLine size={16} />
-                                    {t('Edit the story and photograph')}
-                                </button>
-                                <HelpTip label={t('Where is the caption?')}>
-                                    {t(
-                                        'The title and summary open the homepage. The caption sits underneath the photograph in Our story. Edit the story itself in its own record.',
-                                    )}
-                                </HelpTip>
-                            </div>
-                        )}
-                    </fieldset>
-                    <section {...tabPanel(1)} className="cms-design">
+                    </>
+                )}
+                <div
+                    className={
+                        'cms-editor-grid' +
+                        (premium && tabbed && tab === 0
+                            ? ' cms-wb-content-grid'
+                            : '')
+                    }
+                    {...(premium && tabbed
+                        ? {
+                              id: 'cms-panel-' + tab,
+                              role: 'tabpanel',
+                              'aria-labelledby': 'cms-tab-' + tab,
+                          }
+                        : {})}
+                >
+                    <div
+                        className="cms-edit-body"
+                        ref={form}
+                        hidden={tabbed && tab === 2}
+                    >
                         <fieldset
+                            {...tabPanel(0)}
                             disabled={saving}
                             className="cms-panel cms-section"
                         >
+                            {!tabbed && languageTabs}
+                            <div className="cms-copy-fields">
+                                <label>
+                                    {t('Title')}
+                                    <input
+                                        lang={lang}
+                                        name="title"
+                                        value={copy.title}
+                                        onChange={(ev) =>
+                                            edit('title', ev.target.value)
+                                        }
+                                        placeholder={t('Write a title')}
+                                    />
+                                </label>
+                                <label>
+                                    {t('Summary')}
+                                    <textarea
+                                        lang={lang}
+                                        name="summary"
+                                        rows={3}
+                                        value={copy.summary}
+                                        onChange={(ev) =>
+                                            edit('summary', ev.target.value)
+                                        }
+                                        placeholder={t('Introduce the subject')}
+                                    />
+                                </label>
+                            </div>
+                            {tabbed ? (
+                                <RichEditor
+                                    key={lang}
+                                    label={t(
+                                        kind === 'home'
+                                            ? 'Story caption'
+                                            : kind === 'story'
+                                              ? 'Story text'
+                                              : 'Article text',
+                                    )}
+                                    value={copy.body}
+                                    onChange={(body) => edit('body', body)}
+                                    maxLength={18000}
+                                />
+                            ) : (
+                                <label>
+                                    {bodyTitle}
+                                    <textarea
+                                        lang={lang}
+                                        name="body"
+                                        rows={5}
+                                        value={copy.body}
+                                        onChange={(ev) =>
+                                            edit('body', ev.target.value)
+                                        }
+                                    />
+                                </label>
+                            )}
                             {kind === 'home' && (
-                                <fieldset className="ew-hero-options">
-                                    <legend>{t('Homepage hero')}</legend>
-                                    <div className="cms-hero-controls">
-                                        <label>
-                                            {t('Presentation')}
-                                            <select
-                                                value={
-                                                    draft.heroStyle ?? 'film'
-                                                }
-                                                onChange={(e) =>
-                                                    change({
-                                                        ...draft,
-                                                        heroStyle: e.target
-                                                            .value as Content['heroStyle'],
-                                                    })
-                                                }
-                                            >
-                                                <option value="film">
-                                                    {t(
-                                                        'Studio film · full width',
-                                                    )}
-                                                </option>
-                                                <option value="gallery">
-                                                    {t(
-                                                        'Slideshow · full width',
-                                                    )}
-                                                </option>
-                                                <option value="cover">
-                                                    {t(
-                                                        'Still image · full width',
-                                                    )}
-                                                </option>
-                                                <option value="split">
-                                                    {t(
-                                                        'Editorial slideshow · split in light mode',
-                                                    )}
-                                                </option>
-                                            </select>
-                                        </label>
-                                        {draft.heroStyle !== 'split' && (
-                                            <label>
-                                                {t('Text backdrop')} ·{' '}
-                                                {draft.heroShade ?? 64}%
-                                                <input
-                                                    type="range"
-                                                    min="30"
-                                                    max="85"
-                                                    value={
-                                                        draft.heroShade ?? 64
-                                                    }
-                                                    onChange={(e) =>
-                                                        change({
-                                                            ...draft,
-                                                            heroShade:
-                                                                +e.target.value,
-                                                        })
-                                                    }
-                                                />
-                                            </label>
-                                        )}
-                                        <HelpTip label={t('Choosing a hero')}>
-                                            {t(
-                                                'The film loops silently and respects reduced motion. For the other layouts, select an opening photograph below. The slideshow also includes published services.',
-                                            )}
-                                        </HelpTip>
-                                    </div>
-                                </fieldset>
-                            )}
-
-                            {kind === 'offer' && (
-                                <fieldset
-                                    className="cms-scope-fields"
-                                    aria-label={t('Client experience')}
-                                >
-                                    <legend>
-                                        {t('Client experience')}{' '}
-                                        <HelpTip label={t('Offer details')}>
-                                            {t(
-                                                'Describe this offer on its own. Leave a field blank to omit that section in the selected language.',
-                                            )}
-                                        </HelpTip>
-                                    </legend>
-                                    {scopeFields.map((field) => (
-                                        <label key={field.key} lang={lang}>
-                                            <span>
-                                                <Glyph
-                                                    name={field.icon}
-                                                    size={17}
-                                                />
-                                                {t(field.en)}
-                                            </span>
-                                            <textarea
-                                                name={field.key}
-                                                rows={3}
-                                                maxLength={500}
-                                                placeholder={t(field.hint.en)}
-                                                value={copy[field.key] ?? ''}
-                                                onChange={(ev) =>
-                                                    edit(
-                                                        field.key,
-                                                        ev.target.value,
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                    ))}
-                                </fieldset>
-                            )}
-                            {['work', 'service'].includes(kind) && (
                                 <div className="cms-actions">
-                                    <span>{t('Body formatting')}</span>
-                                    <HelpTip label={t('Body formatting help')}>
+                                    <button
+                                        type="button"
+                                        className="cms-link"
+                                        onClick={() => go('cms', 'story')}
+                                    >
+                                        <FilePenLine size={16} />
+                                        {t('Edit the story and photograph')}
+                                    </button>
+                                    <HelpTip label={t('Where is the caption?')}>
                                         {t(
-                                            'Separate paragraphs with a blank line. Start each deliverable with a hyphen and a space.',
+                                            'The title and summary open the homepage. The caption sits underneath the photograph in Our story. Edit the story itself in its own record.',
                                         )}
                                     </HelpTip>
                                 </div>
                             )}
-                            {kind === 'work' && (
-                                <label>
-                                    {t('Portfolio category')}
-                                    <span className="cms-select">
-                                        <select
-                                            aria-label={t('Portfolio category')}
-                                            value={draft.category ?? 'identity'}
-                                            onChange={(e) =>
-                                                change({
-                                                    ...draft,
-                                                    category: e.target
-                                                        .value as Content['category'],
-                                                })
-                                            }
+                        </fieldset>
+                        <section {...tabPanel(1)} className="cms-design">
+                            <fieldset
+                                disabled={saving}
+                                className="cms-panel cms-section"
+                            >
+                                {kind === 'home' && (
+                                    <fieldset className="ew-hero-options">
+                                        <legend>{t('Homepage hero')}</legend>
+                                        <div className="cms-hero-controls">
+                                            <label>
+                                                {t('Presentation')}
+                                                <select
+                                                    value={
+                                                        draft.heroStyle ??
+                                                        'film'
+                                                    }
+                                                    onChange={(e) =>
+                                                        change({
+                                                            ...draft,
+                                                            heroStyle: e.target
+                                                                .value as Content['heroStyle'],
+                                                        })
+                                                    }
+                                                >
+                                                    <option value="film">
+                                                        {t(
+                                                            'Studio film · full width',
+                                                        )}
+                                                    </option>
+                                                    <option value="gallery">
+                                                        {t(
+                                                            'Slideshow · full width',
+                                                        )}
+                                                    </option>
+                                                    <option value="cover">
+                                                        {t(
+                                                            'Still image · full width',
+                                                        )}
+                                                    </option>
+                                                    <option value="split">
+                                                        {t(
+                                                            'Editorial slideshow · split in light mode',
+                                                        )}
+                                                    </option>
+                                                </select>
+                                            </label>
+                                            {draft.heroStyle !== 'split' && (
+                                                <label>
+                                                    {t('Text backdrop')} ·{' '}
+                                                    {draft.heroShade ?? 64}%
+                                                    <input
+                                                        type="range"
+                                                        min="30"
+                                                        max="85"
+                                                        value={
+                                                            draft.heroShade ??
+                                                            64
+                                                        }
+                                                        onChange={(e) =>
+                                                            change({
+                                                                ...draft,
+                                                                heroShade:
+                                                                    +e.target
+                                                                        .value,
+                                                            })
+                                                        }
+                                                    />
+                                                </label>
+                                            )}
+                                            <HelpTip
+                                                label={t('Choosing a hero')}
+                                            >
+                                                {t(
+                                                    'The film loops silently and respects reduced motion. For the other layouts, select an opening photograph below. The slideshow also includes published services.',
+                                                )}
+                                            </HelpTip>
+                                        </div>
+                                    </fieldset>
+                                )}
+
+                                {kind === 'offer' && (
+                                    <fieldset
+                                        className="cms-scope-fields"
+                                        aria-label={t('Client experience')}
+                                    >
+                                        <legend>
+                                            {t('Client experience')}{' '}
+                                            <HelpTip label={t('Offer details')}>
+                                                {t(
+                                                    'Describe this offer on its own. Leave a field blank to omit that section in the selected language.',
+                                                )}
+                                            </HelpTip>
+                                        </legend>
+                                        {scopeFields.map((field) => (
+                                            <label key={field.key} lang={lang}>
+                                                <span>
+                                                    <Glyph
+                                                        name={field.icon}
+                                                        size={17}
+                                                    />
+                                                    {t(field.en)}
+                                                </span>
+                                                <textarea
+                                                    name={field.key}
+                                                    rows={3}
+                                                    maxLength={500}
+                                                    placeholder={t(
+                                                        field.hint.en,
+                                                    )}
+                                                    value={
+                                                        copy[field.key] ?? ''
+                                                    }
+                                                    onChange={(ev) =>
+                                                        edit(
+                                                            field.key,
+                                                            ev.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            </label>
+                                        ))}
+                                    </fieldset>
+                                )}
+                                {['work', 'service'].includes(kind) && (
+                                    <div className="cms-actions">
+                                        <span>{t('Body formatting')}</span>
+                                        <HelpTip
+                                            label={t('Body formatting help')}
                                         >
-                                            <option value="identity">
-                                                {t('Brand identity')}
-                                            </option>
-                                            <option value="website">
-                                                {t('Websites')}
-                                            </option>
-                                            <option value="technology">
-                                                {t('Software')}
-                                            </option>
-                                            <option value="environment">
-                                                {t('Workspaces')}
-                                            </option>
-                                        </select>
-                                        <ChevronDown size={16} />
-                                    </span>
-                                </label>
-                            )}
-                            {kind === 'offer' && (
-                                <label>
-                                    {t('Starting fee in FCFA')}
-                                    <input
-                                        type="number"
-                                        name="price"
-                                        min={1}
-                                        step={1}
-                                        inputMode="numeric"
-                                        value={draft.price || ''}
-                                        onChange={(ev) =>
-                                            change({
-                                                ...draft,
-                                                price: Number(ev.target.value),
-                                            })
-                                        }
-                                    />
-                                    <small>
-                                        {t(
-                                            'Illustrative amount, shared across languages.',
-                                        )}
-                                    </small>
-                                </label>
-                            )}
-                            {linked && (
-                                <label>
-                                    {t('Related service')}
-                                    <span className="cms-select">
-                                        <select
-                                            aria-label={t('Related service')}
-                                            value={draft.service}
+                                            {t(
+                                                'Separate paragraphs with a blank line. Start each deliverable with a hyphen and a space.',
+                                            )}
+                                        </HelpTip>
+                                    </div>
+                                )}
+                                {kind === 'work' && (
+                                    <label>
+                                        {t('Portfolio category')}
+                                        <span className="cms-select">
+                                            <select
+                                                aria-label={t(
+                                                    'Portfolio category',
+                                                )}
+                                                value={
+                                                    draft.category ?? 'identity'
+                                                }
+                                                onChange={(e) =>
+                                                    change({
+                                                        ...draft,
+                                                        category: e.target
+                                                            .value as Content['category'],
+                                                    })
+                                                }
+                                            >
+                                                <option value="identity">
+                                                    {t('Brand identity')}
+                                                </option>
+                                                <option value="website">
+                                                    {t('Websites')}
+                                                </option>
+                                                <option value="technology">
+                                                    {t('Software')}
+                                                </option>
+                                                <option value="environment">
+                                                    {t('Workspaces')}
+                                                </option>
+                                            </select>
+                                            <ChevronDown size={16} />
+                                        </span>
+                                    </label>
+                                )}
+                                {kind === 'offer' && (
+                                    <label>
+                                        {t('Starting fee in FCFA')}
+                                        <input
+                                            type="number"
+                                            name="price"
+                                            min={1}
+                                            step={1}
+                                            inputMode="numeric"
+                                            value={draft.price || ''}
                                             onChange={(ev) =>
                                                 change({
                                                     ...draft,
-                                                    service: ev.target
-                                                        .value as Service,
+                                                    price: Number(
+                                                        ev.target.value,
+                                                    ),
                                                 })
                                             }
-                                        >
-                                            {Object.entries(serviceNames)
-                                                .filter(
-                                                    ([id]) =>
-                                                        kind !== 'offer' ||
-                                                        id !== 'unsure',
-                                                )
-                                                .map(([value, name]) => (
-                                                    <option
-                                                        value={value}
-                                                        key={value}
-                                                    >
-                                                        {t(name)}
-                                                    </option>
-                                                ))}
-                                        </select>
-                                        <ChevronDown size={16} />
-                                    </span>
-                                </label>
-                            )}
-                            {kind === 'work' && (
-                                <p className="cms-note">
-                                    {t(
-                                        'Use a fictional design study. Leave out client names and identifying details.',
-                                    )}
-                                </p>
-                            )}
-                            <details className="cms-symbols">
-                                <summary>
-                                    <Glyph name={draft.icon} size={22} />
-                                    {t('Content icon')}{' '}
-                                    <strong>{draft.icon ?? 'layers'}</strong>
-                                    <ChevronDown size={16} />
-                                </summary>
-                                <div
-                                    role="group"
-                                    aria-label={t('Select an icon')}
-                                >
-                                    {Object.keys(icons).map((name) => (
-                                        <button
-                                            key={name}
-                                            type="button"
-                                            aria-label={t('Use icon :name', {
-                                                name,
-                                            })}
-                                            title={name}
-                                            aria-pressed={draft.icon === name}
-                                            onClick={() =>
-                                                change({ ...draft, icon: name })
-                                            }
-                                        >
-                                            <Glyph name={name} size={20} />
-                                        </button>
-                                    ))}
-                                </div>
-                            </details>
-                            <div className="cms-cover-label">
-                                <Images size={17} /> {t('Cover image')}
-                                {kind === 'home' &&
-                                    (draft.heroStyle ?? 'film') === 'film' && (
-                                        <HelpTip label={t('Film cover image')}>
+                                        />
+                                        <small>
                                             {t(
-                                                'The film uses its first frame as the poster. Your photograph is kept for the slideshow and still layouts.',
+                                                'Illustrative amount, shared across languages.',
                                             )}
-                                        </HelpTip>
-                                    )}
-                            </div>
-                            <MediaField
-                                label={t('Choose cover image')}
-                                value={draft.cover ? [draft.cover] : []}
-                                onChange={([cover]) =>
-                                    change({ ...draft, cover: cover ?? null })
-                                }
-                            />
-                            <MediaField
-                                label={t('Choose SEO / OG image')}
-                                value={draft.og ? [draft.og] : []}
-                                onChange={([og]) =>
-                                    change({ ...draft, og: og ?? null })
-                                }
-                            />
-                        </fieldset>
-                        {!!item?.history.length && (
-                            <details className="cms-panel cms-history">
-                                <summary>
-                                    <History size={17} />{' '}
-                                    {t('Previous versions (:count)', {
-                                        count: item.history.length,
-                                    })}
-                                    <ChevronDown size={17} />
-                                </summary>
-                                <p className="cms-note">
-                                    {t(
-                                        'Restoring brings a past publication into the editor. Publish to replace the live version.',
-                                    )}
-                                </p>
-                                {item.history.map(({ at, content }) => (
-                                    <div key={at}>
-                                        <span>
-                                            <strong>{heading(content)}</strong>
-                                            <small>
-                                                {t('Replaced')}{' '}
-                                                {timestamp(formatter, at)}
-                                            </small>
-                                        </span>
-                                        <button
-                                            className="cms-button"
-                                            type="button"
-                                            disabled={saving || stale}
-                                            onClick={() => {
-                                                if (changed) {
-                                                    setRestore(content);
-                                                } else {
-                                                    change(content);
-                                                    form.current?.scrollIntoView(
-                                                        { block: 'start' },
-                                                    );
-                                                }
-                                            }}
-                                        >
-                                            <RotateCcw size={15} />{' '}
-                                            {t('Restore')}
-                                        </button>
-                                    </div>
-                                ))}
-                                {restore && (
-                                    <div>
-                                        <p>
-                                            {t(
-                                                'Replace unsaved edits with this version?',
-                                            )}
-                                        </p>
-                                        <button
-                                            type="button"
-                                            className="cms-button"
-                                            onClick={() => setRestore(null)}
-                                        >
-                                            {t('Cancel')}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            className="cms-button cms-danger"
-                                            disabled={stale || saving}
-                                            onClick={() => {
-                                                change(restore);
-                                                form.current?.scrollIntoView({
-                                                    block: 'start',
-                                                });
-                                            }}
-                                        >
-                                            {t('Replace edits')}
-                                        </button>
-                                    </div>
+                                        </small>
+                                    </label>
                                 )}
-                            </details>
-                        )}
-                        {live && canHide && (
-                            <div className="cms-panel cms-unpublish">
-                                {!askHide ? (
-                                    <button
-                                        type="button"
-                                        className="cms-link"
-                                        disabled={stale || saving}
-                                        onClick={() => setAskHide(true)}
+                                {linked && (
+                                    <label>
+                                        {t('Related service')}
+                                        <span className="cms-select">
+                                            <select
+                                                aria-label={t(
+                                                    'Related service',
+                                                )}
+                                                value={draft.service}
+                                                onChange={(ev) =>
+                                                    change({
+                                                        ...draft,
+                                                        service: ev.target
+                                                            .value as Service,
+                                                    })
+                                                }
+                                            >
+                                                {Object.entries(serviceNames)
+                                                    .filter(
+                                                        ([id]) =>
+                                                            kind !== 'offer' ||
+                                                            id !== 'unsure',
+                                                    )
+                                                    .map(([value, name]) => (
+                                                        <option
+                                                            value={value}
+                                                            key={value}
+                                                        >
+                                                            {t(name)}
+                                                        </option>
+                                                    ))}
+                                            </select>
+                                            <ChevronDown size={16} />
+                                        </span>
+                                    </label>
+                                )}
+                                {kind === 'work' && (
+                                    <p className="cms-note">
+                                        {t(
+                                            'Use a fictional design study. Leave out client names and identifying details.',
+                                        )}
+                                    </p>
+                                )}
+                                <details className="cms-symbols">
+                                    <summary>
+                                        <Glyph name={draft.icon} size={22} />
+                                        {t('Content icon')}{' '}
+                                        <strong>
+                                            {draft.icon ?? 'layers'}
+                                        </strong>
+                                        <ChevronDown size={16} />
+                                    </summary>
+                                    <div
+                                        role="group"
+                                        aria-label={t('Select an icon')}
                                     >
-                                        {t('Unpublish')}
-                                    </button>
-                                ) : (
-                                    <>
-                                        <p>
-                                            {t(
-                                                'Remove this content from the site and keep your edits as a draft?',
-                                            )}
-                                        </p>
-                                        <div className="cms-actions">
+                                        {Object.keys(icons).map((name) => (
+                                            <button
+                                                key={name}
+                                                type="button"
+                                                aria-label={t(
+                                                    'Use icon :name',
+                                                    {
+                                                        name,
+                                                    },
+                                                )}
+                                                title={name}
+                                                aria-pressed={
+                                                    draft.icon === name
+                                                }
+                                                onClick={() =>
+                                                    change({
+                                                        ...draft,
+                                                        icon: name,
+                                                    })
+                                                }
+                                            >
+                                                <Glyph name={name} size={20} />
+                                            </button>
+                                        ))}
+                                    </div>
+                                </details>
+                                <div className="cms-cover-label">
+                                    <Images size={17} /> {t('Cover image')}
+                                    {kind === 'home' &&
+                                        (draft.heroStyle ?? 'film') ===
+                                            'film' && (
+                                            <HelpTip
+                                                label={t('Film cover image')}
+                                            >
+                                                {t(
+                                                    'The film uses its first frame as the poster. Your photograph is kept for the slideshow and still layouts.',
+                                                )}
+                                            </HelpTip>
+                                        )}
+                                </div>
+                                <MediaField
+                                    label={t('Choose cover image')}
+                                    value={draft.cover ? [draft.cover] : []}
+                                    onChange={([cover]) =>
+                                        change({
+                                            ...draft,
+                                            cover: cover ?? null,
+                                        })
+                                    }
+                                />
+                                <MediaField
+                                    label={t('Choose SEO / OG image')}
+                                    value={draft.og ? [draft.og] : []}
+                                    onChange={([og]) =>
+                                        change({ ...draft, og: og ?? null })
+                                    }
+                                />
+                            </fieldset>
+                            {!!item?.history.length && (
+                                <details className="cms-panel cms-history">
+                                    <summary>
+                                        <History size={17} />{' '}
+                                        {t('Previous versions (:count)', {
+                                            count: item.history.length,
+                                        })}
+                                        <ChevronDown size={17} />
+                                    </summary>
+                                    <p className="cms-note">
+                                        {t(
+                                            'Restoring brings a past publication into the editor. Publish to replace the live version.',
+                                        )}
+                                    </p>
+                                    {item.history.map(({ at, content }) => (
+                                        <div key={at}>
+                                            <span>
+                                                <strong>
+                                                    {heading(content)}
+                                                </strong>
+                                                <small>
+                                                    {t('Replaced')}{' '}
+                                                    {timestamp(formatter, at)}
+                                                </small>
+                                            </span>
+                                            <button
+                                                className="cms-button"
+                                                type="button"
+                                                disabled={saving || stale}
+                                                onClick={() => {
+                                                    if (changed) {
+                                                        setRestore(content);
+                                                    } else {
+                                                        change(content);
+                                                        form.current?.scrollIntoView(
+                                                            { block: 'start' },
+                                                        );
+                                                    }
+                                                }}
+                                            >
+                                                <RotateCcw size={15} />{' '}
+                                                {t('Restore')}
+                                            </button>
+                                        </div>
+                                    ))}
+                                    {restore && (
+                                        <div>
+                                            <p>
+                                                {t(
+                                                    'Replace unsaved edits with this version?',
+                                                )}
+                                            </p>
                                             <button
                                                 type="button"
                                                 className="cms-button"
-                                                onClick={() =>
-                                                    setAskHide(false)
-                                                }
+                                                onClick={() => setRestore(null)}
                                             >
                                                 {t('Cancel')}
                                             </button>
                                             <button
                                                 type="button"
-                                                disabled={
-                                                    saving ||
-                                                    stale ||
-                                                    !canPublish
-                                                }
                                                 className="cms-button cms-danger"
-                                                onClick={() => save('hide')}
+                                                disabled={stale || saving}
+                                                onClick={() => {
+                                                    change(restore);
+                                                    form.current?.scrollIntoView(
+                                                        {
+                                                            block: 'start',
+                                                        },
+                                                    );
+                                                }}
                                             >
-                                                {t('Confirm unpublish')}
+                                                {t('Replace edits')}
                                             </button>
                                         </div>
-                                    </>
-                                )}
-                            </div>
-                        )}
-                    </section>
-                </div>
-                <aside
-                    {...tabPanel(2)}
-                    className={tabbed ? 'cms-stage' : 'cms-panel cms-preview'}
-                    ref={preview}
-                    aria-label={tabbed ? undefined : t('Content preview')}
-                >
-                    {!tabbed && (
-                        <div className="cms-preview-heading">
-                            <strong>
-                                <Eye size={17} />{' '}
-                                {t('Preview · :language', {
-                                    language: lang.toUpperCase(),
-                                })}
-                            </strong>
-                            {previewSource}
-                        </div>
-                    )}
-                    {tabbed ? (
-                        tab === 2 && (
-                            <PreviewFrame
-                                toolbar={previewControls}
-                                label={
-                                    kind === 'article'
-                                        ? t('Article preview')
-                                        : t('Homepage preview')
-                                }
-                                storageKey={
-                                    kind === 'article'
-                                        ? 'cms-article'
-                                        : 'cms-home'
-                                }
-                                pageWidth={
-                                    narrow
-                                        ? 390
-                                        : kind === 'article'
-                                          ? 850
-                                          : 1366
-                                }
-                            >
-                                {kind === 'article' ? (
-                                    <ArticleProof
-                                        content={selected}
-                                        lang={lang}
-                                    />
-                                ) : (
-                                    <HomepageProof
-                                        key={lang + '-' + compare}
-                                        url={
-                                            item && kind === 'story'
-                                                ? liveUrl(item, lang)
-                                                : homeUrl(lang)
-                                        }
-                                        kind={
-                                            kind === 'story' ? 'story' : 'home'
-                                        }
-                                        narrow={narrow}
-                                    />
-                                )}
-                            </PreviewFrame>
-                        )
-                    ) : (
-                        <>
-                            <div
-                                className={
-                                    'cms-sheet' +
-                                    (kind === 'offer' ? ' cms-offer-sheet' : '')
-                                }
-                            >
-                                <img
-                                    src={
-                                        selected.cover?.url ||
-                                        photo(selected.image)
-                                    }
-                                    alt=""
-                                />
-                                <article lang={lang}>
-                                    <Glyph
-                                        name={selected.icon}
-                                        size={24}
-                                        className="cms-sample-glyph"
-                                    />
-                                    <h3>
-                                        {text.title || previewT('Untitled')}
-                                    </h3>
-                                    <p>{text.summary}</p>
-                                    {kind === 'offer' ? (
+                                    )}
+                                </details>
+                            )}
+                            {live && canHide && (
+                                <div className="cms-panel cms-unpublish">
+                                    {!askHide ? (
+                                        <button
+                                            type="button"
+                                            className="cms-link"
+                                            disabled={stale || saving}
+                                            onClick={() => setAskHide(true)}
+                                        >
+                                            {t('Unpublish')}
+                                        </button>
+                                    ) : (
                                         <>
-                                            <dl className="cms-scope-preview">
-                                                {scopeFields.map(
-                                                    (field) =>
-                                                        text[
-                                                            field.key
-                                                        ]?.trim() && (
-                                                            <div
-                                                                key={field.key}
-                                                            >
-                                                                <dt>
-                                                                    <Glyph
-                                                                        name={
-                                                                            field.icon
-                                                                        }
-                                                                        size={
-                                                                            17
-                                                                        }
-                                                                    />
-                                                                    {previewT(
-                                                                        field.en,
-                                                                    )}
-                                                                </dt>
-                                                                <dd>
-                                                                    {
-                                                                        text[
-                                                                            field
-                                                                                .key
-                                                                        ]
-                                                                    }
-                                                                </dd>
-                                                            </div>
-                                                        ),
+                                            <p>
+                                                {t(
+                                                    'Remove this content from the site and keep your edits as a draft?',
                                                 )}
-                                            </dl>
-                                            {text.body.trim() && (
-                                                <details
-                                                    className="cms-inclusions"
-                                                    open={
-                                                        !scopeFields.some(
-                                                            ({ key }) =>
-                                                                text[
-                                                                    key
-                                                                ]?.trim(),
-                                                        )
+                                            </p>
+                                            <div className="cms-actions">
+                                                <button
+                                                    type="button"
+                                                    className="cms-button"
+                                                    onClick={() =>
+                                                        setAskHide(false)
                                                     }
                                                 >
-                                                    <summary>
-                                                        {previewT(
-                                                            'Full list of inclusions',
-                                                        )}
-                                                    </summary>
-                                                    <ul>
-                                                        {text.body
-                                                            .split('\n')
-                                                            .filter((line) =>
-                                                                line.trim(),
-                                                            )
-                                                            .map((value, i) => (
-                                                                <li key={i}>
-                                                                    {value}
-                                                                </li>
-                                                            ))}
-                                                    </ul>
-                                                </details>
-                                            )}
-                                            {selected.price > 0 && (
-                                                <strong className="cms-fee">
-                                                    {previewT(
-                                                        'Indicative starting price',
-                                                    )}{' '}
-                                                    ·{' '}
-                                                    {money(
-                                                        formatter,
-                                                        selected.price,
-                                                    )}
-                                                </strong>
-                                            )}
+                                                    {t('Cancel')}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    disabled={
+                                                        saving ||
+                                                        stale ||
+                                                        !canPublish
+                                                    }
+                                                    className="cms-button cms-danger"
+                                                    onClick={() => save('hide')}
+                                                >
+                                                    {t('Confirm unpublish')}
+                                                </button>
+                                            </div>
                                         </>
-                                    ) : (
-                                        <p
-                                            className={
-                                                expanded ||
-                                                text.body.length <= 230
-                                                    ? ''
-                                                    : 'cms-collapsed'
-                                            }
-                                        >
-                                            {text.body}
-                                        </p>
                                     )}
-                                </article>
-                                {kind !== 'offer' && text.body.length > 230 && (
-                                    <button
-                                        type="button"
-                                        className="cms-link"
-                                        onClick={() => setExpanded(!expanded)}
-                                    >
-                                        {expanded
-                                            ? t('Show less')
-                                            : t('Read full text')}
-                                    </button>
-                                )}
-                            </div>
-                            <button
-                                type="button"
-                                className="cms-link cms-mobile-preview"
-                                onClick={() =>
-                                    form.current?.scrollIntoView({
-                                        block: 'start',
-                                    })
-                                }
-                            >
-                                <FilePenLine size={16} /> {t('Back to editing')}
-                            </button>
-                        </>
+                                </div>
+                            )}
+                        </section>
+                    </div>
+                    {premium && tabbed && tab === 0 && (
+                        <CmsContentInspector
+                            item={item}
+                            content={draft}
+                            kind={kind}
+                            coverUrl={draft.cover?.url || photo(draft.image)}
+                            changeTab={setTab}
+                        />
                     )}
-                </aside>
+                    <aside
+                        {...tabPanel(2)}
+                        className={
+                            tabbed ? 'cms-stage' : 'cms-panel cms-preview'
+                        }
+                        ref={preview}
+                        aria-label={tabbed ? undefined : t('Content preview')}
+                    >
+                        {!tabbed && (
+                            <div className="cms-preview-heading">
+                                <strong>
+                                    <Eye size={17} />{' '}
+                                    {t('Preview · :language', {
+                                        language: shownLang.toUpperCase(),
+                                    })}
+                                </strong>
+                                {premium && previewLocalePicker}
+                                {previewSource}
+                            </div>
+                        )}
+                        {tabbed ? (
+                            tab === 2 && (
+                                <PreviewFrame
+                                    toolbar={previewControls}
+                                    label={
+                                        kind === 'article'
+                                            ? t('Article preview')
+                                            : t('Homepage preview')
+                                    }
+                                    storageKey={
+                                        kind === 'article'
+                                            ? 'cms-article'
+                                            : 'cms-home'
+                                    }
+                                    pageWidth={
+                                        narrow
+                                            ? 390
+                                            : kind === 'article'
+                                              ? 850
+                                              : 1366
+                                    }
+                                >
+                                    {kind === 'article' ? (
+                                        <ArticleProof
+                                            content={selected}
+                                            lang={shownLang}
+                                        />
+                                    ) : (
+                                        <HomepageProof
+                                            key={shownLang + '-' + compare}
+                                            url={
+                                                item && kind === 'story'
+                                                    ? liveUrl(item, shownLang)
+                                                    : homeUrl(shownLang)
+                                            }
+                                            kind={
+                                                kind === 'story'
+                                                    ? 'story'
+                                                    : 'home'
+                                            }
+                                            narrow={narrow}
+                                        />
+                                    )}
+                                </PreviewFrame>
+                            )
+                        ) : (
+                            <>
+                                <div
+                                    className={
+                                        'cms-sheet' +
+                                        (kind === 'offer'
+                                            ? ' cms-offer-sheet'
+                                            : '')
+                                    }
+                                >
+                                    <img
+                                        src={
+                                            selected.cover?.url ||
+                                            photo(selected.image)
+                                        }
+                                        alt=""
+                                    />
+                                    <article lang={shownLang}>
+                                        <Glyph
+                                            name={selected.icon}
+                                            size={24}
+                                            className="cms-sample-glyph"
+                                        />
+                                        <h3>
+                                            {text.title || previewT('Untitled')}
+                                        </h3>
+                                        <p>{text.summary}</p>
+                                        {kind === 'offer' ? (
+                                            <>
+                                                <dl className="cms-scope-preview">
+                                                    {scopeFields.map(
+                                                        (field) =>
+                                                            text[
+                                                                field.key
+                                                            ]?.trim() && (
+                                                                <div
+                                                                    key={
+                                                                        field.key
+                                                                    }
+                                                                >
+                                                                    <dt>
+                                                                        <Glyph
+                                                                            name={
+                                                                                field.icon
+                                                                            }
+                                                                            size={
+                                                                                17
+                                                                            }
+                                                                        />
+                                                                        {previewT(
+                                                                            field.en,
+                                                                        )}
+                                                                    </dt>
+                                                                    <dd>
+                                                                        {
+                                                                            text[
+                                                                                field
+                                                                                    .key
+                                                                            ]
+                                                                        }
+                                                                    </dd>
+                                                                </div>
+                                                            ),
+                                                    )}
+                                                </dl>
+                                                {text.body.trim() && (
+                                                    <details
+                                                        className="cms-inclusions"
+                                                        open={
+                                                            !scopeFields.some(
+                                                                ({ key }) =>
+                                                                    text[
+                                                                        key
+                                                                    ]?.trim(),
+                                                            )
+                                                        }
+                                                    >
+                                                        <summary>
+                                                            {previewT(
+                                                                'Full list of inclusions',
+                                                            )}
+                                                        </summary>
+                                                        <ul>
+                                                            {text.body
+                                                                .split('\n')
+                                                                .filter(
+                                                                    (line) =>
+                                                                        line.trim(),
+                                                                )
+                                                                .map(
+                                                                    (
+                                                                        value,
+                                                                        i,
+                                                                    ) => (
+                                                                        <li
+                                                                            key={
+                                                                                i
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                value
+                                                                            }
+                                                                        </li>
+                                                                    ),
+                                                                )}
+                                                        </ul>
+                                                    </details>
+                                                )}
+                                                {selected.price > 0 && (
+                                                    <strong className="cms-fee">
+                                                        {previewT(
+                                                            'Indicative starting price',
+                                                        )}{' '}
+                                                        ·{' '}
+                                                        {money(
+                                                            formatter,
+                                                            selected.price,
+                                                        )}
+                                                    </strong>
+                                                )}
+                                            </>
+                                        ) : (
+                                            <p
+                                                className={
+                                                    expanded ||
+                                                    text.body.length <= 230
+                                                        ? ''
+                                                        : 'cms-collapsed'
+                                                }
+                                            >
+                                                {text.body}
+                                            </p>
+                                        )}
+                                    </article>
+                                    {kind !== 'offer' &&
+                                        text.body.length > 230 && (
+                                            <button
+                                                type="button"
+                                                className="cms-link"
+                                                onClick={() =>
+                                                    setExpanded(!expanded)
+                                                }
+                                            >
+                                                {expanded
+                                                    ? t('Show less')
+                                                    : t('Read full text')}
+                                            </button>
+                                        )}
+                                </div>
+                                <button
+                                    type="button"
+                                    className="cms-link cms-mobile-preview"
+                                    onClick={() =>
+                                        form.current?.scrollIntoView({
+                                            block: 'start',
+                                        })
+                                    }
+                                >
+                                    <FilePenLine size={16} />{' '}
+                                    {t('Back to editing')}
+                                </button>
+                            </>
+                        )}
+                    </aside>
+                </div>
             </div>
             <div
+                hidden={
+                    premium &&
+                    !(changed || stale || storageError || error || saving)
+                }
                 className={
                     'cms-panel cms-savebar' +
                     (tabbed && tab === 2 ? ' cms-after-preview' : '')
@@ -1873,31 +2079,7 @@ function Editor({
                                 {saving ? t('Saving…') : t('English & French')}
                             </span>
                         )}
-                        <div className="cms-actions">
-                            <button
-                                type="button"
-                                className="cms-button"
-                                disabled={saving || !changed || stale}
-                                onClick={() => save('draft')}
-                            >
-                                <Save size={16} /> {t('Save draft')}
-                            </button>
-                            <button
-                                type="button"
-                                className="cms-button cms-primary"
-                                disabled={
-                                    saving || liveDraft || stale || !canPublish
-                                }
-                                title={
-                                    canPublish
-                                        ? undefined
-                                        : t('You need publishing permission')
-                                }
-                                onClick={() => save('publish')}
-                            >
-                                <Globe2 size={16} /> {t('Publish')}
-                            </button>
-                        </div>
+                        {!premium && publishActions}
                     </div>
                 )}
             </div>

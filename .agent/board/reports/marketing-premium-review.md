@@ -47,3 +47,7 @@ No per-article query: the existing Publishing grouping read remained 2 queries f
 ## Questions and gaps
 
 Hosted CI must run the locked PHP suite and PostgreSQL build. The first hosted run identified a single docblock spacing issue; the exact pinned Pint version repaired that line and passed in whole-tree test mode locally. Actual provider-specific logo assets were unavailable for these channels, so accessible functional channel glyphs are used. Nonzero source-bar geometry was unit-tested; the actual seed has zero website form submissions, so evidence uses the true empty state. No live provider or production deployment was exercised.
+
+## Integration
+
+Merged main `a4d723592007c4503c4ccef482a818f04d47baed` into the reviewed Marketing head. Canonical domain catalogues combined without conflict; regenerated both dictionaries. The pre-integration hosted suite (run 51695792161) passed.

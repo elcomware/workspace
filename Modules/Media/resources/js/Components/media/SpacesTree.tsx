@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { actionIcons } from '@/components/design-system/actionIcons';
 import { MoreActions } from './SpaceDialogs';
 import {
@@ -86,6 +87,7 @@ export function SpacesTree({
     onUpload,
     treeVersion,
 }: Props) {
+    const { t } = useT();
     const [expanded, setExpanded] = useState<Record<string, boolean>>(() => {
         const init: Record<string, boolean> = {};
         if (activeLibraryId) init[`lib:${activeLibraryId}`] = true;
@@ -420,7 +422,7 @@ export function SpacesTree({
                             paddingInlineStart: `${(depth + 1) * 1.1}rem`,
                         }}
                     >
-                        Loading folders…
+                        {t('Loading folders…')}
                     </div>
                 )}
                 {state.hasMore && !state.loading && (
@@ -436,7 +438,7 @@ export function SpacesTree({
                             )
                         }
                     >
-                        Load more
+                        {t('Load more')}
                     </button>
                 )}
             </>
@@ -451,7 +453,7 @@ export function SpacesTree({
                 <button
                     type="button"
                     className="ml-drawer-backdrop"
-                    aria-label="Close folder drawer"
+                    aria-label={t('Close folder drawer')}
                     onClick={onCloseDrawer}
                 />
             )}
@@ -459,21 +461,21 @@ export function SpacesTree({
                 className={
                     'ml-plate ml-rail' + (openDrawer ? ' is-drawer-open' : '')
                 }
-                aria-label="Media spaces and folders"
+                aria-label={t('Media spaces and folders')}
             >
                 <div className="ml-rail-head ml-mobile-only">
-                    <h2 className="ml-eyebrow">Browse</h2>
+                    <h2 className="ml-eyebrow">{t('Browse')}</h2>
                     <button
                         type="button"
                         className="ml-btn ml-btn-sm ml-btn-icon"
-                        aria-label="Close folder drawer"
+                        aria-label={t('Close folder drawer')}
                         onClick={onCloseDrawer}
                     >
                         <X size={15} />
                     </button>
                 </div>
 
-                <nav className="ml-quick-list" aria-label="Library views">
+                <nav className="ml-quick-list" aria-label={t('Library views')}>
                     <button
                         type="button"
                         className="ml-quick-item"
@@ -490,7 +492,7 @@ export function SpacesTree({
                         }}
                     >
                         <Layers size={15} aria-hidden="true" />
-                        <span className="ml-quick-label">All</span>
+                        <span className="ml-quick-label">{t('All media')}</span>
                         {totalItems > 0 && (
                             <span className="ml-tree-count">{totalItems}</span>
                         )}
@@ -505,7 +507,7 @@ export function SpacesTree({
                         }}
                     >
                         <Clock size={15} aria-hidden="true" />
-                        <span className="ml-quick-label">Recent</span>
+                        <span className="ml-quick-label">{t('Recent')}</span>
                     </button>
                     <button
                         type="button"
@@ -517,7 +519,9 @@ export function SpacesTree({
                         }}
                     >
                         <Share2 size={15} aria-hidden="true" />
-                        <span className="ml-quick-label">Shared</span>
+                        <span className="ml-quick-label">
+                            {t('Shared media')}
+                        </span>
                         {sharedCount > 0 && (
                             <span className="ml-tree-count">{sharedCount}</span>
                         )}
@@ -532,7 +536,7 @@ export function SpacesTree({
                         }}
                     >
                         <Trash2 size={15} aria-hidden="true" />
-                        <span className="ml-quick-label">Trash</span>
+                        <span className="ml-quick-label">{t('Trash')}</span>
                         {trashCount > 0 && (
                             <span className="ml-tree-count">{trashCount}</span>
                         )}
@@ -547,25 +551,25 @@ export function SpacesTree({
                         }}
                     >
                         <HardDrive size={15} aria-hidden="true" />
-                        <span className="ml-quick-label">Storage</span>
+                        <span className="ml-quick-label">{t('Storage')}</span>
                     </button>
                 </nav>
 
                 <div className="ml-divider" role="presentation" />
 
                 <div className="ml-rail-head">
-                    <h2 className="ml-eyebrow">Spaces</h2>
+                    <h2 className="ml-eyebrow">{t('Spaces')}</h2>
                     <button
                         type="button"
                         className="ml-btn ml-btn-sm"
                         onClick={() => onSpace(null)}
                     >
                         <actionIcons.add size={14} />
-                        New space
+                        {t('New space')}
                     </button>
                 </div>
 
-                <Tree label="Media spaces" className="ml-tree-wrap">
+                <Tree label={t('Media spaces')} className="ml-tree-wrap">
                     {spaces.map((space) => {
                         const Icon = space.team_icon
                             ? actionIcons[space.team_icon]
@@ -660,7 +664,7 @@ export function SpacesTree({
                     <>
                         <div className="ml-divider" role="presentation" />
                         <div className="ml-rail-head">
-                            <h2 className="ml-eyebrow">Collections</h2>
+                            <h2 className="ml-eyebrow">{t('Collections')}</h2>
                         </div>
                         <div className="ml-quick-list">
                             {collections.map((c) => (
