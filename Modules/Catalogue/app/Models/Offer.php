@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property bool $active
  * @property array<string, mixed>|null $draft_content
  * @property array<string, mixed>|null $published_content
+ * @property string|null $purchase_publication_token
  * @property Carbon|null $published_at
  * @property Carbon $created_at
  * @property Carbon $updated_at

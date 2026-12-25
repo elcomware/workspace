@@ -58,6 +58,9 @@ final class SaveOfferEntry
                 $offer->fill(['published_content' => null, 'published_at' => null, 'active' => false]);
             }
 
+            if ($action !== 'draft') {
+                $offer->forceFill(['purchase_publication_token' => (string) Str::uuid()]);
+            }
             $offer->updated_at = Carbon::now();
             $offer->save();
 

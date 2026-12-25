@@ -1,0 +1,107 @@
+<?php
+
+namespace Modules\Catalogue\Services;
+
+use App\Contracts\Catalogue\FulfilmentKind;
+use App\Contracts\Catalogue\PurchaseMode;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Modules\Catalogue\Models\Offer;
+
+/** Normalize only explicitly supplied values. The web starting price never supplies checkout price. */
+final class PurchasePolicyTerms
+{
+    /** @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    public static function draft(array $input): array
+    {
+        $rules = [
+            'mode' => ['required', Rule::enum(PurchaseMode::class)],
+            'fulfilment' => ['required', Rule::enum(FulfilmentKind::class)],
+            'seller_id' => ['nullable', 'integer', 'min:1'],
+            'currency' => ['nullable', 'string', 'regex:/^[A-Z]{3}$/D'],
+            'minor_units' => ['nullable', 'integer', 'between:0,4'],
+            'net' => ['nullable', 'string', 'regex:/^\d{1,16}(?:\.\d{1,4})?$/D'],
+            'tax_rate' => ['nullable', 'string', 'regex:/^\d{1,3}(?:\.\d{1,4})?$/D'],
+            'tax_policy' => ['nullable', 'string', 'max:160'],
+            'terms_version' => ['nullable', 'string', 'max:100'],
+            'terms_en' => ['nullable', 'string', 'max:6000'],
+            'terms_fr' => ['nullable', 'string', 'max:6000'],
+            'scope_en' => ['nullable', 'string', 'max:3000'],
+            'scope_fr' => ['nullable', 'string', 'max:3000'],
+            'effective_from' => ['nullable', 'date_format:Y-m-d'],
+            'effective_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:effective_from'],
+            'asset_id' => ['nullable', 'integer', 'min:1'],
+            'asset_version_id' => ['nullable', 'integer', 'min:1'],
+            'feature_key' => ['nullable', 'string', 'max:80'],
+            'duration_days' => ['nullable', 'integer', 'between:1,3660'],
+            'output_format' => ['nullable', 'string', 'max:80'],
+        ];
+
+        return Validator::make($input, $rules)->validate();
+    }
+
+    /** @param array<string,mixed> $draft
+     * @return array<string,mixed>
+     */
+    public static function approve(array $draft): array
+    {
+        if ($draft['mode'] === PurchaseMode::Enquiry->value) {
+            return ['mode' => PurchaseMode::Enquiry->value, 'fulfilment' => FulfilmentKind::Service->value];
+        }
+        // Direct digital must remain unavailable until the versioned private entitlement and verified billing capabilities exist.
+        if ($draft['mode'] === PurchaseMode::Digital->value) {
+            throw ValidationException::withMessages(['mode' => __('Digital purchases need verified fulfilment and payment setup.')]);
+        }
+
+        $terms = Validator::make($draft, [
+            'mode' => ['required', Rule::in([PurchaseMode::FixedRequest->value])],
+            'fulfilment' => ['required', Rule::in([FulfilmentKind::Service->value])],
+            'seller_id' => ['required', 'integer', 'min:1'],
+            'currency' => ['required', 'string', 'regex:/^[A-Z]{3}$/D'],
+            'minor_units' => ['required', 'integer', 'between:0,4'],
+            'net' => ['required', 'string', 'regex:/^\d{1,16}(?:\.\d{1,4})?$/D'],
+            'tax_rate' => ['required', 'string', 'regex:/^\d{1,3}(?:\.\d{1,4})?$/D'],
+            'tax_policy' => ['required', 'string', 'max:160'],
+            'terms_version' => ['required', 'string', 'max:100'],
+            'terms_en' => ['required', 'string', 'max:6000'],
+            'terms_fr' => ['required', 'string', 'max:6000'],
+            'scope_en' => ['required', 'string', 'max:3000'],
+            'scope_fr' => ['required', 'string', 'max:3000'],
+            'effective_from' => ['required', 'date_format:Y-m-d'],
+            'effective_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:effective_from'],
+        ])->validate();
+
+        $scale = (int) $terms['minor_units'];
+        $net = (string) $terms['net'];
+        $rate = (string) $terms['tax_rate'];
+        if (bccomp($net, bcadd($net, '0', $scale), 4) !== 0 || bccomp($rate, '100', 4) > 0
+            || ($terms['currency'] === 'XOF' && $scale !== 0)) {
+            throw ValidationException::withMessages(['net' => __('Check the amount, tax rate and currency precision.')]);
+        }
+        // Explicit scale; half-up rounding of non-negative tax. No floats or hidden tax defaults.
+        $tax = bcadd(bcdiv(bcmul($net, $rate, 8), '100', 10), '0.'.str_repeat('0', $scale).'5', $scale);
+        $total = bcadd($net, $tax, $scale);
+        if (bccomp($total, '9999999999999999.9999', 4) > 0) {
+            throw ValidationException::withMessages(['net' => __('Check the amount, tax rate and currency precision.')]);
+        }
+        $terms['net'] = bcadd($net, '0', 4);
+        $terms['tax_rate'] = bcadd($rate, '0', 4);
+        $terms['tax'] = bcadd($tax, '0', 4);
+        $terms['total'] = bcadd($total, '0', 4);
+
+        return $terms;
+    }
+
+    /** Canonical content digest; republishing even identical copy requires a new approval. */
+    public static function publicationHash(Offer $offer): ?string
+    {
+        if (! $offer->active || $offer->published_content === null || $offer->published_at === null) {
+            return null;
+        }
+
+        return hash('sha256', serialize([$offer->purchase_publication_token, $offer->published_at->toIso8601String(), $offer->published_content]));
+    }
+}

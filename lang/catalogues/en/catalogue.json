@@ -1,13 +1,20 @@
 {
     "Atelier": "Atelier",
     "Brand kit": "Brand kit",
+    "Check the amount, tax rate and currency precision.": "Check the amount, tax rate and currency precision.",
+    "Choose a legal entity in this organisation.": "Choose a legal entity in this organisation.",
+    "Choose a private, checked asset.": "Choose a private, checked asset.",
     "Choose a website media slot for this offer.": "Choose a website media slot for this offer.",
+    "Choose an active legal entity with the same currency.": "Choose an active legal entity with the same currency.",
     "Console": "Console",
+    "Digital purchases need verified fulfilment and payment setup.": "Digital purchases need verified fulfilment and payment setup.",
     "Identity": "Identity",
     "Not on site": "Not on site",
     "Offer content": "Offer content",
     "Offer preview": "Offer preview",
     "Preview the catalogue content. Open the live offer to see its website layout.": "Preview the catalogue content. Open the live offer to see its website layout.",
+    "Publish the offer and review its current version before approval.": "Publish the offer and review its current version before approval.",
+    "Purchase policy changed. Review the latest version.": "Purchase policy changed. Review the latest version.",
     "Replace your unsaved edits with this version?": "Replace your unsaved edits with this version?",
     "This public offer code is already reserved.": "This public offer code is already reserved."
 }

@@ -1,13 +1,20 @@
 {
     "Atelier": "Atelier",
     "Brand kit": "Kit de marque",
+    "Check the amount, tax rate and currency precision.": "Vérifiez le montant, le taux et les décimales de la devise.",
+    "Choose a legal entity in this organisation.": "Choisissez une entité de cette organisation.",
+    "Choose a private, checked asset.": "Choisissez un fichier privé et vérifié.",
     "Choose a website media slot for this offer.": "Choisissez une image du site pour cette offre.",
+    "Choose an active legal entity with the same currency.": "Choisissez une entité active dans la même devise.",
     "Console": "Console",
+    "Digital purchases need verified fulfilment and payment setup.": "Configure la livraison et la vérification des paiements pour vendre en ligne.",
     "Identity": "Identité",
     "Not on site": "Non publié sur le site",
     "Offer content": "Contenu de l’offre",
     "Offer preview": "Aperçu de l’offre",
     "Preview the catalogue content. Open the live offer to see its website layout.": "Aperçu du catalogue. Ouvrez l’offre publiée pour voir sa mise en page.",
+    "Publish the offer and review its current version before approval.": "Publiez et vérifiez la version actuelle de l’offre avant validation.",
+    "Purchase policy changed. Review the latest version.": "Les conditions ont changé. Vérifiez la dernière version.",
     "Replace your unsaved edits with this version?": "Remplacer vos modifications par cette version ?",
     "This public offer code is already reserved.": "Ce code d’offre est déjà réservé."
 }
