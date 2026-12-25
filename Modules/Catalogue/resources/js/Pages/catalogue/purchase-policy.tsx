@@ -77,7 +77,7 @@ export default function PurchasePolicy({
         type = 'text',
         multiline = false,
     ) => (
-        <label className="grid min-w-0 gap-1">
+        <label className="offer-policy-field">
             <span>{t(label)}</span>
             {multiline ? (
                 <textarea
@@ -123,9 +123,9 @@ export default function PurchasePolicy({
                 </Button>
                 <span className="offer-editor-crumb"> / {offer.name}</span>
             </div>
-            <div className="grid min-w-0 items-start gap-3 lg:grid-cols-3">
+            <div className="offer-policy-layout">
                 <Panel
-                    className="offer-panel lg:col-span-2"
+                    className="offer-panel"
                     title={
                         <span className="offer-panel-title">
                             <Settings size={18} /> {t('Purchase options')}
@@ -136,7 +136,7 @@ export default function PurchasePolicy({
                     )}
                 >
                     <form
-                        className="grid min-w-0 gap-3"
+                        className="offer-edit-start"
                         onSubmit={(e) => {
                             e.preventDefault();
                             form.post(target, {
@@ -145,7 +145,7 @@ export default function PurchasePolicy({
                             });
                         }}
                     >
-                        <div className="grid min-w-0 gap-1">
+                        <div className="offer-policy-field">
                             <span>{t('Purchase mode')}</span>
                             <Combobox
                                 label={t('Purchase mode')}
@@ -183,7 +183,7 @@ export default function PurchasePolicy({
                             <>
                                 {terms.mode === 'digital' && (
                                     <>
-                                        <div className="grid min-w-0 gap-1">
+                                        <div className="offer-policy-field">
                                             <Combobox
                                                 label={t('Digital delivery')}
                                                 value={terms.fulfilment}
@@ -236,7 +236,7 @@ export default function PurchasePolicy({
                                             )}
                                     </>
                                 )}
-                                <div className="grid min-w-0 gap-1">
+                                <div className="offer-policy-field">
                                     <span>{t('Legal entity')}</span>
                                     <Combobox
                                         label={t('Legal entity')}
@@ -268,7 +268,7 @@ export default function PurchasePolicy({
                                         </small>
                                     )}
                                 </div>
-                                <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                                <div className="offer-policy-fields">
                                     {field('currency', 'Currency')}
                                     {field(
                                         'minor_units',
