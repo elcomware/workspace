@@ -13,7 +13,7 @@ final class TeachingContent
     public function validate(array $content): array
     {
         $validated = Validator::make(['content' => $content], [
-            'content' => ['required', 'array:format,outcomes,activities,resources,native_resources'],
+            'content' => ['required', 'array:format,outcomes,activities,resources,native_resources,cover'],
             'content.format' => ['required', 'in:plain,rich'],
             'content.outcomes' => ['present', 'array', 'list', 'max:20'],
             'content.outcomes.*' => ['required', 'array:level,text'],
@@ -29,6 +29,11 @@ final class TeachingContent
             'content.resources.*.kind' => ['required', 'in:document,video,audio,website,worksheet'],
             'content.resources.*.title' => ['required', 'string', 'max:180'],
             'content.resources.*.url' => ['required', 'string', 'max:1500', 'url:http,https'],
+            'content.cover' => ['sometimes', 'nullable', 'array:item_id,version_id,asset_id,title'],
+            'content.cover.item_id' => ['required_with:content.cover', 'integer', 'min:1'],
+            'content.cover.version_id' => ['sometimes', 'integer', 'min:1'],
+            'content.cover.asset_id' => ['sometimes', 'integer', 'min:1'],
+            'content.cover.title' => ['required_with:content.cover', 'string', 'max:180'],
             'content.native_resources' => ['sometimes', 'array', 'list', 'max:20'],
             'content.native_resources.*' => ['required', 'array:item_id,version_id,asset_id,title,caption,transcript'],
             'content.native_resources.*.item_id' => ['required', 'integer', 'min:1'],

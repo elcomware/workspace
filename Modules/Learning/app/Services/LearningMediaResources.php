@@ -64,6 +64,21 @@ final readonly class LearningMediaResources
         return $result;
     }
 
+    /** @param array<string,mixed> $row
+     * @param  array<string,mixed>|null  $previous
+     * @return array<string,mixed>
+     */
+    public function resolveCover(Membership $actor, array $row, ?array $previous): array
+    {
+        $resolved = $this->resolve($actor, [$row], $previous === null ? [] : [$previous])[0];
+        $asset = $this->assets->find($actor->organization_id, [$resolved['asset_id']])[$resolved['asset_id']] ?? null;
+        if (! CourseCovers::valid($asset)) {
+            $this->invalid();
+        }
+
+        return $resolved;
+    }
+
     /** @param list<array<string,mixed>> $rows */
     public function checkAssets(int $organizationId, array $rows): void
     {

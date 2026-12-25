@@ -219,6 +219,62 @@ export function TeachingPlan({
     );
 }
 
+export function CourseCover({
+    content,
+    onChange,
+    mediaLibrary,
+}: {
+    content: TeachingContent;
+    onChange: (value: TeachingContent) => void;
+    mediaLibrary: number | null;
+}) {
+    const { t } = useT();
+    const [open, setOpen] = useState(false);
+    return (
+        <section className="learning-form learning-cover-editor">
+            <h3>{t('Cover image')}</h3>
+            <div className="learning-toolbar">
+                {content.cover && <strong>{content.cover.title}</strong>}
+                <Button
+                    size="sm"
+                    disabled={!mediaLibrary}
+                    onClick={() => setOpen(true)}
+                >
+                    {t('Choose cover image')}
+                </Button>
+                {content.cover && (
+                    <Button
+                        size="sm"
+                        onClick={() => onChange({ ...content, cover: null })}
+                    >
+                        {t('Remove')}
+                    </Button>
+                )}
+            </div>
+            {mediaLibrary && (
+                <MediaPicker
+                    open={open}
+                    onClose={() => setOpen(false)}
+                    spaceKey="learning"
+                    libraryId={mediaLibrary}
+                    modern
+                    accept="image"
+                    title={t('Choose cover image')}
+                    onSelect={(items) => {
+                        const item = items[0];
+                        if (item && item.library_id === mediaLibrary)
+                            onChange({
+                                ...content,
+                                cover: { item_id: item.id, title: item.title },
+                            });
+                        setOpen(false);
+                    }}
+                />
+            )}
+        </section>
+    );
+}
+
 export function LessonResources({
     content,
     onChange,

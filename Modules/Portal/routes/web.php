@@ -85,6 +85,7 @@ Route::middleware(['auth', 'verified'])->prefix('/portal/learning')->name('porta
     Route::get('/records/{record}/certificate/{credential}', [ClientLearningController::class, 'certificate'])->whereNumber(['record', 'credential'])->name('record.certificate');
     Route::get('/records/{record}', [ClientLearningController::class, 'record'])->whereNumber('record')->name('record');
     Route::get('/{grant}/transcript', [ClientLearningController::class, 'transcript'])->whereNumber('grant')->name('transcript');
+    Route::get('/{grant}/cover', [ClientLearningController::class, 'cover'])->whereNumber('grant')->name('cover');
     Route::get('/{grant}', [ClientLearningController::class, 'show'])->whereNumber('grant')->name('course');
     Route::get('/{grant}/assessments/{version}', [ClientAssessmentController::class, 'show'])->whereNumber(['grant', 'version'])->name('assessment');
     Route::post('/{grant}/assessments/{version}/start', [ClientAssessmentController::class, 'start'])->whereNumber(['grant', 'version'])->middleware('throttle:10,1')->name('assessment.start');

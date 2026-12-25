@@ -30,6 +30,8 @@ interface ClientLearning
     /** @return array<string,mixed>|null */
     public function transcript(User $user, int $grantId, int $page): ?array;
 
+    public function cover(User $user, int $grantId, ?string $locale = null): ?Response;
+
     public function certificate(User $user, int $recordId, int $credentialId): ?Response;
 
     public function complete(User $user, int $grantId, int $nodeId, ?string $locale): bool;

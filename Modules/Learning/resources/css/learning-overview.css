@@ -1,0 +1,521 @@
+.learning-desk {
+    gap: 0.6rem;
+}
+.learning-desk-toolbar {
+    justify-content: flex-end;
+}
+.learning-desk-switch {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    overflow: hidden;
+}
+.learning-desk-switch .v-button {
+    border: 0;
+    border-radius: 0;
+}
+.learning-desk-switch [aria-pressed='true'] {
+    box-shadow: var(--cut-well);
+    background: var(--chip);
+}
+.learning-desk-top,
+.learning-desk-middle,
+.learning-desk-bottom {
+    display: grid;
+    gap: 0.65rem;
+    align-items: start;
+    min-width: 0;
+}
+.learning-desk-top,
+.learning-desk-middle {
+    grid-template-columns: minmax(0, 1.8fr) minmax(17rem, 1fr);
+}
+.learning-desk-bottom {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+}
+.learning-desk-metrics {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    overflow: hidden;
+    min-height: 5.1rem;
+}
+.learning-desk-metrics a {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.55rem;
+    text-decoration: none;
+    color: var(--ink);
+    min-width: 0;
+    border-inline-end: 1px solid var(--rule);
+}
+.learning-desk-metrics a:last-child {
+    border-inline-end: 0;
+}
+.learning-desk-metrics a:hover {
+    background: var(--chip);
+}
+.learning-desk-metrics a span:last-child {
+    display: grid;
+    min-width: 0;
+}
+.learning-desk-metrics small,
+.learning-desk-card small,
+.learning-desk-row small,
+.learning-desk-session small,
+.learning-desk-session span {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+.learning-desk-metrics strong {
+    font-size: var(--fs-lg);
+    font-weight: 700;
+}
+.learning-desk-next {
+    padding: 0.4rem;
+    min-height: 5.1rem;
+}
+.learning-desk-session {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7rem;
+    align-items: center;
+    gap: 0.6rem;
+    color: var(--ink);
+    text-decoration: none;
+}
+.learning-desk-session > div {
+    display: grid;
+    gap: 0.12rem;
+}
+.learning-desk-session small {
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+}
+.learning-desk-session .learning-artwork {
+    width: 100%;
+    height: auto;
+}
+.learning-desk-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+.learning-desk-search {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex: 1 1 13rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    box-shadow: var(--cut-well);
+    border-radius: var(--r-sm);
+    padding: 0.25rem 0.45rem;
+}
+.learning-desk-search input {
+    width: 100%;
+    min-width: 0;
+    background: transparent;
+    border: 0;
+    color: var(--ink);
+}
+.learning-desk-programmes {
+    min-width: 0;
+}
+.learning-desk-cards {
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.4rem;
+    min-width: 0;
+}
+.learning-desk-card {
+    display: grid;
+    grid-template-columns: minmax(5.5rem, 23%) minmax(0, 1fr) minmax(
+            6.5rem,
+            26%
+        ) 1.8rem;
+    gap: 0.65rem;
+    background: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    padding: 0.47rem;
+    align-items: start;
+    min-width: 0;
+}
+.learning-desk-card .learning-artwork {
+    aspect-ratio: 1.48;
+    align-self: center;
+}
+.learning-desk-card-main {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+}
+.learning-desk-card-title {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--ink);
+    text-decoration: none;
+}
+.learning-desk-card-title span:last-child {
+    display: grid;
+    min-width: 0;
+}
+.learning-desk-card-main p {
+    margin: 0;
+    font-size: var(--fs-sm);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+.learning-desk-locales {
+    display: flex;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+}
+.learning-desk-locales span {
+    display: inline-flex;
+    padding: 0.07rem 0.28rem;
+    border-radius: var(--r-sm);
+    font-size: var(--fs-xs);
+    color: var(--ws-delivery);
+    background: color-mix(in srgb, var(--surface), var(--ws-delivery) 13%);
+    font-weight: 650;
+}
+.learning-desk-card-progress {
+    display: grid;
+    gap: 0.3rem;
+    padding-inline-start: 0.5rem;
+    border-inline-start: 1px solid var(--rule);
+    align-self: stretch;
+    align-content: center;
+}
+.learning-desk-card-progress small {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+.learning-desk-progress {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+}
+.learning-desk-progress progress {
+    width: 100%;
+    height: 0.45rem;
+    accent-color: var(--chart-2);
+}
+.learning-desk-progress strong {
+    font-size: var(--fs-xs);
+}
+.learning-desk-expand {
+    align-self: start;
+}
+.learning-desk-expand[aria-expanded='true'] svg {
+    rotate: 180deg;
+}
+.learning-desk-path {
+    grid-column: 2/-1;
+    display: grid;
+    gap: 0.25rem;
+    border-top: 1px solid var(--rule);
+    padding-top: 0.4rem;
+}
+.learning-desk-path a {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    color: var(--ink);
+    text-decoration: none;
+    font-size: var(--fs-sm);
+}
+.learning-desk-path a svg {
+    margin-inline-start: auto;
+}
+.learning-desk-path a span {
+    color: var(--quiet);
+}
+.learning-desk-cards[data-layout='list'] .learning-desk-card {
+    grid-template-columns: 3.4rem minmax(0, 1fr) minmax(6.5rem, 26%) 1.8rem;
+}
+.learning-desk-cards[data-layout='list'] .learning-desk-card-main p {
+    display: none;
+}
+.learning-desk-page {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+.learning-desk-page > small:first-child {
+    margin-inline-end: auto;
+}
+.learning-desk-aside {
+    display: grid;
+    gap: 0.6rem;
+    min-width: 0;
+}
+.learning-desk-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.4rem 0.25rem;
+    border-bottom: 1px solid var(--rule);
+    color: var(--ink);
+    text-decoration: none;
+    min-width: 0;
+}
+.learning-desk-row > span:nth-child(2) {
+    flex: 1;
+    display: grid;
+    min-width: 0;
+}
+.learning-desk-row strong,
+.learning-desk-row small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.learning-desk-row:hover {
+    background: var(--chip);
+}
+.learning-desk-badge {
+    font-size: var(--fs-xs);
+    background: color-mix(in srgb, var(--surface), var(--ws-gold) 15%);
+    border-radius: var(--r-sm);
+    padding: 0.16rem 0.3rem;
+    white-space: nowrap;
+}
+.learning-desk-badge.good {
+    color: var(--ws-delivery);
+    background: color-mix(in srgb, var(--surface), var(--ws-delivery) 13%);
+}
+.learning-desk-footer-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.3rem;
+    margin-top: 0.35rem;
+    padding: 0.3rem;
+    border-radius: var(--r-sm);
+    color: var(--ink);
+    text-decoration: none;
+    background: var(--chip);
+    font-size: var(--fs-sm);
+}
+.learning-desk-chart {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.45rem;
+    min-height: 8rem;
+    padding: 0.8rem 0.4rem 0.2rem;
+}
+.learning-desk-bar {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    gap: 0.25rem;
+    color: var(--ink);
+    text-decoration: none;
+    text-align: center;
+}
+.learning-desk-bar-axis {
+    height: 6.8rem;
+    display: flex;
+    align-items: flex-end;
+    border-bottom: 1px solid var(--rule);
+    background: repeating-linear-gradient(
+        to top,
+        transparent 0,
+        transparent calc(25% - 1px),
+        var(--rule) calc(25% - 1px),
+        var(--rule) 25%
+    );
+}
+.learning-desk-bar-axis > div {
+    min-height: 1px;
+    position: relative;
+    border-radius: var(--r-sm) var(--r-sm) 0 0;
+    width: 100%;
+}
+.learning-desk-bar-axis strong {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    translate: -50% 0;
+    font-size: var(--fs-xs);
+}
+.learning-desk-bar small {
+    font-size: var(--fs-xs);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+.learning-desk-empty {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: var(--fs-sm);
+    min-width: 0;
+}
+.learning-desk-empty > span {
+    display: grid;
+    flex: 1;
+}
+.learning-desk-muted {
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+    margin: 0.4rem 0;
+}
+@media (max-width: 1070px) {
+    .learning-desk-top,
+    .learning-desk-middle,
+    .learning-desk-bottom {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .learning-desk-card {
+        grid-template-columns: 7rem minmax(0, 1fr) minmax(6rem, 25%) 1.8rem;
+    }
+}
+@media (max-width: 600px) {
+    .learning-desk-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .learning-desk-metrics a {
+        border-bottom: 1px solid var(--rule);
+    }
+    .learning-desk-card,
+    .learning-desk-cards[data-layout='list'] .learning-desk-card {
+        grid-template-columns: 4.6rem minmax(0, 1fr) 1.8rem;
+        gap: 0.4rem;
+    }
+    .learning-desk-card-progress {
+        grid-column: 2/3;
+        grid-row: 2;
+        border: 0;
+        padding: 0;
+    }
+    .learning-desk-expand {
+        grid-column: 3;
+        grid-row: 1;
+    }
+    .learning-desk-path {
+        grid-column: 1/-1;
+    }
+    .learning-desk-card-main p {
+        -webkit-line-clamp: 2;
+    }
+    .learning-desk-row small {
+        white-space: normal;
+    }
+    .learning-desk-row .learning-desk-badge {
+        font-size: var(--fs-xs);
+        max-width: 6rem;
+    }
+    .learning-desk-session {
+        grid-template-columns: minmax(0, 1fr) 5.5rem;
+    }
+}
+.learning-desk .tone-violet {
+    --ws: var(--chart-4);
+}
+.learning-desk-progress-unavailable {
+    height: 0.42rem;
+    flex: 1;
+    background: var(--rule);
+    border-radius: var(--r-sm);
+}
+/* Keep the workbench controls on one compact line, unlike a document form. */
+.learning-desk-filters .vc-combobox {
+    flex: 0 1 11.5rem;
+    min-width: 8.5rem;
+    max-width: 100%;
+}
+.learning-desk-filters .learning-desk-search {
+    flex: 1 1 14rem;
+}
+.learning-desk .learning-desk-search input {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0.2rem;
+}
+.learning-desk-filters > .learning-spacer {
+    flex: 0 1 auto;
+}
+.learning-desk .learning-desk-progress progress {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    border: 0;
+    border-radius: var(--r-sm);
+    overflow: hidden;
+    background: var(--rule);
+}
+.learning-desk .learning-desk-progress progress::-webkit-progress-bar {
+    background: var(--rule);
+}
+.learning-desk .learning-desk-progress progress::-webkit-progress-value {
+    background: var(--chart-2);
+}
+.learning-desk .learning-desk-progress progress::-moz-progress-bar {
+    background: var(--chart-2);
+}
+.learning-desk .learning-desk-progress strong {
+    white-space: nowrap;
+}
+@media (max-width: 600px) {
+    .learning-desk-filters .vc-combobox {
+        flex: 1 1 8rem;
+        min-width: 0;
+    }
+    .learning-desk-filters .learning-desk-search {
+        flex: 1 1 10rem;
+    }
+}
+/* Dense card rows and compact panel rhythm keep performance and completions in view. */
+html
+    .ws-root
+    .ws-main
+    .learning-desk
+    :is(.learning-desk-aside, .learning-desk-bottom)
+    .v-panel {
+    gap: 0.2rem;
+    padding: 0.5rem;
+}
+html
+    .ws-root
+    .ws-main
+    .learning-desk
+    :is(.learning-desk-aside, .learning-desk-bottom)
+    .v-panel-head {
+    margin: 0 0 0.2rem;
+    min-height: 0;
+}
+.learning-desk .learning-desk-row {
+    padding: 0.22rem 0.18rem;
+    gap: 0.38rem;
+}
+.learning-desk .learning-desk-row > span:nth-child(2) {
+    line-height: 1.24;
+}
+.learning-desk .learning-desk-row small {
+    line-height: 1.2;
+}
+.learning-desk .learning-desk-footer-link {
+    margin-top: 0.2rem;
+    padding: 0.2rem;
+}
+.learning-desk-card .learning-artwork {
+    aspect-ratio: 1.65;
+}
