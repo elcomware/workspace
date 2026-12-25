@@ -31,6 +31,15 @@ final class DigitalReleaseDirectory implements EligibleDigitalReleases
         return $after !== null && get_object_vars($after) === get_object_vars($before) ? $after : null;
     }
 
+    /** Internal checked release facts for same-byte preparation, never a permission by itself. */
+    public function resolvePinned(DigitalRelease $pin): ?PrivateReleaseFacts
+    {
+        $resolved = $this->resolve($pin->organizationId, $pin->id);
+
+        return $resolved !== null && get_object_vars($this->describe(...$resolved)) === get_object_vars($pin)
+            ? $resolved[1] : null;
+    }
+
     /** @return array{MediaDigitalRelease,PrivateReleaseFacts}|null */
     private function resolve(int $organizationId, int $releaseId): ?array
     {
