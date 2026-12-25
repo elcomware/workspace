@@ -16,20 +16,36 @@ use Modules\Learning\Actions\PublishCurriculumRelease;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Models\CurriculumNode;
+use Modules\Learning\Services\CourseCovers;
 use Modules\Learning\Services\CurriculumAuthority;
 use Modules\Learning\Services\CurriculumWorkspace;
 use Modules\Learning\Services\LearningMediaSpace;
+use Modules\Learning\Services\LearningOverview;
 use Symfony\Component\HttpFoundation\Response;
 
 final readonly class CurriculumController
 {
     public function __construct(private AccessControl $access, private CurriculumAuthority $authority) {}
 
-    public function index(Request $request, Organization $organization, CurriculumWorkspace $workspace): Response
+    public function index(Request $request, Organization $organization, LearningOverview $workspace): Response
     {
         $this->actor($request, $organization);
 
-        return $this->page($request, 'learning/index', ['organization' => $this->organization($organization), 'overview' => $workspace->overview($organization)]);
+        $valid = $request->validate(['search' => ['nullable', 'string', 'max:120'], 'kind' => ['nullable', 'in:all,programme,course'], 'cohorts' => ['nullable', 'in:all,live,none'], 'page' => ['nullable', 'integer', 'min:1', 'max:100']]);
+        $locale = $this->authority->locale(app()->getLocale());
+
+        return $this->page($request, 'learning/index', ['organization' => $this->organization($organization), 'overview' => $workspace->load($organization, $locale, trim($valid['search'] ?? ''), $valid['kind'] ?? 'all', $valid['cohorts'] ?? 'all', (int) ($valid['page'] ?? 1))]);
+    }
+
+    public function cover(Request $request, Organization $organization, string $release, string $node, CourseCovers $covers): Response
+    {
+        $actor = $this->actor($request, $organization);
+        $valid = $request->validate(['locale' => ['required', 'string', 'max:24']]);
+        $locale = $this->authority->locale($valid['locale']);
+        $response = $covers->staff($organization->id, (int) $release, (int) $node, $locale, fn () => $this->access->activeMembership($actor->user, $organization) !== null && $this->access->hasPermission($actor->user, $organization, 'learning.manage'));
+        abort_if($response === null, 404);
+
+        return $response;
     }
 
     public function curriculum(Request $request, Organization $organization, CurriculumWorkspace $workspace, MediaSpaces $media): Response

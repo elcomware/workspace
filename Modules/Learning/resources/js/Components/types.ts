@@ -5,6 +5,12 @@ export type TeachingContent = {
     outcomes: { level: string; text: string }[];
     activities: { stage: string; minutes: number; text: string }[];
     resources: { kind: string; title: string; url: string }[];
+    cover?: {
+        item_id: number;
+        title: string;
+        version_id?: number;
+        asset_id?: number;
+    } | null;
     native_resources?: {
         item_id: number;
         version_id?: number;

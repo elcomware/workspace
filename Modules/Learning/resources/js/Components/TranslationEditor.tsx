@@ -2,7 +2,12 @@ import { Button } from '@/components/design-system/Button';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { RichEditor, RichText } from '@/components/design-system/RichEditor';
 import { escaped } from '@/components/design-system/documentMarkup';
-import { TeachingPlan, LessonResources, TeachingSummary } from './TeachingPlan';
+import {
+    CourseCover,
+    TeachingPlan,
+    LessonResources,
+    TeachingSummary,
+} from './TeachingPlan';
 import { Panel } from '@/components/design-system/Panel';
 import { TabList } from '@/components/design-system/TabList';
 import { useT } from '@/lib/i18n';
@@ -310,6 +315,15 @@ export function TranslationEditor({
                 hidden={tab !== 'resources'}
             >
                 <Panel title={t('Resources')}>
+                    {['programme', 'course'].includes(selected.kind) && (
+                        <CourseCover
+                            content={form.data.content}
+                            onChange={(content) =>
+                                form.setData('content', content)
+                            }
+                            mediaLibrary={mediaLibrary}
+                        />
+                    )}
                     <LessonResources
                         content={form.data.content}
                         onChange={(content) => form.setData('content', content)}
