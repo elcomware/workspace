@@ -1,9 +1,9 @@
 import { router, usePage } from '@inertiajs/react';
-import { Newspaper } from 'lucide-react';
-import { useT } from '@/lib/i18n';
 import { CMS, type CmsProps } from '@/components/design-system/CMS';
 import type { Entry, Lang } from '@/components/design-system/cmsModel';
 import type { Props } from '../../types';
+import { CmsRegister } from './cms-register';
+import '@Modules/Publishing/resources/css/cms-premium.css';
 
 type CmsData = {
     entries: Entry[];
@@ -13,7 +13,6 @@ type CmsData = {
 
 /** Website CMS (prototype office/CMS.tsx, view "cms"): pages, services, showcases and articles in English and French. */
 export function CmsScreen({ organization, capabilities }: Props) {
-    const { t } = useT();
     const page = usePage<{ cms: CmsData; auth: { user: { id: number } } }>();
     const { cms } = page.props;
     const base = `/work/${organization.slug}/publishing`;
@@ -37,25 +36,36 @@ export function CmsScreen({ organization, capabilities }: Props) {
             else router.post(`${base}/entries`, data, options);
         });
 
+    const editorOpen =
+        open &&
+        (open === 'new-work' ||
+            open === 'new-article' ||
+            cms.entries.some(
+                (entry) => entry.id === open && entry.kind !== 'offer',
+            ));
+
+    const shared = {
+        entries: cms.entries,
+        member: String(page.props.auth.user.id),
+        go,
+        liveUrl: (entry: Entry, lang: Lang) =>
+            cms.urls[entry.id]?.[lang] ?? '#',
+        homeUrl: (lang: Lang) => cms.home[lang] ?? 'about:blank',
+    };
+
     return (
         <div className="publishing-cms-entry" data-workspace="publishing">
-            <header className="publishing-register-heading">
-                <span className="v-icon-tile">
-                    <Newspaper size={23} aria-hidden="true" />
-                </span>
-                <h1>{t('Manage website content')}</h1>
-            </header>
-            <CMS
-                view="cms"
-                entries={cms.entries}
-                id={open}
-                member={String(page.props.auth.user.id)}
-                go={go}
-                onSave={onSave}
-                liveUrl={(entry, lang) => cms.urls[entry.id]?.[lang] ?? '#'}
-                homeUrl={(lang) => cms.home[lang] ?? 'about:blank'}
-                canPublish={capabilities.publish}
-            />
+            {editorOpen && open && capabilities.manage ? (
+                <CMS
+                    {...shared}
+                    view="cms"
+                    id={open}
+                    onSave={onSave}
+                    canPublish={capabilities.publish}
+                />
+            ) : (
+                <CmsRegister {...shared} canManage={capabilities.manage} />
+            )}
         </div>
     );
 }

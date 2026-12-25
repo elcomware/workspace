@@ -1363,15 +1363,57 @@ html .ws-root .ml-shell .kit-seg button {
     padding: 1rem;
     color: var(--accent);
 }
-.ml-topbar-row {
-    flex-wrap: nowrap;
+
+/* Approved Media workbench: compact folder context, one filter band and
+   a same-row inspector. Image sources and data are unchanged. */
+.ml-shell {
+    gap: 0;
 }
-.ml-topbar-row .ml-search-box {
-    min-width: 3.5rem;
-    flex: 1 1 9rem;
+.ml-main-panes {
+    gap: 0.6rem;
+}
+.ml-main-panes.has-inspector {
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 35%);
+}
+.ml-rail,
+.ml-inspector {
+    padding: 0.55rem;
+}
+.ml-rail {
+    gap: 0.3rem;
+}
+.ml-quick-item,
+.kit-tree.ml-tree-wrap .kit-tree-row {
+    font-size: var(--fs-sm);
+}
+.ml-quick-item > svg {
+    color: var(--accent);
+    flex: none;
+}
+.kit-tree.ml-tree-wrap .kit-tree-row svg {
+    color: var(--accent);
+}
+.ml-rail-head {
+    padding: 0.1rem 0.25rem;
+}
+.ml-divider {
+    margin: 0.28rem 0;
+}
+.ml-center {
+    gap: 0.6rem;
+}
+.ml-topbar {
+    gap: 0.45rem;
+    padding: 0.55rem;
+}
+.ml-topbar-row {
+    flex-wrap: wrap;
+    justify-content: space-between;
 }
 .ml-breadcrumbs {
-    flex-wrap: nowrap;
+    flex: 1 1 9rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
     white-space: nowrap;
     overflow: hidden;
 }
@@ -1382,47 +1424,338 @@ html .ws-root .ml-shell .kit-seg button {
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.ml-main-panes.has-inspector .ml-topbar-row {
-    gap: 0.32rem;
+.ml-breadcrumbs strong {
+    font-size: var(--fs-md);
 }
-.ml-main-panes.has-inspector
-    .ml-topbar-row
-    button[aria-expanded]
-    span:first-of-type {
-    display: none;
+.ml-upload-split {
+    flex: 0 0 auto;
+    gap: 0.3rem;
 }
-.ml-inspector-tabs {
-    overflow: visible;
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+.ml-upload-split .ml-more-actions {
+    min-width: 0;
 }
-.ml-inspector-tabs button {
+.ml-browser-tools {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    min-width: 0;
+    padding-block-start: 0.45rem;
+    box-shadow: var(--cut-top);
+}
+.ml-browser-tools .ml-search-box {
+    flex: 1 1 9rem;
+    min-width: 7rem;
+    max-width: none;
+}
+.ml-search-clear {
+    position: absolute;
+    inset-inline-end: 0.25rem;
     display: grid;
     place-items: center;
-    gap: 0.2rem;
+    height: var(--control-h-sm);
+    width: var(--control-h-sm);
+    padding: 0;
+    background: transparent;
+    color: var(--quiet);
+    border: 0;
+    cursor: pointer;
+}
+.ml-search-clear svg {
+    position: static;
+}
+.ml-search-box:has(.ml-search-clear) input {
+    padding-inline-end: calc(var(--control-h-sm) + 0.25rem);
+}
+.ml-search-box input::-webkit-search-cancel-button {
+    display: none;
+}
+.ml-basic-filters {
+    display: flex;
+    gap: 0.35rem;
+    flex-wrap: wrap;
+    align-items: center;
     min-width: 0;
-    padding: 0.28rem 0;
+}
+html .ws-root .ml-shell .ml-browser-tools .kit-select {
+    font-size: var(--fs-xs);
+    height: var(--control-h-sm);
+    min-height: var(--control-h-sm);
+    max-width: 9rem;
+    padding-inline-start: 0.45rem;
+}
+html .ws-root .ml-shell .ml-browser-tools .kit-seg {
+    margin-inline-start: auto;
+    height: var(--control-h-sm);
+}
+html .ws-root .ml-shell .ml-browser-tools .kit-seg button {
+    height: calc(var(--control-h-sm) - 0.4rem);
+    padding-inline: 0.4rem;
+}
+.ml-browser-tools .ml-input {
+    height: var(--control-h-sm);
+    min-height: var(--control-h-sm);
+    font-size: var(--fs-xs);
+}
+.ml-result-count {
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+}
+.ml-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+    gap: 0.6rem;
+}
+.ml-card {
+    padding: 0.25rem;
+    border-radius: var(--r-sm);
+}
+.ml-card.is-selected {
+    box-shadow:
+        var(--cut-pressed),
+        inset 0 0 0 1px var(--accent);
+}
+.ml-card-check {
+    opacity: 1;
+    pointer-events: auto;
+    top: 0.5rem;
+    inset-inline-start: 0.5rem;
+}
+.ml-thumb-frame {
+    aspect-ratio: 16 / 10;
+    border-radius: var(--r-xs);
+}
+.ml-thumb-format {
+    position: absolute;
+    inset-inline-end: 0.28rem;
+    bottom: 0.28rem;
+    padding: 0.12rem 0.35rem;
+    border-radius: var(--r-xs);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--cut-frame);
+    font-size: var(--fs-2xs);
+    font-weight: 650;
+    line-height: 1.2;
+}
+.ml-card-body {
+    padding: 0.4rem 0.32rem 0.28rem;
+    gap: 0.16rem;
+}
+.ml-card-title {
+    padding: 0;
+    border: 0;
+    color: var(--ink);
+    background: transparent;
+    cursor: pointer;
+    text-align: start;
+    font-size: var(--fs-sm);
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    display: block;
+}
+.ml-card-title:hover {
+    color: var(--accent);
+}
+.ml-card-meta {
     font-size: var(--fs-2xs);
 }
+.ml-card .ml-pills:empty {
+    display: none;
+}
 .ml-inspector {
+    gap: 0.45rem;
     container-type: inline-size;
 }
-@container (max-width:21rem) {
-    .ml-inspector-tabs button span {
-        display: none;
-    }
+.ml-inspector-head h3 {
+    font-size: var(--fs-md);
+}
+.ml-inspector-frame {
+    min-width: 0;
+}
+html .ws-root .ws-main .ml-inspector-frame > .ml-inspector-tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    gap: 0.12rem;
+    padding: 0.15rem 0.15rem 0;
+    border-radius: var(--r-sm) var(--r-sm) 0 0;
+    box-shadow: inset 0 -1px var(--rule);
+}
+html
+    .ws-root
+    .ws-main
+    .ml-inspector-frame
+    > .ml-inspector-tabs
+    > .ew-tab[role='tab'] {
+    min-block-size: var(--control-h-sm);
+    gap: 0.25rem;
+    padding: 0.24rem 0.4rem;
+    font-size: var(--fs-2xs);
+}
+html
+    .ws-root
+    .ws-main
+    .ml-inspector-frame
+    > .ml-inspector-tabs
+    > .ew-tab[role='tab']
+    > svg {
+    display: none;
+}
+.ml-inspector-panel {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.5rem;
+    min-width: 0;
+}
+.ml-preview-stage {
+    border-radius: var(--r-xs);
+    min-height: 0;
+    aspect-ratio: 16 / 10;
+}
+.ml-preview-stage img {
+    max-height: 100%;
+    max-width: 100%;
+}
+.ml-preview-meta {
+    margin: 0;
+    min-width: 0;
+    font-size: var(--fs-xs);
+}
+.ml-preview-meta > div {
+    display: grid;
+    grid-template-columns: minmax(4rem, 0.75fr) minmax(0, 1.25fr);
+    gap: 0.4rem;
+    padding: 0.42rem 0;
+    box-shadow: var(--cut-top);
+}
+.ml-preview-meta dt {
+    color: var(--quiet);
+}
+.ml-preview-meta dd {
+    margin: 0;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+}
+.ml-inspector-actions {
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+.ml-inspector-actions > .ml-btn,
+.ml-inspector-actions > a.ml-btn {
+    flex: 1 1 auto;
+    padding-inline: 0.4rem;
+}
+.ml-inspector-actions > .ml-more-wrap {
+    flex: 0 0 auto;
 }
 @media (max-width: 960px) {
-    .ml-topbar-row {
+    .ml-main-panes,
+    .ml-main-panes.has-inspector {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .ml-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ml-topbar-row .ml-upload-split {
         flex-wrap: wrap;
     }
-    .ml-breadcrumbs {
-        flex-basis: 50%;
+    .ml-browser-tools .ml-search-box {
+        flex-basis: 100%;
     }
-    .ml-search-box {
-        max-width: none;
+    .ml-inspector {
+        padding: 0.7rem;
     }
-    .ml-topbar-row button[aria-expanded] span:first-of-type {
-        display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .ml-card,
+    .ml-card-check {
+        transition: none;
     }
+    .ml-thumb-skeleton {
+        animation: none;
+    }
+}
+
+.ml-split.is-stacked .ml-rail:not(.is-drawer-open) {
+    display: none;
+}
+.ml-split.is-stacked .ml-mobile-only {
+    display: inline-flex;
+}
+.ml-split.is-stacked .ml-rail.is-drawer-open {
+    display: grid;
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(19rem, 88vw);
+    max-height: 100dvh;
+    z-index: 60;
+    border-radius: 0;
+}
+.ml-split.is-stacked .ml-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgb(0 0 0 / 42%);
+    z-index: 55;
+    border: 0;
+}
+/* The selected inspector leaves a deliberate three-column gallery, not a
+   crowded set of tiny thumbnails. It falls back to fit at narrower widths. */
+.ml-main-panes.has-inspector .ml-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+}
+.ml-card-title {
+    display: -webkit-box;
+    white-space: normal;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+.ml-quick-list .ml-quick-item:nth-child(1) > svg {
+    color: var(--info);
+}
+.ml-quick-list .ml-quick-item:nth-child(2) > svg {
+    color: var(--success);
+}
+.ml-quick-list .ml-quick-item:nth-child(3) > svg {
+    color: var(--ws-governance);
+}
+.ml-quick-list .ml-quick-item:nth-child(4) > svg {
+    color: var(--danger);
+}
+.ml-quick-list .ml-quick-item:nth-child(5) > svg {
+    color: var(--warning);
+}
+.ml-shell .ml-btn-main {
+    background: var(--brand-action-fill);
+    color: var(--brand-action-ink);
+}
+.ml-shell .ml-btn-main:hover:not(:disabled) {
+    background: color-mix(
+        in srgb,
+        var(--brand-action-fill) 88%,
+        var(--surface)
+    );
+    color: var(--brand-action-ink);
+}
+@media (max-width: 960px) {
+    .ml-main-panes.has-inspector .ml-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+html .ws-root .ml-shell .ml-upload-split .kit-seg {
+    height: var(--control-h-sm);
+    margin-inline-start: 0.15rem;
+}
+html .ws-root .ml-shell .ml-upload-split .kit-seg button {
+    height: calc(var(--control-h-sm) - 0.4rem);
+    padding-inline: 0.4rem;
 }
