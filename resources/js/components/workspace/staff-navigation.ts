@@ -348,6 +348,13 @@ function buildSections(
                               icon: BookOpen,
                               ownHeading: true,
                           },
+                          {
+                              key: 'learning-offerings',
+                              label: t('Offerings & cohorts'),
+                              href: work('learning/offerings'),
+                              icon: UsersRound,
+                              ownHeading: true,
+                          },
                       ],
                   },
               ]
