@@ -172,7 +172,12 @@ final class ContributionWorkspace
         }
         $detail = $open === null ? null : $this->detail($organization->id, $member->id, $admin, $facts, $sets, $open, $historyPage, $checkinPage);
 
-        return ['can_create' => $admin || array_filter($sets['owned']) !== [] || array_filter($sets['managed']) !== [] || $sets['teams'] !== [], 'view' => $view, 'search' => $search, 'items' => $items, 'total' => $rows->total(), 'page' => $rows->currentPage(), 'last_page' => $rows->lastPage(), 'detail' => $detail];
+        $selfSubjects = [];
+        foreach ($sets['owned']['employee'] as $employeeId) {
+            $selfSubjects[] = ['id' => $employeeId, 'label' => $facts['staff'][$employeeId]->name];
+        }
+
+        return ['self_subjects' => $selfSubjects, 'can_review' => $admin || array_filter($sets['managed']) !== [] || $sets['teams'] !== [], 'can_create' => $admin || array_filter($sets['owned']) !== [] || array_filter($sets['managed']) !== [] || $sets['teams'] !== [], 'view' => $view, 'search' => $search, 'items' => $items, 'total' => $rows->total(), 'page' => $rows->currentPage(), 'last_page' => $rows->lastPage(), 'detail' => $detail];
     }
 
     /** @param array{owned:array<string,list<int>>,managed:array<string,list<int>>,teams:array<int,list<int>>} $sets */

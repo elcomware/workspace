@@ -474,7 +474,7 @@ export function PersonalWork({
                         href={
                             '/work/' +
                             panel.organization.slug +
-                            '/strategy/contributions?view=mine'
+                            '/strategy/contributions?view=mine&source=my-work'
                         }
                         className="v-button v-secondary v-size-md"
                     >

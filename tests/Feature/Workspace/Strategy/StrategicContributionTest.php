@@ -196,7 +196,7 @@ it('cascades company, unit, team and cleaner goals without changing the authorit
     $large = $measure();
     expect($small[1])->toBe(25)->and($large[1])->toBe(25)->and($small[0])->toBe($large[0])->and($large[2])->toBeLessThan($small[2] + 1000);
     $url = '/work/'.$org->slug.'/strategy/contributions';
-    $this->actingAs($cleanerAccount->user)->get($url.'?view=mine&open='.$personal->id)->assertOk()->assertInertia(fn ($page) => $page->component('strategy/contributions')->where('detail.id', $personal->id)->where('total', 2));
+    $this->actingAs($cleanerAccount->user)->get($url.'?view=mine&source=my-work&open='.$personal->id)->assertOk()->assertInertia(fn ($page) => $page->component('strategy/contributions')->where('source', 'my-work')->where('self_subjects', [['id' => $cleaner->id, 'label' => 'Cleaner']])->where('can_review', false)->where('detail.id', $personal->id)->where('total', 2));
     $this->actingAs($unrelated->user)->get($url.'?view=all&open='.$personal->id)->assertNotFound();
     $this->actingAs($cleanerAccount->user)->postJson('/work/'.$org->slug.'/strategy/contribution-checkins/'.$pending->id.'/decide', ['decision' => 'validated', 'reason' => 'Not permitted'])->assertForbidden();
     $this->actingAs($foreignActor->user)->get($url)->assertNotFound();
@@ -212,7 +212,11 @@ it('cascades company, unit, team and cleaner goals without changing the authorit
     $this->getJson($url.'/choices?kind=indicators&scope=employee&subject='.$cleaner->id.'&objective='.$objective->id)->assertOk()->assertJsonFragment(['id' => $indicator->id]);
     $this->getJson($url.'/choices?kind=parents&scope=employee&subject='.$cleaner->id.'&objective='.$objective->id)->assertOk()->assertJsonFragment(['id' => $cleaning->id]);
     $this->actingAs($founder->user)->getJson($url.'/choices?kind=subjects&scope=employee&search=No%20account')->assertOk()->assertJsonPath('items.0.no_account', true);
-    $this->actingAs($cleanerAccount->user)->post($url, $base + ['scope' => 'employee', 'subject_id' => $cleaner->id, 'parent_id' => $cleaning->id])->assertRedirect();
+    $this->actingAs($cleanerAccount->user)->postJson($url.'?source=invalid', $base + ['scope' => 'employee', 'subject_id' => $cleaner->id])->assertUnprocessable();
+    $created = $this->post($url.'?source=my-work&view=mine&page=2&search=checks', $base + ['scope' => 'employee', 'subject_id' => $cleaner->id, 'parent_id' => $cleaning->id])->assertRedirect();
+    parse_str((string) parse_url((string) $created->headers->get('Location'), PHP_URL_QUERY), $context);
+    expect($context)->toMatchArray(['source' => 'my-work', 'view' => 'mine', 'page' => '2', 'search' => 'checks']);
+    expect($context['open'])->not->toBeEmpty();
     // A lead with authority over a shared employee only through their team cannot browse the other team's parent.
     $otherTeam = Team::create(['organization_id' => $org->id, 'unit_id' => $unit->id, 'name' => 'Evening team', 'lead_id' => $unrelated->id]);
     TeamMember::create(['organization_id' => $org->id, 'team_id' => $otherTeam->id, 'member_id' => $cleanerAccount->id, 'starts' => '2026-01-01']);
