@@ -48,6 +48,7 @@ use Modules\Learning\Actions\PublishCurriculumRelease;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Models\LearningOffering;
+use Modules\Learning\Services\LearnerAccess;
 use Modules\Learning\Services\PaidLearningSeats;
 use Modules\Learning\Services\TrainingCheckoutConsents;
 use Tests\Support\Commerce\HostedCheckoutClaimFixture;
@@ -121,9 +122,14 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
         $this->trainingCapture(true);
     }
 
-    private function trainingCapture(bool $late): void
+    public function test_verified_self_purchase_grants_the_exact_learner_immediately(): void
     {
-        [$org, $buyer, $participant, $seat, $context, $reserved, , $offering] = $this->trainingPreparation();
+        $this->trainingCapture(false, true);
+    }
+
+    private function trainingCapture(bool $late, bool $self = false): void
+    {
+        [$org, $buyer, $participant, $seat, $context, $reserved, , $offering] = $this->trainingPreparation($self);
         $order = $seat->order;
         $fake = Mockery::mock(HostedCheckout::class);
         $fake->shouldReceive('contextForCurrency')->with('XOF')->andReturn($context);
@@ -160,10 +166,23 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
             $this->travel(61)->minutes();
         }
         $capture = app(ProcessHostedCheckoutCapture::class);
-        $expected = $late ? ProviderCaptureCompletion::SettledDeliveryHeld : ProviderCaptureCompletion::Settled;
+        $expected = $late ? ProviderCaptureCompletion::SettledDeliveryHeld : ($self ? ProviderCaptureCompletion::Fulfilled : ProviderCaptureCompletion::Settled);
         expect($capture->handle($org->id, $reserved->id))->toBe($expected)
             ->and(app(OrderSettlementAuthority::class)->find($org->id, $order->orderId)?->verifiedAmount)->toBe($order->total);
         $row = DB::table('learning_paid_seats')->where('organization_id', $org->id)->where('order_id', $order->orderId)->sole();
+        if ($self) {
+            expect($row->state)->toBe('claimed')
+                ->and((int) $row->participant_user_id)->toBe($buyer->id)
+                ->and((int) $row->grant_id)->toBeGreaterThan(0);
+            $access = app(LearnerAccess::class);
+            expect($access->active($buyer, (int) $row->grant_id))->not->toBeNull()
+                ->and($access->active(User::factory()->create(), (int) $row->grant_id))->toBeNull();
+            expect($capture->handle($org->id, $reserved->id, true))->toBe(ProviderCaptureCompletion::Fulfilled)
+                ->and(DB::table('learning_grants')->count())->toBe(1)
+                ->and(DB::table('provider_capture_postings')->count())->toBe(1);
+
+            return;
+        }
         expect($row->state)->toBe($late ? 'review_required' : 'paid')
             ->and($row->settlement_digest)->not->toBeNull()
             ->and(DB::table('learning_grants')->count())->toBe(0);
@@ -203,7 +222,7 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
     }
 
     /** @return array{Organization,User,User,TrainingOrderReservation,CheckoutContext,HostedCheckoutReservation,AutomaticCheckoutExecution,LearningOffering} */
-    private function trainingPreparation(): array
+    private function trainingPreparation(bool $self = false): array
     {
         if (DB::getDriverName() !== 'pgsql') {
             $this->markTestSkipped('Actual automatic Finance transactions require PostgreSQL.');
@@ -228,7 +247,7 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
         app(ConfigurePaidLearningOffering::class)->handle($org, $actor, $offering->id, str_replace('_', '-', $exemplar->offerCode), $exemplar->currency, 60, 30);
         app(OpenLearningOffering::class)->handle($org, $actor, $offering->id);
         $buyer = User::factory()->create();
-        $participant = User::factory()->create();
+        $participant = $self ? $buyer : User::factory()->create();
         $this->actingAs($buyer);
         $consents = app(TrainingCheckoutConsents::class);
         $quote = $consents->begin($buyer, $offering->public_key, $participant->email);
@@ -267,7 +286,7 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
             ->toThrow(ValidationException::class);
         expect(DB::table('invoices')->count())->toBe(0);
         $preparation = app(AutomaticBuyerCheckoutPreparation::class);
-        expect($preparation->eligible($org, $participant, $order->orderId))->toBeFalse()
+        expect($preparation->eligible($org, $self ? User::factory()->create() : $participant, $order->orderId))->toBeFalse()
             ->and($preparation->eligible($org, $buyer, $order->orderId))->toBeTrue();
         $reserved = $preparation->prepare($org, $buyer, $order->orderId);
         expect($reserved)->not->toBeNull();
