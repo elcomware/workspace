@@ -7,7 +7,9 @@ use App\Contracts\Catalogue\ReviewedEntitlementWindow;
 use App\Contracts\Commerce\DigitalCapabilities;
 use App\Contracts\Commerce\DigitalCapability;
 use App\Contracts\Commerce\DigitalEntitlementIssuance;
+use App\Contracts\Commerce\EligibleDigitalReleases;
 use App\Contracts\Commerce\GenerationPayloadAuthority;
+use App\Contracts\Commerce\PrivateDigitalDeliveryAuthority;
 use App\Contracts\Commerce\ValidatedGenerationPayload;
 use App\Contracts\Finance\OrderAccessHolds;
 use App\Contracts\Finance\OrderAccessHoldSnapshot;
@@ -36,9 +38,9 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Support\Commerce\DigitalOrderFixture;
 
 /** @return array{Organization,User,AcceptedDigitalOrderSnapshot} */
-function entitlementOrderFixture(string $slug): array
+function entitlementOrderFixture(string $slug, ?int $accessDays = null): array
 {
-    [$org, $actor, $offer, $prepared, $buyer] = DigitalOrderFixture::create($slug);
+    [$org, $actor, $offer, $prepared, $buyer] = DigitalOrderFixture::create($slug, accessDays: $accessDays);
     auth()->guard('web')->setUser($buyer);
     $intent = (string) Str::uuid();
     app(CommerceIntents::class)->accept($org, $buyer, $intent, $prepared->purchase->offerCode, $prepared->purchase->currency, $prepared->intentFingerprint(), true);
@@ -157,7 +159,7 @@ it('fails closed on every mismatched full-proof scope, unknown or held C5 state,
 });
 
 it('keeps the original finite expiry even after delay and refuses revoked private source or changed buyer proof', function () {
-    [$org, $buyer, $accepted] = entitlementOrderFixture('entitlement-expiry');
+    [$org, $buyer, $accepted] = entitlementOrderFixture('entitlement-expiry', 1);
     $order = $accepted->order;
     $settlement = settlementFixture($accepted);
     $clear = new OrderAccessHoldSnapshot($org->id, $order->orderId, $order->lineId, 0, 0);
@@ -291,4 +293,62 @@ it('reserves exactly one approved generation payload for the actual verified buy
     app(ManageEntitlementRestrictions::class)->hold($org, $actor, $grant->id, 0, 'Synthetic case');
     auth()->guard('web')->setUser($buyer);
     expect($reserve())->toBeNull()->and(DB::table('commerce_generation_reservations')->count())->toBe(1);
+});
+
+it('authorizes only an existing current exact file grant for the authenticated buyer, never creates or revives one on read', function () {
+    [$org, $buyer, $accepted] = entitlementOrderFixture('entitlement-active-delivery', 30);
+    $order = $accepted->order;
+    $settlement = settlementFixture($accepted);
+    $window = windowFixture($accepted, 30, false);
+    $clear = new OrderAccessHoldSnapshot($org->id, $order->orderId, $order->lineId, 0, 0);
+    bindEntitlementAuthority($accepted, $settlement, $window, $clear);
+    $read = app(PrivateDigitalDeliveryAuthority::class);
+    expect($read->current($org, $buyer, 1))->toBeNull()
+        ->and(CommerceEntitlementGrant::query()->count())->toBe(0);
+    $grant = app(DigitalEntitlementIssuance::class)->issue($org, $order->orderId);
+    expect($grant)->not->toBeNull();
+    // Selected witness is DB-only; actual Media rechecks both bytes and live authority separately.
+    $directory = app(EligibleDigitalReleases::class);
+    $metadataOnly = Mockery::mock(EligibleDigitalReleases::class);
+    $metadataOnly->shouldReceive('findDatabaseMetadata')->with($org->id, $accepted->release->id)
+        ->andReturnUsing(fn ($organizationId, $releaseId) => $directory->findDatabaseMetadata($organizationId, $releaseId));
+    $metadataOnly->shouldNotReceive('find');
+    $metadataOnly->shouldNotReceive('verifyStoredBytes');
+    app()->instance(EligibleDigitalReleases::class, $metadataOnly);
+    $read = app(PrivateDigitalDeliveryAuthority::class);
+    $current = $read->current($org, $buyer, $grant->id);
+    expect($current?->grantId)->toBe($grant->id)
+        ->and($current?->buyerUserId)->toBe($buyer->id)
+        ->and($current?->lineId)->toBe($order->lineId)
+        ->and($current?->release->sha256)->toBe($accepted->release?->sha256)
+        ->and($current?->fulfilment)->toBe(FulfilmentKind::Template);
+    $other = User::factory()->create();
+    auth()->guard('web')->setUser($other);
+    expect($read->current($org, $buyer, $grant->id))->toBeNull()
+        ->and($read->current($org, $other, $grant->id))->toBeNull();
+    auth()->guard('web')->setUser($buyer);
+    bindEntitlementAuthority($accepted, null, $window, $clear);
+    expect(app(PrivateDigitalDeliveryAuthority::class)->current($org, $buyer, $grant->id))->toBeNull();
+    bindEntitlementAuthority($accepted, settlementFixture($accepted, str_repeat('b', 64), 2), $window, $clear);
+    expect(app(PrivateDigitalDeliveryAuthority::class)->current($org, $buyer, $grant->id))->toBeNull();
+    bindEntitlementAuthority($accepted, $settlement, $window, null);
+    expect(app(PrivateDigitalDeliveryAuthority::class)->current($org, $buyer, $grant->id))->toBeNull();
+    bindEntitlementAuthority($accepted, $settlement, $window, $clear);
+    $actor = Membership::query()->where('organization_id', $org->id)->sole();
+    auth()->guard('web')->setUser($actor->user);
+    $hold = app(ManageEntitlementRestrictions::class)->hold($org, $actor, $grant->id, 0, 'Synthetic hold');
+    auth()->guard('web')->setUser($buyer);
+    expect(app(PrivateDigitalDeliveryAuthority::class)->current($org, $buyer, $grant->id))->toBeNull();
+    auth()->guard('web')->setUser($actor->user);
+    app(ManageEntitlementRestrictions::class)->release($org, $actor, $grant->id, 1, $hold, 'Resolved synthetic hold');
+    auth()->guard('web')->setUser($buyer);
+    expect(app(PrivateDigitalDeliveryAuthority::class)->current($org, $buyer, $grant->id)?->grantId)->toBe($grant->id);
+    $this->travel(30)->days();
+    expect(app(PrivateDigitalDeliveryAuthority::class)->current($org, $buyer, $grant->id))->toBeNull();
+    $this->travelBack();
+    auth()->guard('web')->setUser($actor->user);
+    app(WithdrawDigitalRelease::class)->handle($org, $actor, $accepted->release->id);
+    auth()->guard('web')->setUser($buyer);
+    expect(app(PrivateDigitalDeliveryAuthority::class)->current($org, $buyer, $grant->id))->toBeNull()
+        ->and(CommerceEntitlementGrant::query()->count())->toBe(1);
 });

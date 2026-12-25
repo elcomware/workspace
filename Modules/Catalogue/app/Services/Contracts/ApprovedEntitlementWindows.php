@@ -26,10 +26,22 @@ final class ApprovedEntitlementWindows implements EntitlementWindowAuthority
         $policy = OfferPurchasePolicy::query()->where('organization_id', $organizationId)->whereKey($order->purchasePolicyId)
             ->where('mode', PurchaseMode::Digital->value)->where('status', 'approved')->first();
         $kind = FulfilmentKind::tryFrom($order->fulfilment);
-        if ($policy === null || $kind === null || $policy->fulfilment !== $kind || $policy->publication_hash !== $order->publicationHash) {
+        if ($policy === null || $kind === null || $policy->fulfilment !== $kind || $policy->offer_id !== $order->offerId || $policy->publication_hash !== $order->publicationHash) {
             return null;
         }
-        $window = DigitalAccessWindow::read($policy->terms['reviewed_access_window'] ?? null, $kind, $accepted->durationDays);
+        $terms = $policy->terms;
+        if (filter_var($terms['seller_id'] ?? null, FILTER_VALIDATE_INT) !== $order->sellerId
+            || filter_var($terms['minor_units'] ?? null, FILTER_VALIDATE_INT) !== $order->minorUnits
+            || ($terms['currency'] ?? null) !== $order->currency || ($terms['terms_version'] ?? null) !== $order->termsVersion
+            || ($terms['total'] ?? null) !== $order->total || ($terms['net'] ?? null) !== $order->net
+            || ($terms['tax'] ?? null) !== $order->tax || ($terms['tax_rate'] ?? null) !== $order->taxRate
+            || ($terms['tax_policy'] ?? null) !== $order->taxPolicy
+            || ($terms['title_en'] ?? null) !== $order->titleEn || ($terms['title_fr'] ?? null) !== $order->titleFr
+            || ($terms['scope_en'] ?? null) !== $order->scopeEn || ($terms['scope_fr'] ?? null) !== $order->scopeFr
+            || ($terms['terms_en'] ?? null) !== $order->termsEn || ($terms['terms_fr'] ?? null) !== $order->termsFr) {
+            return null;
+        }
+        $window = DigitalAccessWindow::read($terms['reviewed_access_window'] ?? null, $kind, $accepted->durationDays);
         if ($window === null || $window->facts() !== $accepted->accessWindow->facts()) {
             return null;
         }
