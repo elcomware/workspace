@@ -3,7 +3,6 @@
 namespace Modules\Catalogue\Services\Contracts;
 
 use App\Contracts\Access\LegalEntities;
-use App\Contracts\Access\LegalEntitySummary;
 use App\Contracts\Catalogue\PurchasableOffers;
 use App\Contracts\Catalogue\PurchaseMode;
 use App\Contracts\Catalogue\PurchaseSnapshot;
@@ -11,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Catalogue\Models\Offer;
 use Modules\Catalogue\Models\OfferPurchasePolicy;
 use Modules\Catalogue\Services\PurchasePolicyTerms;
+use Modules\Catalogue\Services\PurchaseSnapshotFactory;
 use Modules\Catalogue\Support\PublicOfferCode;
 
 final class ApprovedPurchasableOffers implements PurchasableOffers
@@ -59,7 +59,7 @@ final class ApprovedPurchasableOffers implements PurchasableOffers
             return null;
         }
 
-        return $this->snapshot($organizationId, $offer, $policy, $entity, $hash);
+        return PurchaseSnapshotFactory::make($organizationId, $offer, $policy, $entity, $hash);
     }
 
     public function options(int $organizationId, string $search, string $on): array
@@ -96,27 +96,9 @@ final class ApprovedPurchasableOffers implements PurchasableOffers
             if ($entity === null || $entity->status !== 'active' || $entity->currency !== $policy->terms['currency']) {
                 continue;
             }
-            $result[] = $this->snapshot($organizationId, $offer, $policy, $entity, $hash);
+            $result[] = PurchaseSnapshotFactory::make($organizationId, $offer, $policy, $entity, $hash);
         }
 
         return $result;
-    }
-
-    private function snapshot(int $organizationId, Offer $offer, OfferPurchasePolicy $policy, LegalEntitySummary $entity, string $hash): PurchaseSnapshot
-    {
-        $t = $policy->terms;
-        $publicCode = PublicOfferCode::forCode($offer->code);
-        $currency = $entity->currency;
-
-        return new PurchaseSnapshot(
-            id: $policy->id, organizationId: $organizationId, offerId: $offer->id, offerCode: $publicCode,
-            titleEn: (string) $t['title_en'], titleFr: (string) $t['title_fr'],
-            mode: $policy->mode, fulfilment: $policy->fulfilment, sellerId: $entity->id,
-            currency: $currency, minorUnits: (int) $t['minor_units'], net: (string) $t['net'], taxRate: (string) $t['tax_rate'],
-            tax: (string) $t['tax'], total: (string) $t['total'], taxPolicy: (string) $t['tax_policy'],
-            termsVersion: (string) $t['terms_version'], termsEn: (string) $t['terms_en'], termsFr: (string) $t['terms_fr'],
-            scopeEn: (string) $t['scope_en'], scopeFr: (string) $t['scope_fr'], publicationHash: $hash,
-            effectiveFrom: (string) $t['effective_from'], effectiveTo: isset($t['effective_to']) ? (string) $t['effective_to'] : null,
-        );
     }
 }
