@@ -14,6 +14,7 @@ final class AccessHistory
         $actions = match ($entity) {
             'role' => ['role.created', 'role.permissions_synced', 'role.canonical_permissions_updated'],
             'role_assignment' => ['role.assigned', 'role.revoked'],
+            'membership' => ['member.status_updated'],
             default => throw new \InvalidArgumentException('Unsupported access history.'),
         };
         $events = AuditEvent::query()->where('audit_events.organization_id', $organization->id)
@@ -26,12 +27,14 @@ final class AccessHistory
         return [
             'events' => $events->getCollection()->map(static function (AuditEvent $event): array {
                 $changes = $event->changes ?? [];
-                $reason = $event->action === 'role.canonical_permissions_updated' && is_string($changes['reason'] ?? null) ? $changes['reason'] : null;
+                $reason = in_array($event->action, ['role.canonical_permissions_updated', 'member.status_updated'], true) && is_string($changes['reason'] ?? null) ? $changes['reason'] : null;
 
                 return [
                     'id' => $event->id, 'action' => $event->action,
                     'actor' => $event->getAttribute('actor_name'), 'occurredAt' => $event->occurred_at->toIso8601String(),
                     'reason' => $reason,
+                    'fromStatus' => $event->action === 'member.status_updated' && in_array($changes['from'] ?? null, ['active', 'suspended', 'invited'], true) ? $changes['from'] : null,
+                    'toStatus' => $event->action === 'member.status_updated' && in_array($changes['to'] ?? null, ['active', 'suspended', 'invited'], true) ? $changes['to'] : null,
                     'addedCount' => is_array($changes['added'] ?? null) ? count($changes['added']) : null,
                     'removedCount' => is_array($changes['removed'] ?? null) ? count($changes['removed']) : null,
                 ];

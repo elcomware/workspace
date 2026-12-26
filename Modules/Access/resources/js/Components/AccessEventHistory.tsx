@@ -10,14 +10,22 @@ const actions = {
     'role.canonical_permissions_updated': 'Permissions updated',
     'role.assigned': 'Role assigned',
     'role.revoked': 'Assignment ended',
+    'member.status_updated': 'Member status updated',
 } as const;
 
+const statusLabels = {
+    active: 'Staff account active',
+    invited: 'Staff account invited',
+    suspended: 'Staff account suspended',
+} as const;
 type Event = {
     id: number;
     action: keyof typeof actions;
     actor: string | null;
     occurredAt: string;
     reason: string | null;
+    fromStatus: keyof typeof statusLabels | null;
+    toStatus: keyof typeof statusLabels | null;
     addedCount: number | null;
     removedCount: number | null;
 };
@@ -107,6 +115,12 @@ export function AccessEventHistory({ path }: { path: string }) {
                                                     event.removedCount ?? 0,
                                                 ),
                                             })}
+                                        </small>
+                                    )}
+                                    {event.fromStatus && event.toStatus && (
+                                        <small>
+                                            {t(statusLabels[event.fromStatus])}{' '}
+                                            → {t(statusLabels[event.toStatus])}
                                         </small>
                                     )}
                                     {event.reason && <p>{event.reason}</p>}
