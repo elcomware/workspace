@@ -3,9 +3,6 @@
 namespace Modules\Communications\Services;
 
 use App\Contracts\Access\AccessControl;
-use App\Contracts\Access\MemberDirectory;
-use App\Contracts\Documents\DocumentRevision;
-use App\Contracts\Documents\DocumentRevisions;
 use App\Models\Membership;
 use App\Models\Organization;
 use Modules\Communications\Models\MailQueueItem;
@@ -15,25 +12,22 @@ final class CommunicationsDashboardData
 {
     public function __construct(
         private readonly AccessControl $access,
-        private readonly MemberDirectory $directory,
-        private readonly DocumentRevisions $revisions,
         private readonly SharedInboxData $inbox,
     ) {}
 
-    /** @return array<string, mixed> */
-    public function forOrganization(Organization $organization, Membership $membership): array
+    /**
+     * @param  list<string>  $permissions
+     * @return array<string, mixed>
+     */
+    public function forOrganization(Organization $organization, Membership $membership, array $permissions, string $view): array
     {
-        $members = [];
-        foreach ($this->directory->displayNames($organization->id) as $id => $name) {
-            $members[] = ['id' => $id, 'name' => $name];
-        }
-
-        $mail = MailQueueItem::query()
+        $canViewConversations = $this->access->allowsPermissionCodes($permissions, 'communications.conversations.view');
+        $canViewMail = $this->access->allowsPermissionCodes($permissions, 'communications.mail.view');
+        $mailCounts = $canViewMail ? MailQueueItem::query()
             ->where('organization_id', $organization->id)
-            ->orderByDesc('id')
-            ->get();
-
-        $mailed = $this->revisions->find($organization->id, array_values(array_unique($mail->pluck('version_id')->map(static fn ($id): int => (int) $id)->all())));
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status') : collect();
 
         $notifications = Notification::query()
             ->where('organization_id', $organization->id)
@@ -41,7 +35,6 @@ final class CommunicationsDashboardData
             ->orderByDesc('id')
             ->get();
 
-        $permissions = $this->access->effectivePermissionCodes($membership);
         $canManage = in_array('communications.manage', $permissions, true) || in_array('access.manage', $permissions, true);
 
         return [
@@ -50,17 +43,7 @@ final class CommunicationsDashboardData
                 'name' => $organization->name,
                 'slug' => $organization->slug,
             ],
-            'conversations' => $this->inbox->conversations($organization),
-            'mailQueue' => $mail->map(static fn (MailQueueItem $item): array => [
-                'id' => $item->id,
-                'document_title' => ($mailed[$item->version_id] ?? null)->title ?? 'Document',
-                'revision' => ($mailed[$item->version_id] ?? null)->revision ?? 0,
-                'recipient' => $item->recipient,
-                'status' => $item->status,
-                'provider_ref' => $item->provider_ref,
-                'send_after' => $item->send_after->toIso8601String(),
-                'sent_at' => $item->sent_at?->toIso8601String(),
-            ])->values()->all(),
+            'conversations' => $canViewConversations && $view !== 'queue' ? $this->inbox->conversations($organization) : [],
             'notifications' => $notifications->map(static fn (Notification $n): array => [
                 'id' => $n->id,
                 'title' => $n->title,
@@ -68,14 +51,9 @@ final class CommunicationsDashboardData
                 'link' => $n->link,
                 'read_at' => $n->read_at?->toIso8601String(),
             ])->values()->all(),
-            'versions' => array_map(static fn (DocumentRevision $v): array => [
-                'id' => $v->id,
-                'label' => $v->title.' · rev '.$v->revision,
-            ], $this->revisions->recent($organization->id)),
-            'members' => $members,
             'stats' => [
-                'queued' => $mail->where('status', 'queued')->count(),
-                'sent' => $mail->where('status', 'sent')->count(),
+                'queued' => (int) ($mailCounts['queued'] ?? 0),
+                'sent' => (int) ($mailCounts['sent'] ?? 0),
                 'unread_notifications' => $notifications->whereNull('read_at')->count(),
                 'total_notifications' => $notifications->count(),
             ],

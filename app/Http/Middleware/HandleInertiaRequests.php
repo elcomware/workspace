@@ -11,6 +11,7 @@ use App\Contracts\Learning\FacilitatorNavigation;
 use App\Contracts\People\ReviewStaffDirectory;
 use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Support\ServiceDesk;
+use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\PeopleDirectory;
@@ -68,6 +69,8 @@ class HandleInertiaRequests extends Middleware
         $currentOrganization = null;
         $permissions = [];
         $resourceCapabilities = [];
+        $canViewCommunications = false;
+        $canViewConversations = false;
         $canViewDocuments = false;
         $canViewSalesOrders = false;
         $canViewSalesPipeline = false;
@@ -148,6 +151,8 @@ class HandleInertiaRequests extends Middleware
                 $navigationMembership = $defaultMembership;
                 $navigationPermissions = $defaultMembership ? $access->effectivePermissionCodes($defaultMembership) : [];
             }
+            $canViewConversations = Route::has('communications.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'communications.conversations.view');
+            $canViewCommunications = $canViewConversations || (Route::has('communications.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'communications.mail.view'));
             $canViewDocuments = Route::has('documents.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'documents.entries.view');
             $canViewSalesPipeline = Route::has('sales.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'sales.pipeline.view');
             $canViewSalesContacts = Route::has('sales.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'sales.contacts.view');
@@ -176,7 +181,8 @@ class HandleInertiaRequests extends Middleware
             $roleOrgId = $currentOrganization['id'] ?? ($organizations[0]['id'] ?? null);
             if ($roleOrgId !== null) {
                 $role = app(MembershipRoles::class)->primaryRoleTitle($user->id, $roleOrgId);
-                $unread = app(InboxSummary::class)->unreadCount($user->id, $roleOrgId);
+                $unread = $canViewConversations && $navigationMembership instanceof Membership && $navigationMembership->organization_id === $roleOrgId && $navigationMembership->user_id === $user->id
+                    ? app(InboxSummary::class)->unreadCount($navigationMembership, array_values($navigationPermissions)) : 0;
                 // Presentation only: allow the same request's dashboard to
                 // reuse these two display values, never permission decisions.
                 $request->attributes->set('workspace.display_summary', [
@@ -214,6 +220,8 @@ class HandleInertiaRequests extends Middleware
                     'canManageLearning' => $canManageLearningInNavigation,
                     'canFacilitateLearning' => fn (): bool => ! $canManageLearningInNavigation && Route::has('learning.marking.index') && $navigationMembership !== null && app(FacilitatorNavigation::class)->assigned($navigationMembership),
                     'canAssignTasks' => $canAssignTasksInNavigation,
+                    'canViewCommunications' => $canViewCommunications,
+                    'canViewConversations' => $canViewConversations,
                     'canViewDocuments' => $canViewDocuments,
                     'canViewSalesOrders' => $canViewSalesOrders,
                     'canViewSalesPipeline' => $canViewSalesPipeline,

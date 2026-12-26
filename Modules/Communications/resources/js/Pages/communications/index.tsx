@@ -1,7 +1,7 @@
 import { TabList } from '@/components/design-system/TabList';
 import { useFormat, type Formatter } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import {
     CheckCheck,
     ContactRound,
@@ -85,6 +85,9 @@ type Props = {
     organization: { id: number; name: string; slug: string };
     conversations: Conversation[];
     canManage: boolean;
+    canViewConversations: boolean;
+    canViewMail: boolean;
+    stats: { queued: number; sent: number };
     view?: 'inbox' | 'threads' | 'queue';
     threadTable?: TablePayload<ThreadRow>;
     mailQueueTable?: TablePayload<MailQueueRow>;
@@ -137,11 +140,18 @@ export default function CommunicationsIndex({
     organization,
     conversations,
     canManage,
+    canViewConversations,
+    canViewMail,
+    stats,
     view: initialView = 'inbox',
     threadTable,
     mailQueueTable,
 }: Props) {
     const formatter = useFormat();
+    const { workspace } = usePage().props;
+    const canViewCRM =
+        workspace.navigation?.canViewSalesPipeline ||
+        workspace.navigation?.canViewSalesContacts;
     const { t, tc } = useT();
     const channelLabel = (value: string): string => {
         switch (value) {
@@ -172,7 +182,14 @@ export default function CommunicationsIndex({
         }
     };
     const base = `/work/${organization.slug}/communications`;
-    const [tab, setTab] = useState<'inbox' | 'threads' | 'queue'>(initialView);
+    const [selectedTab, setTab] = useState<'inbox' | 'threads' | 'queue'>(
+        initialView,
+    );
+    const tab = (selectedTab === 'queue' ? canViewMail : canViewConversations)
+        ? selectedTab
+        : canViewConversations
+          ? 'inbox'
+          : 'queue';
     const [id, setId] = useState<number | null>(openParam);
     const [query, setQuery] = useState('');
     const [unreadOnly, setUnreadOnly] = useState(false);
@@ -183,6 +200,7 @@ export default function CommunicationsIndex({
     const threadBody = useRef<HTMLDivElement>(null);
 
     const switchTab = (next: 'inbox' | 'threads' | 'queue') => {
+        if (!(next === 'queue' ? canViewMail : canViewConversations)) return;
         setTab(next);
         router.get(base, next === 'inbox' ? {} : { view: next }, {
             preserveScroll: true,
@@ -410,26 +428,32 @@ export default function CommunicationsIndex({
                 <TabList
                     id="inbox-views"
                     label={t('Inbox views')}
-                    items={[
-                        {
-                            id: 'inbox',
-                            label: t('Inbox view'),
-                            icon: Inbox,
-                            panelId: 'inbox-views-panel',
-                        },
-                        {
-                            id: 'threads',
-                            label: t('All threads'),
-                            icon: ListFilter,
-                            panelId: 'inbox-views-panel',
-                        },
-                        {
-                            id: 'queue',
-                            label: t('Mail queue'),
-                            icon: Mail,
-                            panelId: 'inbox-views-panel',
-                        },
-                    ]}
+                    items={(
+                        [
+                            {
+                                id: 'inbox',
+                                label: t('Inbox view'),
+                                icon: Inbox,
+                                panelId: 'inbox-views-panel',
+                            },
+                            {
+                                id: 'threads',
+                                label: t('All threads'),
+                                icon: ListFilter,
+                                panelId: 'inbox-views-panel',
+                            },
+                            {
+                                id: 'queue',
+                                label: t('Mail queue'),
+                                icon: Mail,
+                                panelId: 'inbox-views-panel',
+                            },
+                        ] as const
+                    ).filter((item) =>
+                        item.id === 'queue'
+                            ? canViewMail
+                            : canViewConversations,
+                    )}
                     value={tab}
                     onChange={switchTab}
                     currentPage
@@ -442,52 +466,79 @@ export default function CommunicationsIndex({
                     className="ew-tab-panel comm-view-panel"
                 >
                     <div className="comm-toolbar">
-                        <p className="comm-summary" aria-live="polite">
-                            <span>
-                                <Mail size={17} />
-                                <strong>{formatter.number(total)}</strong>{' '}
-                                {tc('unread|unread', total)}
-                            </span>
-                            <span>
-                                <MessagesSquare size={17} />
-                                <strong>
-                                    {formatter.number(list.length)}
-                                </strong>{' '}
-                                {tc('conversation|conversations', list.length)}
-                            </span>
-                        </p>
+                        {tab === 'queue' ? (
+                            <p className="comm-summary" aria-live="polite">
+                                <span>
+                                    <Mail size={17} />
+                                    <strong>
+                                        {formatter.number(stats.queued)}
+                                    </strong>{' '}
+                                    {t('Queued')}
+                                </span>
+                                <span>
+                                    <CheckCheck size={17} />
+                                    <strong>
+                                        {formatter.number(stats.sent)}
+                                    </strong>{' '}
+                                    {t('Sent')}
+                                </span>
+                            </p>
+                        ) : (
+                            <p className="comm-summary" aria-live="polite">
+                                <span>
+                                    <Mail size={17} />
+                                    <strong>
+                                        {formatter.number(total)}
+                                    </strong>{' '}
+                                    {tc('unread|unread', total)}
+                                </span>
+                                <span>
+                                    <MessagesSquare size={17} />
+                                    <strong>
+                                        {formatter.number(list.length)}
+                                    </strong>{' '}
+                                    {tc(
+                                        'conversation|conversations',
+                                        list.length,
+                                    )}
+                                </span>
+                            </p>
+                        )}
                         {tab === 'inbox' &&
-                            (list.length ? (
-                                <button
-                                    className="comm-button comm-primary"
-                                    disabled={busy}
-                                    onClick={() => {
-                                        setChoosing(true);
-                                        setQuery('');
-                                        setUnreadOnly(false);
-                                        setPreview(false);
-                                    }}
-                                >
-                                    <PencilLine size={16} />
-                                    {t('New message')}
-                                </button>
-                            ) : (
-                                <button
-                                    className="comm-button comm-primary"
-                                    onClick={() =>
-                                        router.visit(
-                                            `/work/${organization.slug}/sales`,
-                                        )
-                                    }
-                                >
-                                    <PencilLine size={16} />
-                                    {t('Go to CRM')}
-                                </button>
-                            ))}
+                            (list.length
+                                ? canManage && (
+                                      <button
+                                          className="comm-button comm-primary"
+                                          disabled={busy}
+                                          onClick={() => {
+                                              setChoosing(true);
+                                              setQuery('');
+                                              setUnreadOnly(false);
+                                              setPreview(false);
+                                          }}
+                                      >
+                                          <PencilLine size={16} />
+                                          {t('New message')}
+                                      </button>
+                                  )
+                                : canViewCRM && (
+                                      <button
+                                          className="comm-button comm-primary"
+                                          onClick={() =>
+                                              router.visit(
+                                                  `/work/${organization.slug}/sales`,
+                                              )
+                                          }
+                                      >
+                                          <PencilLine size={16} />
+                                          {t('Go to CRM')}
+                                      </button>
+                                  ))}
                     </div>
                     {tab === 'threads' && threadTable && (
                         <DataTable<ThreadRow>
                             id="communications-threads"
+                            allowExport={canManage}
                             title={t('All conversations')}
                             rows={threadTable.rows}
                             columns={threadColumns}
@@ -554,6 +605,7 @@ export default function CommunicationsIndex({
                     {tab === 'queue' && mailQueueTable && (
                         <DataTable<MailQueueRow>
                             id="communications-mail-queue"
+                            allowExport={canManage}
                             title={t('Outbound mail queue')}
                             rows={mailQueueTable.rows}
                             columns={mailColumns}
@@ -836,39 +888,43 @@ export default function CommunicationsIndex({
                                                                   .join(' · ')}
                                                     </small>
                                                 </div>
-                                                {!preview && (
-                                                    <button
-                                                        className="comm-button"
-                                                        disabled={busy}
-                                                        onClick={() =>
-                                                            router.visit(
-                                                                `/work/${organization.slug}/sales?view=contacts`,
-                                                            )
-                                                        }
-                                                    >
-                                                        <ContactRound
-                                                            size={16}
-                                                        />
-                                                        {t('Open CRM')}
-                                                    </button>
-                                                )}
+                                                {!preview &&
+                                                    workspace.navigation
+                                                        ?.canViewSalesContacts && (
+                                                        <button
+                                                            className="comm-button"
+                                                            disabled={busy}
+                                                            onClick={() =>
+                                                                router.visit(
+                                                                    `/work/${organization.slug}/sales?view=contacts`,
+                                                                )
+                                                            }
+                                                        >
+                                                            <ContactRound
+                                                                size={16}
+                                                            />
+                                                            {t('Open CRM')}
+                                                        </button>
+                                                    )}
                                             </div>
                                             <div className="comm-row">
-                                                <button
-                                                    className="comm-switch"
-                                                    role="switch"
-                                                    aria-label={t(
-                                                        'Client preview',
-                                                    )}
-                                                    aria-checked={preview}
-                                                    disabled={busy}
-                                                    onClick={() =>
-                                                        setPreview(!preview)
-                                                    }
-                                                >
-                                                    <span aria-hidden="true" />
-                                                    {t('Client preview')}
-                                                </button>
+                                                {canManage && (
+                                                    <button
+                                                        className="comm-switch"
+                                                        role="switch"
+                                                        aria-label={t(
+                                                            'Client preview',
+                                                        )}
+                                                        aria-checked={preview}
+                                                        disabled={busy}
+                                                        onClick={() =>
+                                                            setPreview(!preview)
+                                                        }
+                                                    >
+                                                        <span aria-hidden="true" />
+                                                        {t('Client preview')}
+                                                    </button>
+                                                )}
                                                 {!preview &&
                                                     active.unread > 0 &&
                                                     canManage && (
@@ -1025,71 +1081,83 @@ export default function CommunicationsIndex({
                                                 );
                                             })}
                                         </div>
-                                        <form
-                                            className="comm-compose"
-                                            onSubmit={send}
-                                        >
-                                            <label htmlFor="comm-draft">
-                                                {preview
-                                                    ? t('Reply as :name', {
-                                                          name: lead.contact_name,
-                                                      })
-                                                    : t('Reply as Elcomware')}
-                                            </label>
-                                            <textarea
-                                                id="comm-draft"
-                                                rows={2}
-                                                placeholder={t(
-                                                    'Write a message…',
-                                                )}
-                                                disabled={busy || !canManage}
-                                                value={body}
-                                                maxLength={2000}
-                                                onChange={(e) =>
-                                                    setDrafts({
-                                                        ...drafts,
-                                                        [key]: e.target.value,
-                                                    })
-                                                }
-                                                onKeyDown={(e) => {
-                                                    if (
-                                                        e.key === 'Enter' &&
-                                                        (e.ctrlKey || e.metaKey)
-                                                    ) {
-                                                        e.preventDefault();
-                                                        e.currentTarget.form?.requestSubmit();
-                                                    }
-                                                }}
-                                            />
-                                            <div className="comm-row">
-                                                <small>
-                                                    {t('Ctrl + Enter to send')}{' '}
-                                                    <HelpTip
-                                                        label={t(
-                                                            'Sending replies',
-                                                        )}
-                                                    >
-                                                        {t(
-                                                            'Press Ctrl + Enter or ⌘ + Enter to send a reply within this workspace. External messages are disabled.',
-                                                        )}
-                                                    </HelpTip>
-                                                </small>
-                                                <button
-                                                    className="comm-button comm-primary"
-                                                    type="submit"
-                                                    disabled={
-                                                        !body.trim() ||
-                                                        busy ||
-                                                        !canManage
-                                                    }
-                                                >
-                                                    <Send size={16} />
+                                        {canManage && (
+                                            <form
+                                                className="comm-compose"
+                                                onSubmit={send}
+                                            >
+                                                <label htmlFor="comm-draft">
                                                     {preview
-                                                        ? t('Add client reply')
-                                                        : t('Send reply')}
-                                                </button>
-                                            </div>
-                                        </form>
+                                                        ? t('Reply as :name', {
+                                                              name: lead.contact_name,
+                                                          })
+                                                        : t(
+                                                              'Reply as Elcomware',
+                                                          )}
+                                                </label>
+                                                <textarea
+                                                    id="comm-draft"
+                                                    rows={2}
+                                                    placeholder={t(
+                                                        'Write a message…',
+                                                    )}
+                                                    disabled={
+                                                        busy || !canManage
+                                                    }
+                                                    value={body}
+                                                    maxLength={2000}
+                                                    onChange={(e) =>
+                                                        setDrafts({
+                                                            ...drafts,
+                                                            [key]: e.target
+                                                                .value,
+                                                        })
+                                                    }
+                                                    onKeyDown={(e) => {
+                                                        if (
+                                                            e.key === 'Enter' &&
+                                                            (e.ctrlKey ||
+                                                                e.metaKey)
+                                                        ) {
+                                                            e.preventDefault();
+                                                            e.currentTarget.form?.requestSubmit();
+                                                        }
+                                                    }}
+                                                />
+                                                <div className="comm-row">
+                                                    <small>
+                                                        {t(
+                                                            'Ctrl + Enter to send',
+                                                        )}{' '}
+                                                        <HelpTip
+                                                            label={t(
+                                                                'Sending replies',
+                                                            )}
+                                                        >
+                                                            {t(
+                                                                'Press Ctrl + Enter or ⌘ + Enter to send a reply within this workspace. External messages are disabled.',
+                                                            )}
+                                                        </HelpTip>
+                                                    </small>
+                                                    <button
+                                                        className="comm-button comm-primary"
+                                                        type="submit"
+                                                        disabled={
+                                                            !body.trim() ||
+                                                            busy ||
+                                                            !canManage
+                                                        }
+                                                    >
+                                                        <Send size={16} />
+                                                        {preview
+                                                            ? t(
+                                                                  'Add client reply',
+                                                              )
+                                                            : t('Send reply')}
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        )}
                                     </>
                                 )}
                             </section>

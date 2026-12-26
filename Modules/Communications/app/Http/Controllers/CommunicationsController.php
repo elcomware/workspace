@@ -5,6 +5,7 @@ namespace Modules\Communications\Http\Controllers;
 use App\Contracts\Access\AccessControl;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Access\RequestPermissionSnapshot;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,22 +24,30 @@ use Modules\Communications\Services\InboxTables;
 
 final class CommunicationsController
 {
-    public function __construct(private readonly AccessControl $access) {}
+    public function __construct(private readonly AccessControl $access, private readonly RequestPermissionSnapshot $snapshot) {}
 
     public function index(Request $request, Organization $organization, CommunicationsDashboardData $data, InboxTables $tables): Response
     {
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
-        $view = $request->string('view', 'inbox')->toString();
+        $codes = $this->snapshot->codes($request, $organization, $membership);
+        $canViewConversations = $this->access->allowsPermissionCodes($codes, 'communications.conversations.view');
+        $canViewMail = $this->access->allowsPermissionCodes($codes, 'communications.mail.view');
+        abort_unless($canViewConversations || $canViewMail, 403);
+
+        $view = $request->string('view', $canViewConversations ? 'inbox' : 'queue')->toString();
         if (! in_array($view, ['inbox', 'threads', 'queue'], true)) {
-            $view = 'inbox';
+            $view = $canViewConversations ? 'inbox' : 'queue';
         }
+        abort_unless($view === 'queue' ? $canViewMail : $canViewConversations, 403);
 
         return Inertia::render('communications/index', [
-            ...$data->forOrganization($organization, $membership),
+            ...$data->forOrganization($organization, $membership, $codes, $view),
             'view' => $view,
-            'threadTable' => $tables->threads($organization, $request),
-            'mailQueueTable' => $tables->mailQueue($organization, $request),
+            'canViewConversations' => $canViewConversations,
+            'canViewMail' => $canViewMail,
+            'threadTable' => $view === 'threads' ? $tables->threads($organization, $request) : null,
+            'mailQueueTable' => $view === 'queue' ? $tables->mailQueue($organization, $request) : null,
         ]);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Contracts\Communications;
 
+use App\Models\Membership;
 use Illuminate\Container\Attributes\Bind;
 
 /**
@@ -11,5 +12,6 @@ use Illuminate\Container\Attributes\Bind;
 #[Bind(NullInboxSummary::class)]
 interface InboxSummary
 {
-    public function unreadCount(int $userId, int $organizationId): int;
+    /** @param list<string> $permissions Current server-resolved global permission snapshot. */
+    public function unreadCount(Membership $member, array $permissions): int;
 }

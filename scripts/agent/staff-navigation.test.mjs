@@ -292,3 +292,21 @@ await test('Document Studio only appears with explicit document read capability'
         '/work/qa/documents',
     );
 });
+
+await test('communications navigation and unread alert use the relevant view capabilities', () => {
+    const links = (workspace) =>
+        make(workspace).sections.flatMap((section) => section.links);
+    assert.ok(!links(context).some((link) => link.key === 'inbox'));
+    assert.equal(make(context).alert, undefined);
+    const mail = {
+        ...context,
+        navigation: { ...context.navigation, canViewCommunications: true },
+    };
+    assert.ok(links(mail).some((link) => link.key === 'inbox'));
+    assert.equal(make(mail).alert, undefined);
+    const conversations = {
+        ...mail,
+        navigation: { ...mail.navigation, canViewConversations: true },
+    };
+    assert.ok(make(conversations).alert);
+});

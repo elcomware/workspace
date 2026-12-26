@@ -12,6 +12,8 @@ final class ResourcePermissionCatalog
     /** @var array<string, list<string>> */
     private const array OPERATIONS = [
         'access.roles' => ['view', 'create', 'update'],
+        'communications.conversations' => ['view'],
+        'communications.mail' => ['view'],
         'documents.entries' => ['view', 'view_all', 'create', 'update', 'review', 'finalize', 'archive', 'export'],
         'documents.brands' => ['view', 'create', 'update'],
         'documents.templates' => ['view', 'create', 'update'],
@@ -41,6 +43,8 @@ final class ResourcePermissionCatalog
     public function definitions(): array
     {
         return [
+            'communications.conversations.view' => 'View shared inbox conversations',
+            'communications.mail.view' => 'View the shared mail queue',
             'documents.entries.view' => 'View own documents',
             'documents.entries.view_all' => 'View all organisation documents',
             'documents.entries.create' => 'Create document drafts',

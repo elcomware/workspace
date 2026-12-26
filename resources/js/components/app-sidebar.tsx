@@ -132,11 +132,15 @@ export function AppSidebar() {
                                 },
                             ]
                           : []),
-                      {
-                          title: 'Communications',
-                          href: `/work/${activeOrg.slug}/communications`,
-                          icon: Mail,
-                      },
+                      ...(workspace.navigation?.canViewCommunications
+                          ? [
+                                {
+                                    title: 'Communications',
+                                    href: `/work/${activeOrg.slug}/communications`,
+                                    icon: Mail,
+                                },
+                            ]
+                          : []),
                   ]
                 : [],
         },
