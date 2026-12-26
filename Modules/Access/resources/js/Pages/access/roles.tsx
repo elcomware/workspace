@@ -3,6 +3,28 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { AccessEventHistory } from '@Modules/Access/resources/js/Components/AccessEventHistory';
 import {
     Check,
+    Eye,
+    Pencil,
+    Trash2,
+    Download,
+    Pause,
+    Play,
+    RotateCcw,
+    Lock,
+    Unlock,
+    MailPlus,
+    Ban,
+    Asterisk,
+    Settings2,
+    Crown,
+    Wallet,
+    FileText,
+    FolderKanban,
+    ShoppingBag,
+    GraduationCap,
+    Mail,
+    Box,
+    type LucideIcon,
     ChevronLeft,
     ChevronRight,
     CircleHelp,
@@ -102,6 +124,82 @@ const domainLabels: Record<string, string> = {
     learning: 'Learning',
     strategy: 'Strategy',
 };
+
+const operationIcons: Record<string, LucideIcon> = {
+    view: Eye,
+    create: Plus,
+    update: Pencil,
+    delete: Trash2,
+    approve: Check,
+    export: Download,
+    suspend: Pause,
+    resume: Play,
+    reactivate: RotateCcw,
+    request_reset: KeyRound,
+    hold: Lock,
+    release: Unlock,
+    issue: MailPlus,
+    revoke: Ban,
+    manage: ShieldCheck,
+    '*': Asterisk,
+};
+const operationCaptions: Record<string, string> = {
+    view: 'Permission mini View',
+    create: 'Permission mini Add',
+    update: 'Permission mini Edit',
+    delete: 'Permission mini Delete',
+    approve: 'Permission mini Approve',
+    export: 'Permission mini Export',
+    suspend: 'Permission mini Suspend',
+    resume: 'Permission mini Resume',
+    reactivate: 'Permission mini Reactivate',
+    request_reset: 'Permission mini Reset',
+    hold: 'Permission mini Hold',
+    release: 'Permission mini Release',
+    issue: 'Permission mini Invite',
+    revoke: 'Permission mini Revoke',
+    manage: 'Permission mini Manage',
+    '*': '*',
+};
+const resourceIcons: Record<string, LucideIcon> = {
+    'access.roles': ShieldCheck,
+    'access.role_assignments': Layers3,
+    'access.individual_grants': KeyRound,
+    'access.staff_accounts': UsersRound,
+    'access.staff_invitations': Mail,
+    'access.staff_security': Lock,
+    'access.client_accounts': UsersRound,
+    'access.client_security': Lock,
+    'access.client_projects': FolderKanban,
+    'access.client_learning': GraduationCap,
+    'access.client_purchases': ShoppingBag,
+    'access.client_invitations': Mail,
+};
+function RoleSymbol({ code, size = 18 }: { code: string; size?: number }) {
+    const Icon = /director|owner|executive/.test(code)
+        ? Crown
+        : /finance/.test(code)
+          ? Wallet
+          : /people|hr/.test(code)
+            ? UsersRound
+            : /delivery/.test(code)
+              ? Box
+              : /cms|editor|publish/.test(code)
+                ? FileText
+                : ShieldCheck;
+    const tone = /finance|director|owner/.test(code)
+        ? 'gold'
+        : /people/.test(code)
+          ? 'green'
+          : /cms|delivery/.test(code)
+            ? 'blue'
+            : 'neutral';
+    return (
+        <span className="access-role-symbol" data-tone={tone}>
+            <Icon size={size} />
+        </span>
+    );
+}
 
 function StateIcon({ cell }: { cell?: Cell }) {
     return !cell ? (
@@ -448,52 +546,57 @@ export default function Roles({
     return (
         <>
             <Head title={t('Roles & permissions')} />
-            <div className="access-role-desk">
-                <Panel
-                    className="access-role-title"
-                    title={
-                        <span className="access-role-title-label">
+            <div className="access-role-desk access-role-workbench">
+                <section className="v-panel access-role-pagehead">
+                    <div className="access-role-pageidentity">
+                        <span className="access-role-symbol" data-tone="gold">
                             <ShieldCheck size={24} />
-                            {t('Roles & permissions')}
                         </span>
-                    }
-                    description={t(
-                        'Review exact permissions granted to each role.',
+                        <div>
+                            <h1>{t('Roles & permissions')}</h1>
+                            <p>
+                                {t(
+                                    'Review exact permissions granted to each role.',
+                                )}
+                            </p>
+                        </div>
+                    </div>
+                    {canManageLegacyRoles && (
+                        <Button
+                            size="sm"
+                            className="access-role-legacy-action"
+                            aria-label={t('Manage roles')}
+                            title={t('Manage roles')}
+                            onClick={() =>
+                                router.get(
+                                    '/work/' +
+                                        organization.slug +
+                                        '/access?tab=permissions',
+                                )
+                            }
+                        >
+                            <Settings2 size={15} />
+                            <span>{t('Manage roles')}</span>
+                        </Button>
                     )}
-                    actions={
-                        <div className="access-role-actions">
-                            {canManageLegacyRoles && (
-                                <Button
-                                    size="sm"
-                                    onClick={() =>
-                                        router.get(
-                                            '/work/' +
-                                                organization.slug +
-                                                '/access?tab=permissions',
-                                        )
-                                    }
-                                >
-                                    {t('Manage roles')}
-                                </Button>
-                            )}
-                            {canCreateRole && (
+                </section>
+                <div className="access-role-grid">
+                    <Panel
+                        className="access-role-list"
+                        title={t('Roles') + ' (' + register.total + ')'}
+                        actions={
+                            canCreateRole && (
                                 <Button
                                     size="sm"
                                     variant="primary"
                                     onClick={() => setCreateOpen(true)}
                                     disabled={draft !== null}
                                 >
-                                    <Plus size={16} />
+                                    <Plus size={15} />
                                     {t('Create role')}
                                 </Button>
-                            )}
-                        </div>
-                    }
-                />
-                <div className="access-role-grid">
-                    <Panel
-                        className="access-role-list"
-                        title={t('Roles') + ' (' + register.total + ')'}
+                            )
+                        }
                     >
                         <form
                             className="access-role-search"
@@ -556,20 +659,26 @@ export default function Roles({
                                         )
                                     }
                                 >
-                                    <span className="access-role-symbol">
-                                        <ShieldCheck size={20} />
-                                    </span>
+                                    <RoleSymbol code={row.code} />
                                     <span>
-                                        <strong>{row.title}</strong>
+                                        <strong title={row.title}>
+                                            {row.title}
+                                        </strong>
                                         <small>
                                             {row.memberCount === null
                                                 ? row.code
-                                                : row.memberCount +
-                                                  ' ' +
-                                                  t('Members')}
+                                                : t(
+                                                      row.memberCount === 1
+                                                          ? ':count role member'
+                                                          : ':count role members',
+                                                      {
+                                                          count: format.number(
+                                                              row.memberCount,
+                                                          ),
+                                                      },
+                                                  )}
                                         </small>
                                     </span>
-                                    <ChevronRight size={16} />
                                 </button>
                             ))}
                             {!register.rows.length && (
@@ -578,40 +687,62 @@ export default function Roles({
                                 </p>
                             )}
                         </div>
-                        <div className="access-role-pager">
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={draft !== null || register.page <= 1}
-                                onClick={() =>
-                                    visit(register.search, register.page - 1)
-                                }
-                                aria-label={t('Previous page')}
-                            >
-                                <ChevronLeft size={17} />
-                            </Button>
-                            <span>
-                                {register.page} / {pageCount}
-                            </span>
-                            <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={
-                                    draft !== null || register.page >= pageCount
-                                }
-                                onClick={() =>
-                                    visit(register.search, register.page + 1)
-                                }
-                                aria-label={t('Next page')}
-                            >
-                                <ChevronRight size={17} />
-                            </Button>
-                        </div>
+                        {pageCount > 1 && (
+                            <div className="access-role-pager">
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={
+                                        draft !== null || register.page <= 1
+                                    }
+                                    onClick={() =>
+                                        visit(
+                                            register.search,
+                                            register.page - 1,
+                                        )
+                                    }
+                                    aria-label={t('Previous page')}
+                                >
+                                    <ChevronLeft size={17} />
+                                </Button>
+                                <span>
+                                    {register.page} / {pageCount}
+                                </span>
+                                <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    disabled={
+                                        draft !== null ||
+                                        register.page >= pageCount
+                                    }
+                                    onClick={() =>
+                                        visit(
+                                            register.search,
+                                            register.page + 1,
+                                        )
+                                    }
+                                    aria-label={t('Next page')}
+                                >
+                                    <ChevronRight size={17} />
+                                </Button>
+                            </div>
+                        )}
                     </Panel>
                     <Panel
                         className="access-role-matrix"
-                        title={role?.title ?? t('Permissions')}
-                        description={role?.code}
+                        title={
+                            <span className="access-role-roleheading">
+                                {role && (
+                                    <RoleSymbol code={role.code} size={21} />
+                                )}
+                                <span>
+                                    <strong>
+                                        {role?.title ?? t('Permissions')}
+                                    </strong>
+                                    {role && <small>{role.code}</small>}
+                                </span>
+                            </span>
+                        }
                         actions={
                             role && canUpdateRole ? (
                                 draft !== null ? (
@@ -689,38 +820,40 @@ export default function Roles({
                                             })),
                                         ]}
                                     />
-                                </div>
-                                <div className="access-role-legend">
-                                    <span>
-                                        <Check
-                                            className="role-granted"
-                                            size={15}
-                                        />
-                                        {t('Granted')}
-                                    </span>
-                                    <span>
-                                        <Minus
-                                            className="role-inherited"
-                                            size={15}
-                                        />
-                                        {t('Inherited')}
-                                    </span>
-                                    <span>
-                                        <Square size={15} />
-                                        {t('Not granted')}
-                                    </span>
-                                    <span>
-                                        <Minus
-                                            className="role-disabled"
-                                            size={15}
-                                        />
-                                        {t('Unavailable')}
-                                    </span>
-                                    <HelpTip label={t('Read-only role review')}>
-                                        {t(
-                                            'Only registered operations are shown. Legacy grants are listed separately.',
-                                        )}
-                                    </HelpTip>
+                                    <div className="access-role-legend">
+                                        <span>
+                                            <Check
+                                                className="role-granted"
+                                                size={15}
+                                            />
+                                            {t('Granted')}
+                                        </span>
+                                        <span>
+                                            <Minus
+                                                className="role-inherited"
+                                                size={15}
+                                            />
+                                            {t('Inherited')}
+                                        </span>
+                                        <span>
+                                            <Square size={15} />
+                                            {t('Not granted')}
+                                        </span>
+                                        <span>
+                                            <Minus
+                                                className="role-disabled"
+                                                size={15}
+                                            />
+                                            {t('Unavailable')}
+                                        </span>
+                                        <HelpTip
+                                            label={t('Read-only role review')}
+                                        >
+                                            {t(
+                                                'Only registered operations are shown. Legacy grants are listed separately.',
+                                            )}
+                                        </HelpTip>
+                                    </div>
                                 </div>
                                 {resources.length > 0 && (
                                     <div className="access-role-matrix-scroll">
@@ -729,11 +862,48 @@ export default function Roles({
                                                 <tr>
                                                     <th>{t('Resource')}</th>
                                                     {operations.map(
-                                                        ([key, name]) => (
-                                                            <th key={key}>
-                                                                {t(name)}
-                                                            </th>
-                                                        ),
+                                                        ([key, name]) => {
+                                                            const Icon =
+                                                                operationIcons[
+                                                                    key
+                                                                ] ?? KeyRound;
+                                                            return (
+                                                                <th
+                                                                    key={key}
+                                                                    scope="col"
+                                                                    data-operation={
+                                                                        key
+                                                                    }
+                                                                    title={t(
+                                                                        name,
+                                                                    )}
+                                                                    aria-label={t(
+                                                                        name,
+                                                                    )}
+                                                                >
+                                                                    <span className="access-role-operation">
+                                                                        <Icon
+                                                                            size={
+                                                                                15
+                                                                            }
+                                                                        />
+                                                                        <span className="role-operation-short">
+                                                                            {t(
+                                                                                operationCaptions[
+                                                                                    key
+                                                                                ] ??
+                                                                                    name,
+                                                                            )}
+                                                                        </span>
+                                                                        <span className="role-operation-full">
+                                                                            {t(
+                                                                                name,
+                                                                            )}
+                                                                        </span>
+                                                                    </span>
+                                                                </th>
+                                                            );
+                                                        },
                                                     )}
                                                 </tr>
                                             </thead>
@@ -781,16 +951,39 @@ export default function Roles({
                                                                             )
                                                                         }
                                                                     >
-                                                                        <strong>
-                                                                            {label(
-                                                                                row.resource,
-                                                                            )}
-                                                                        </strong>
-                                                                        <code>
-                                                                            {
-                                                                                row.resource
-                                                                            }
-                                                                        </code>
+                                                                        <span className="access-role-resource-icon">
+                                                                            {(() => {
+                                                                                const Icon =
+                                                                                    resourceIcons[
+                                                                                        row
+                                                                                            .resource
+                                                                                    ] ??
+                                                                                    Layers3;
+                                                                                return (
+                                                                                    <Icon
+                                                                                        size={
+                                                                                            16
+                                                                                        }
+                                                                                    />
+                                                                                );
+                                                                            })()}
+                                                                        </span>
+                                                                        <span className="access-role-resource-caption">
+                                                                            <strong>
+                                                                                {label(
+                                                                                    row.resource,
+                                                                                )}
+                                                                            </strong>
+                                                                            <code
+                                                                                title={
+                                                                                    row.resource
+                                                                                }
+                                                                            >
+                                                                                {
+                                                                                    row.resource
+                                                                                }
+                                                                            </code>
+                                                                        </span>
                                                                     </button>
                                                                 </th>
                                                                 {operations.map(
@@ -998,10 +1191,12 @@ export default function Roles({
                                         <code>{selected.code}</code>
                                     </div>
                                 </div>
-                                <Panel title={t('What this controls')}>
+                                <section className="access-role-detail-section">
+                                    <h3>{t('What this controls')}</h3>
                                     <p>{t(selected.description)}</p>
-                                </Panel>
-                                <Panel title={t('Grant source')}>
+                                </section>
+                                <section className="access-role-detail-section">
+                                    <h3>{t('Grant source')}</h3>
                                     <p>
                                         {t(
                                             selected.state === 'inherited'
@@ -1011,10 +1206,12 @@ export default function Roles({
                                                   : 'This role does not grant this operation.',
                                         )}
                                     </p>
-                                </Panel>
+                                </section>
                                 {canViewAssignments && (
-                                    <Panel title={t('Who gets this')}>
+                                    <section className="access-role-detail-section">
+                                        <h3>{t('Who gets this')}</h3>
                                         <Button
+                                            size="sm"
                                             variant="ghost"
                                             onClick={() => setTab('members')}
                                         >
@@ -1022,7 +1219,7 @@ export default function Roles({
                                             {t('Assigned members')} ·{' '}
                                             {role.memberCount ?? 0}
                                         </Button>
-                                    </Panel>
+                                    </section>
                                 )}
                                 <p className="access-role-note">
                                     <CircleHelp size={16} />
