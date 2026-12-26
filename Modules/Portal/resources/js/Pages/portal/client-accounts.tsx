@@ -1,0 +1,362 @@
+import { Head, router } from '@inertiajs/react';
+import {
+    ChevronLeft,
+    ChevronRight,
+    Search,
+    UsersRound,
+    FolderKanban,
+    ShoppingBag,
+    GraduationCap,
+    ShieldCheck,
+    Mail,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
+import { Combobox } from '@/components/design-system/Controls';
+import { HelpTip } from '@/components/design-system/HelpTip';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
+import { useFormat } from '@/lib/format';
+import { useT } from '@/lib/i18n';
+import '@styles/design-system/access-register.css';
+
+type Source = 'projects' | 'purchases' | 'learning';
+type Filter = 'all' | Source;
+type Row = {
+    id: number;
+    name: string;
+    email: string;
+    emailVerified: boolean;
+    projects: number;
+    purchases: number;
+    learning: number;
+};
+type Register = {
+    stats: Record<'clients' | Source, number>;
+    rows: Row[];
+    selected: Row | null;
+    total: number;
+    page: number;
+    perPage: number;
+    search: string;
+    source: Filter;
+};
+const sources = [
+    {
+        id: 'projects',
+        label: 'Project clients',
+        short: 'Projects',
+        record: 'Project access records',
+        icon: FolderKanban,
+    },
+    {
+        id: 'purchases',
+        label: 'Buyers',
+        short: 'Orders',
+        record: 'Purchase order records',
+        icon: ShoppingBag,
+    },
+    {
+        id: 'learning',
+        label: 'Learners',
+        short: 'Learning',
+        record: 'Learning registration records',
+        icon: GraduationCap,
+    },
+] as const;
+
+export default function ClientAccounts({
+    organization,
+    register,
+}: {
+    organization: { slug: string; name: string };
+    register: Register;
+}) {
+    const { t } = useT(),
+        format = useFormat();
+    const [search, setSearch] = useState(register.search);
+    const path = '/work/' + organization.slug + '/access/client-accounts';
+    const selected = register.selected;
+    function visit(
+        query: Partial<{
+            search: string;
+            source: Filter;
+            page: number;
+            client: number | null;
+        }>,
+    ) {
+        router.get(
+            path,
+            {
+                search: register.search,
+                source: register.source,
+                page: register.page,
+                ...query,
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    }
+    const summary = [
+        {
+            id: 'all',
+            label: 'Client accounts',
+            icon: UsersRound,
+            count: register.stats.clients,
+        },
+        ...sources.map((source) => ({
+            ...source,
+            count: register.stats[source.id],
+        })),
+    ] as const;
+    return (
+        <>
+            <Head title={t('Client accounts')} />
+            <div className="access-role-desk access-staff-desk">
+                <div className="access-assignment-grid">
+                    <div className="access-staff-main">
+                        <div className="access-staff-summary access-client-summary">
+                            {summary.map((item) => (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    className="access-staff-stat"
+                                    data-state={item.id}
+                                    aria-pressed={register.source === item.id}
+                                    onClick={() =>
+                                        visit({
+                                            source: item.id,
+                                            page: 1,
+                                            client: null,
+                                        })
+                                    }
+                                >
+                                    <span>
+                                        <item.icon size={16} />
+                                        {t(item.label)}
+                                    </span>
+                                    <strong>{format.number(item.count)}</strong>
+                                </button>
+                            ))}
+                        </div>
+                        <Panel
+                            title={
+                                <span className="access-role-title-label">
+                                    <UsersRound size={19} />
+                                    {t('Client accounts')} (
+                                    {format.number(register.total)})
+                                    <HelpTip
+                                        label={t('Client account records')}
+                                    >
+                                        {t(
+                                            'One identity may have several client relationships. These records do not establish current access or payment status.',
+                                        )}
+                                    </HelpTip>
+                                </span>
+                            }
+                        >
+                            <div className="access-role-toolbar">
+                                <form
+                                    className="access-role-search"
+                                    onSubmit={(e) => {
+                                        e.preventDefault();
+                                        visit({
+                                            search,
+                                            page: 1,
+                                            client: null,
+                                        });
+                                    }}
+                                >
+                                    <Search size={16} />
+                                    <input
+                                        type="search"
+                                        value={search}
+                                        onChange={(e) =>
+                                            setSearch(e.target.value)
+                                        }
+                                        aria-label={t('Search client accounts')}
+                                        placeholder={t(
+                                            'Search client accounts',
+                                        )}
+                                    />
+                                    <Button size="sm" type="submit">
+                                        {t('Search')}
+                                    </Button>
+                                </form>
+                                <Combobox
+                                    label={t('Client relationship')}
+                                    value={register.source}
+                                    options={[
+                                        {
+                                            value: 'all',
+                                            label: t('All relationships'),
+                                        },
+                                        ...sources.map((source) => ({
+                                            value: source.id,
+                                            label: t(source.label),
+                                        })),
+                                    ]}
+                                    onChange={(value) => {
+                                        if (
+                                            value === 'all' ||
+                                            value === 'projects' ||
+                                            value === 'purchases' ||
+                                            value === 'learning'
+                                        )
+                                            visit({
+                                                source: value,
+                                                page: 1,
+                                                client: null,
+                                            });
+                                    }}
+                                />
+                            </div>
+                            <div className="access-role-items">
+                                {register.rows.map((row) => (
+                                    <button
+                                        type="button"
+                                        className="access-role-item"
+                                        key={row.id}
+                                        aria-pressed={selected?.id === row.id}
+                                        onClick={() =>
+                                            visit({ client: row.id })
+                                        }
+                                    >
+                                        <PersonAvatar
+                                            id={row.id}
+                                            name={row.name}
+                                            size={34}
+                                        />
+                                        <span>
+                                            <strong>{row.name}</strong>
+                                            <small>{row.email}</small>
+                                        </span>
+                                        <span className="access-client-source-badges">
+                                            {sources
+                                                .filter(
+                                                    (source) =>
+                                                        row[source.id] > 0,
+                                                )
+                                                .map((source) => (
+                                                    <span
+                                                        className="access-assignment-state"
+                                                        data-source={source.id}
+                                                        key={source.id}
+                                                        title={t(source.label)}
+                                                    >
+                                                        <source.icon
+                                                            size={14}
+                                                            aria-hidden="true"
+                                                        />
+                                                        <span>
+                                                            {t(source.short)}
+                                                        </span>
+                                                    </span>
+                                                ))}
+                                        </span>
+                                    </button>
+                                ))}
+                                {!register.rows.length && (
+                                    <p className="access-role-note">
+                                        {t('No matching client accounts')}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="access-role-pager">
+                                <Button
+                                    size="sm"
+                                    disabled={register.page <= 1}
+                                    aria-label={t('Previous page')}
+                                    onClick={() =>
+                                        visit({
+                                            page: register.page - 1,
+                                            client: null,
+                                        })
+                                    }
+                                >
+                                    <ChevronLeft size={16} />
+                                </Button>
+                                <span>
+                                    {format.number(register.page)} /{' '}
+                                    {format.number(
+                                        Math.max(
+                                            1,
+                                            Math.ceil(
+                                                register.total /
+                                                    register.perPage,
+                                            ),
+                                        ),
+                                    )}
+                                </span>
+                                <Button
+                                    size="sm"
+                                    disabled={
+                                        register.page * register.perPage >=
+                                        register.total
+                                    }
+                                    aria-label={t('Next page')}
+                                    onClick={() =>
+                                        visit({
+                                            page: register.page + 1,
+                                            client: null,
+                                        })
+                                    }
+                                >
+                                    <ChevronRight size={16} />
+                                </Button>
+                            </div>
+                        </Panel>
+                    </div>
+                    {selected && (
+                        <Panel
+                            className="access-assignment-inspector access-client-inspector"
+                            title={
+                                <span className="access-role-title-label">
+                                    <PersonAvatar
+                                        id={selected.id}
+                                        name={selected.name}
+                                        size={38}
+                                    />
+                                    {selected.name}
+                                </span>
+                            }
+                        >
+                            <dl>
+                                <dt>
+                                    <Mail size={14} />
+                                    {t('Email')}
+                                </dt>
+                                <dd>{selected.email}</dd>
+                                <dt>
+                                    <ShieldCheck size={14} />
+                                    {t('Email verification')}
+                                </dt>
+                                <dd>
+                                    {t(
+                                        selected.emailVerified
+                                            ? 'Verified'
+                                            : 'Not verified',
+                                    )}
+                                </dd>
+                            </dl>
+                            <Panel title={t('Client relationships')}>
+                                <div className="access-client-records">
+                                    {sources.map((source) => (
+                                        <div key={source.id}>
+                                            <source.icon size={19} />
+                                            <span>{t(source.record)}</span>
+                                            <strong>
+                                                {format.number(
+                                                    selected[source.id],
+                                                )}
+                                            </strong>
+                                        </div>
+                                    ))}
+                                </div>
+                            </Panel>
+                        </Panel>
+                    )}
+                </div>
+            </div>
+        </>
+    );
+}

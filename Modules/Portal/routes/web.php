@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Portal\Http\Controllers\ClientAccountController;
 use Modules\Portal\Http\Controllers\ClientAssessmentController;
 use Modules\Portal\Http\Controllers\ClientDocumentController;
 use Modules\Portal\Http\Controllers\ClientLearningController;
@@ -12,6 +13,8 @@ use Modules\Portal\Http\Controllers\CommercePaymentController;
 use Modules\Portal\Http\Controllers\LearningRegistrationController;
 use Modules\Portal\Http\Controllers\PortalController;
 use Modules\Portal\Http\Controllers\PortalInvitationController;
+
+Route::middleware(['auth', 'verified', 'org.member'])->get('/work/{organization:slug}/access/client-accounts', [ClientAccountController::class, 'index'])->name('access.client-accounts.index');
 
 // Staff portal access management
 Route::middleware(['auth', 'verified', 'org.member'])

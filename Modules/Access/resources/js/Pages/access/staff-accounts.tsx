@@ -24,7 +24,7 @@ import { TabList } from '@/components/design-system/TabList';
 import { PersonAvatar } from '@/components/design-system/PersonAvatar';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import '@Modules/Access/resources/css/role-directory.css';
+import '@styles/design-system/access-register.css';
 
 type Status = 'active' | 'invited' | 'suspended';
 type Scope = 'organization' | 'unit' | 'team';

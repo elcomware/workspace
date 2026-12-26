@@ -285,6 +285,13 @@ final class IntegratedAutomaticBuyerAcceptanceTest extends TestCase
         $this->actingAs($buyer)->post($url)->assertNotFound();
         $this->assertDatabaseCount('commerce_entitlement_grants', 1);
         $this->assertDatabaseCount('payments', 1);
+        $this->actingAs(User::query()->findOrFail($actor->user_id))->get('/work/'.$org->slug.'/access/client-accounts?client='.$buyer->id)
+            ->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/client-accounts')
+            ->where('register.stats.clients', 2)->where('register.stats.purchases', 2)
+            ->where('register.selected.id', $buyer->id)->where('register.selected.purchases', 1)
+            ->where('register.selected.projects', $kind === 'file' ? 1 : 0)
+            ->where('register.selected.learning', $kind === 'file' ? 1 : 0)
+            ->missing('register.selected.payment')->missing('register.selected.results')->missing('register.selected.downloadUrl'));
         Http::assertNothingSent();
     }
 }
