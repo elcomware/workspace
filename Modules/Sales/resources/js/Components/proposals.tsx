@@ -161,6 +161,7 @@ export function Proposals({ c }: { c: Ctx }) {
             </div>
             <DataTable
                 title={t('Proposal register')}
+                allowExport={c.salesAccess.proposalsExport}
                 rows={quotes}
                 empty={t('No matching proposals.')}
                 columns={[

@@ -11,6 +11,11 @@ final class NullPipelineSummary implements PipelineSummary
         return new Pipeline;
     }
 
+    public function summaryScoped(int $organizationId, bool $pipeline, bool $proposals): Pipeline
+    {
+        return new Pipeline;
+    }
+
     public function priorities(PriorityContext $context): array
     {
         return [];

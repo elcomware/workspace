@@ -257,3 +257,24 @@ await test('client invitation navigation is independently permission gated', () 
         ),
     );
 });
+
+await test('Sales navigation contains only explicitly granted resource destinations', () => {
+    const sales = (model) =>
+        model.sections.find((section) => section.tone === 'sales');
+    assert.equal(sales(make(context)), undefined);
+    for (const [flag, key] of [
+        ['canViewSalesPipeline', 'crm'],
+        ['canViewSalesContacts', 'contacts'],
+        ['canViewSalesProposals', 'proposals'],
+        ['canViewSalesOrders', 'orders'],
+    ]) {
+        const model = make({
+            ...context,
+            navigation: { ...context.navigation, [flag]: true },
+        });
+        assert.deepEqual(
+            sales(model)?.links.map((link) => link.key),
+            [key],
+        );
+    }
+});

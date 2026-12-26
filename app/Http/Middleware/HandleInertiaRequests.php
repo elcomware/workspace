@@ -69,6 +69,9 @@ class HandleInertiaRequests extends Middleware
         $permissions = [];
         $resourceCapabilities = [];
         $canViewSalesOrders = false;
+        $canViewSalesPipeline = false;
+        $canViewSalesContacts = false;
+        $canViewSalesProposals = false;
         $navigationMembership = null;
         $canManageStrategyInNavigation = false;
         $canManagePeopleInNavigation = false;
@@ -144,6 +147,9 @@ class HandleInertiaRequests extends Middleware
                 $navigationMembership = $defaultMembership;
                 $navigationPermissions = $defaultMembership ? $access->effectivePermissionCodes($defaultMembership) : [];
             }
+            $canViewSalesPipeline = Route::has('sales.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'sales.pipeline.view');
+            $canViewSalesContacts = Route::has('sales.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'sales.contacts.view');
+            $canViewSalesProposals = Route::has('sales.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'sales.proposals.view');
             $canViewSalesOrders = Route::has('sales.orders.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'sales.orders.view');
             $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
             $canViewRoleAssignments = Route::has('access.assignments.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.role_assignments.view');
@@ -207,6 +213,9 @@ class HandleInertiaRequests extends Middleware
                     'canFacilitateLearning' => fn (): bool => ! $canManageLearningInNavigation && Route::has('learning.marking.index') && $navigationMembership !== null && app(FacilitatorNavigation::class)->assigned($navigationMembership),
                     'canAssignTasks' => $canAssignTasksInNavigation,
                     'canViewSalesOrders' => $canViewSalesOrders,
+                    'canViewSalesPipeline' => $canViewSalesPipeline,
+                    'canViewSalesContacts' => $canViewSalesContacts,
+                    'canViewSalesProposals' => $canViewSalesProposals,
                     'canManageControls' => $canManageControlsInNavigation,
                     'canViewIndividualGrants' => $canViewIndividualGrants,
                     'canViewRoles' => $canViewRoles,

@@ -1,7 +1,10 @@
 import '@Modules/Sales/resources/css/contacts.css';
 import { usePage } from '@inertiajs/react';
 import { Button } from '@/components/design-system/Button';
-import { DataTable } from '@/components/design-system/DataTable';
+import {
+    DataTable,
+    type DataColumn,
+} from '@/components/design-system/DataTable';
 import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import { Panel } from '@/components/design-system/Panel';
 import { PersonAvatar } from '@/components/design-system/PersonAvatar';
@@ -133,6 +136,8 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
         <DataTable
             title={t('Contact directory')}
             id="sales-contact-register"
+            allowExport={c.salesAccess.contactsExport}
+            exportCurrentPage
             rows={records}
             serverState={contactPage.state}
             toolbarHost={toolbar}
@@ -146,174 +151,195 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                     'quotes',
                 ]);
             }}
-            columns={[
-                {
-                    key: 'name',
-                    label: t('Contact'),
-                    value: (r) => r.name,
-                    render: (r) => (
-                        <button
-                            type="button"
-                            className="contact-table-person"
-                            aria-pressed={detailId === r.id}
-                            onClick={() => select(r.id)}
-                        >
-                            <PersonAvatar
-                                person={{ id: r.id, name: r.name }}
-                                size={32}
-                            />
-                            <span
-                                title={
-                                    r.name +
-                                    (r.organisation
-                                        ? ' · ' + r.organisation
-                                        : '')
-                                }
+            columns={(
+                [
+                    {
+                        key: 'name',
+                        label: t('Contact'),
+                        value: (r) => r.name,
+                        render: (r) => (
+                            <button
+                                type="button"
+                                className="contact-table-person"
+                                aria-pressed={detailId === r.id}
+                                onClick={() => select(r.id)}
                             >
-                                <strong>{r.name}</strong>
-                                <small>{r.organisation}</small>
-                            </span>
-                        </button>
-                    ),
-                    phone: 'title',
-                },
-                {
-                    key: 'about',
-                    label: t('Address'),
-                    value: (r) => r.contact,
-                    render: (r) => (
-                        <span
-                            className="contact-cell-address"
-                            title={r.contact}
-                        >
-                            {r.contact || '—'}
-                        </span>
-                    ),
-                    phone: 'meta',
-                },
-                {
-                    key: 'source',
-                    label: t('Source'),
-                    value: (r) => r.source,
-                    filter: true,
-                    facetLabel: (v) => t(v),
-                    render: (r) =>
-                        r.contactOnly ? t('Account contact') : r.source,
-                    phone: 'hide',
-                },
-                {
-                    key: 'owner',
-                    label: t('Owner'),
-                    value: (r) => person(c, r.owner),
-                    filter: true,
-                    hidden: true,
-                    render: (r) =>
-                        r.owner ? person(c, r.owner) : t('Unassigned'),
-                    phone: 'hide',
-                },
-                {
-                    key: 'stage',
-                    label: t('Stage'),
-                    value: (r) => (r.contactOnly ? 'Contact' : r.stage),
-                    filter: true,
-                    facetLabel: (v) => t(stageLabel(v)),
-                    render: (r) =>
-                        r.contactOnly ? (
-                            '—'
-                        ) : (
-                            <Badge
-                                value={r.stage}
-                                label={t(stageLabel(r.stage))}
-                            />
+                                <PersonAvatar
+                                    person={{ id: r.id, name: r.name }}
+                                    size={32}
+                                />
+                                <span
+                                    title={
+                                        r.name +
+                                        (r.organisation
+                                            ? ' · ' + r.organisation
+                                            : '')
+                                    }
+                                >
+                                    <strong>{r.name}</strong>
+                                    <small>{r.organisation}</small>
+                                </span>
+                            </button>
                         ),
-                    phone: 'meta',
-                },
-                {
-                    key: 'follow',
-                    label: t('Enquiries'),
-                    value: (r) => contactPage.counts[r.id] ?? 0,
-                    align: 'right',
-                    phone: 'meta',
-                },
-            ]}
-            actions={(r) => {
-                if (r.contactOnly)
-                    return c.canManage
-                        ? [
-                              {
-                                  icon: actionIcons.add,
-                                  label: t('Add enquiry'),
-                                  run: () => newEnquiry(r),
-                              },
-                          ]
-                        : [];
-                const q = current(c, r);
-                return [
-                    {
-                        icon: actionIcons.open,
-                        label: t('View details'),
-                        run: () => openLead(r.id),
+                        phone: 'title',
                     },
-                    ...(c.canManage
-                        ? [
-                              {
-                                  icon: actionIcons.draft,
-                                  label: t('Draft outreach'),
-                                  run: () => draftNote(c, r),
-                              },
-                          ]
-                        : []),
                     {
-                        icon: actionIcons.message,
-                        label: t('Messages'),
-                        run: () => c.go('inbox'),
+                        key: 'about',
+                        label: t('Address'),
+                        value: (r) => r.contact,
+                        render: (r) => (
+                            <span
+                                className="contact-cell-address"
+                                title={r.contact}
+                            >
+                                {r.contact || '—'}
+                            </span>
+                        ),
+                        phone: 'meta',
                     },
-                    ...(r.projectId
+                    {
+                        key: 'source',
+                        label: t('Source'),
+                        value: (r) => r.source,
+                        filter: true,
+                        facetLabel: (v) => t(v),
+                        render: (r) =>
+                            r.contactOnly ? t('Account contact') : r.source,
+                        phone: 'hide',
+                    },
+                    {
+                        key: 'owner',
+                        label: t('Owner'),
+                        value: (r) => person(c, r.owner),
+                        filter: true,
+                        hidden: true,
+                        render: (r) =>
+                            r.owner ? person(c, r.owner) : t('Unassigned'),
+                        phone: 'hide',
+                    },
+                    {
+                        key: 'stage',
+                        label: t('Stage'),
+                        value: (r) => (r.contactOnly ? 'Contact' : r.stage),
+                        filter: true,
+                        facetLabel: (v) => t(stageLabel(v)),
+                        render: (r) =>
+                            r.contactOnly ? (
+                                '—'
+                            ) : (
+                                <Badge
+                                    value={r.stage}
+                                    label={t(stageLabel(r.stage))}
+                                />
+                            ),
+                        phone: 'meta',
+                    },
+                    ...(c.salesAccess.pipeline
                         ? [
                               {
-                                  icon: actionIcons.project,
-                                  label: t('Open project'),
-                                  run: () =>
-                                      c.go(
-                                          'projects',
-                                          r.projectId ?? undefined,
-                                      ),
+                                  key: 'follow',
+                                  label: t('Enquiries'),
+                                  value: (r: Row) =>
+                                      contactPage.counts[r.id] ?? 0,
+                                  align: 'right' as const,
+                                  phone: 'meta' as const,
                               },
                           ]
                         : []),
-                    ...((c.canManage && isOpen(r)) || q
-                        ? [
+                ] satisfies DataColumn<Row>[]
+            ).filter(
+                (column) =>
+                    c.salesAccess.pipeline ||
+                    !['source', 'owner', 'stage'].includes(column.key),
+            )}
+            actions={
+                c.salesAccess.pipeline
+                    ? (r) => {
+                          if (r.contactOnly)
+                              return c.canManage
+                                  ? [
+                                        {
+                                            icon: actionIcons.add,
+                                            label: t('Add enquiry'),
+                                            run: () => newEnquiry(r),
+                                        },
+                                    ]
+                                  : [];
+                          const q = current(c, r);
+                          return [
                               {
-                                  icon: q
-                                      ? actionIcons.proposal
-                                      : actionIcons.add,
-                                  label: t(
-                                      q ? 'Open proposal' : 'Create proposal',
-                                  ),
-                                  run: () => c.go('proposals', q?.id || r.id),
+                                  icon: actionIcons.open,
+                                  label: t('View details'),
+                                  run: () => openLead(r.id),
                               },
-                          ]
-                        : []),
-                    ...(c.canManage && r.stage === 'New'
-                        ? [
+                              ...(c.canManage
+                                  ? [
+                                        {
+                                            icon: actionIcons.draft,
+                                            label: t('Draft outreach'),
+                                            run: () => draftNote(c, r),
+                                        },
+                                    ]
+                                  : []),
                               {
-                                  icon: actionIcons.start,
-                                  label: t('Start discovery'),
-                                  run: () => move(r, 'Discovery'),
+                                  icon: actionIcons.message,
+                                  label: t('Messages'),
+                                  run: () => c.go('inbox'),
                               },
-                          ]
-                        : []),
-                    ...(c.canManage && r.stage === 'Lost'
-                        ? [
-                              {
-                                  icon: actionIcons.reopen,
-                                  label: t('Reopen enquiry'),
-                                  run: () => move(r, 'New'),
-                              },
-                          ]
-                        : []),
-                ];
-            }}
+                              ...(r.projectId
+                                  ? [
+                                        {
+                                            icon: actionIcons.project,
+                                            label: t('Open project'),
+                                            run: () =>
+                                                c.go(
+                                                    'projects',
+                                                    r.projectId ?? undefined,
+                                                ),
+                                        },
+                                    ]
+                                  : []),
+                              ...((c.canManage && isOpen(r)) || q
+                                  ? [
+                                        {
+                                            icon: q
+                                                ? actionIcons.proposal
+                                                : actionIcons.add,
+                                            label: t(
+                                                q
+                                                    ? 'Open proposal'
+                                                    : 'Create proposal',
+                                            ),
+                                            run: () =>
+                                                c.go(
+                                                    'proposals',
+                                                    q?.id || r.id,
+                                                ),
+                                        },
+                                    ]
+                                  : []),
+                              ...(c.canManage && r.stage === 'New'
+                                  ? [
+                                        {
+                                            icon: actionIcons.start,
+                                            label: t('Start discovery'),
+                                            run: () => move(r, 'Discovery'),
+                                        },
+                                    ]
+                                  : []),
+                              ...(c.canManage && r.stage === 'Lost'
+                                  ? [
+                                        {
+                                            icon: actionIcons.reopen,
+                                            label: t('Reopen enquiry'),
+                                            run: () => move(r, 'New'),
+                                        },
+                                    ]
+                                  : []),
+                          ];
+                      }
+                    : undefined
+            }
             bulk={
                 c.canManage
                     ? [
@@ -408,16 +434,18 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                             </span>
                         </div>
                         <div className="contact-actions">
-                            <Button
-                                variant="ghost"
-                                onClick={() => {
-                                    setLookup(null);
-                                    setCreate('find');
-                                }}
-                            >
-                                <Search />
-                                {t('Find account')}
-                            </Button>
+                            {c.salesAccess.accounts && (
+                                <Button
+                                    variant="ghost"
+                                    onClick={() => {
+                                        setLookup(null);
+                                        setCreate('find');
+                                    }}
+                                >
+                                    <Search />
+                                    {t('Find account')}
+                                </Button>
+                            )}
                             {c.canManage && (
                                 <>
                                     <Button

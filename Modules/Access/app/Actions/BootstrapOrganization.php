@@ -189,7 +189,7 @@ final class BootstrapOrganization
                     $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => str_starts_with($permission, 'access.roles.') || str_starts_with($permission, 'access.role_assignments.') || str_starts_with($permission, 'access.individual_grants.')));
                 }
                 if (in_array('access.manage', $permissionCodes, true) || in_array('sales.manage', $permissionCodes, true)) {
-                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => str_starts_with($permission, 'sales.orders.')));
+                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => str_starts_with($permission, 'sales.')));
                 }
                 if (in_array('access.manage', $permissionCodes, true)) {
                     $permissionCodes = array_merge($permissionCodes, ['access.staff_security.view', 'access.staff_security.request_reset', 'access.client_accounts.view', 'access.client_security.view', 'access.client_security.request_reset', 'access.client_projects.view', 'access.client_projects.revoke', 'access.client_learning.view', 'access.client_learning.suspend', 'access.client_learning.resume', 'access.client_learning.revoke', 'access.client_purchases.view', 'access.client_purchases.hold', 'access.client_purchases.release', 'access.client_purchases.revoke', 'access.client_invitations.view', 'access.client_invitations.issue', 'access.client_invitations.revoke']);

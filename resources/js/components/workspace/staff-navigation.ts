@@ -85,6 +85,9 @@ function buildSections(
     canManageTeamAccess: boolean,
     url: string,
     canViewClientInvitations = false,
+    canViewSalesPipeline = false,
+    canViewSalesContacts = false,
+    canViewSalesProposals = false,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
         org ? `/work/${org}/${module}${view ? `?view=${view}` : ''}` : '/work';
@@ -270,41 +273,60 @@ function buildSections(
                 },
             ],
         },
-        {
-            name: t('Sales'),
-            icon: Handshake,
-            tone: 'sales' as const,
-            links: [
-                {
-                    key: 'crm',
-                    label: t('Sales pipeline'),
-                    href: work('sales'),
-                    icon: Kanban,
-                },
-                {
-                    key: 'contacts',
-                    label: t('Contacts'),
-                    href: work('sales', 'contacts'),
-                    icon: ContactRound,
-                },
-                {
-                    key: 'proposals',
-                    label: t('Proposals'),
-                    href: work('sales', 'proposals'),
-                    icon: FileText,
-                },
-                ...(canViewSalesOrders
-                    ? [
-                          {
-                              key: 'orders',
-                              label: t('Orders'),
-                              href: work('sales/orders'),
-                              icon: ShoppingCart,
-                          },
-                      ]
-                    : []),
-            ],
-        },
+        ...(canViewSalesPipeline ||
+        canViewSalesContacts ||
+        canViewSalesProposals ||
+        canViewSalesOrders
+            ? [
+                  {
+                      name: t('Sales'),
+                      icon: Handshake,
+                      tone: 'sales' as const,
+                      links: [
+                          ...(canViewSalesPipeline
+                              ? [
+                                    {
+                                        key: 'crm',
+                                        label: t('Sales pipeline'),
+                                        href: work('sales'),
+                                        icon: Kanban,
+                                    },
+                                ]
+                              : []),
+                          ...(canViewSalesContacts
+                              ? [
+                                    {
+                                        key: 'contacts',
+                                        label: t('Contacts'),
+                                        href: work('sales', 'contacts'),
+                                        icon: ContactRound,
+                                    },
+                                ]
+                              : []),
+                          ...(canViewSalesProposals
+                              ? [
+                                    {
+                                        key: 'proposals',
+                                        label: t('Proposals'),
+                                        href: work('sales', 'proposals'),
+                                        icon: FileText,
+                                    },
+                                ]
+                              : []),
+                          ...(canViewSalesOrders
+                              ? [
+                                    {
+                                        key: 'orders',
+                                        label: t('Orders'),
+                                        href: work('sales/orders'),
+                                        icon: ShoppingCart,
+                                    },
+                                ]
+                              : []),
+                      ],
+                  },
+              ]
+            : []),
         {
             name: t('Delivery'),
             icon: FolderKanban,
@@ -852,6 +874,9 @@ export function staffNavigation(
         workspace.navigation?.canManageTeamAccess ?? false,
         url,
         workspace.navigation?.canViewClientInvitations ?? false,
+        workspace.navigation?.canViewSalesPipeline ?? false,
+        workspace.navigation?.canViewSalesContacts ?? false,
+        workspace.navigation?.canViewSalesProposals ?? false,
     ).filter((section) => section.links.length > 0);
     if (!org)
         for (const section of sections)

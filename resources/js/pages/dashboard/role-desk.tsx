@@ -162,21 +162,21 @@ function shortcuts(slug: string): Shortcut[] {
             label: 'Sales pipeline',
             icon: Kanban,
             href: w('sales'),
-            permission: 'sales.manage',
+            permission: 'sales.pipeline.view',
         },
         {
             key: 'contacts',
             label: 'Contacts',
             icon: ContactRound,
             href: w('sales', 'contacts'),
-            permission: 'sales.manage',
+            permission: 'sales.contacts.view',
         },
         {
             key: 'proposals',
             label: 'Proposals',
             icon: FileText,
             href: w('sales', 'proposals'),
-            permission: 'sales.manage',
+            permission: 'sales.proposals.view',
         },
         {
             key: 'projects',
@@ -582,14 +582,14 @@ export function RoleDesk(panel: Panel) {
     );
     measure(
         'crm',
-        'sales.manage',
+        'sales.pipeline.view',
         'Open enquiries',
         pipeline.openLeads,
         w('sales'),
     );
     measure(
         'proposals',
-        'sales.manage',
+        'sales.proposals.view',
         'Pending decisions',
         pipeline.proposalsAwaitingDecision,
         w('sales', 'proposals'),

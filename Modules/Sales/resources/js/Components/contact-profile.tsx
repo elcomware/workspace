@@ -220,41 +220,45 @@ export function ProfilePanel({
                     </Details>
                 </dl>
             )}
-            {contact && accountView ? (
-                <div className="contact-related">
-                    <h3>
-                        <Layers3 />
-                        {t('Linked enquiries')} ({profile.contact_enquiry_count}
-                        )
-                    </h3>
-                    {profile.contact_enquiries.length ? (
-                        profile.contact_enquiries.map((item) => (
-                            <div className="contact-linked-row" key={item.id}>
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => openLead(item.id)}
+            {profile.canViewEnquiries &&
+                (contact && accountView ? (
+                    <div className="contact-related">
+                        <h3>
+                            <Layers3 />
+                            {t('Linked enquiries')} (
+                            {profile.contact_enquiry_count})
+                        </h3>
+                        {profile.contact_enquiries.length ? (
+                            profile.contact_enquiries.map((item) => (
+                                <div
+                                    className="contact-linked-row"
+                                    key={item.id}
                                 >
-                                    {item.title}
-                                    <ArrowUpRight />
-                                </Button>
-                            </div>
-                        ))
-                    ) : (
-                        <p className="contact-empty">
-                            {t('No linked enquiries')}
-                        </p>
-                    )}
-                </div>
-            ) : (
-                contact && (
-                    <Related
-                        rows={profile.contact_enquiries}
-                        count={profile.contact_enquiry_count}
-                        open={openLead}
-                    />
-                )
-            )}
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => openLead(item.id)}
+                                    >
+                                        {item.title}
+                                        <ArrowUpRight />
+                                    </Button>
+                                </div>
+                            ))
+                        ) : (
+                            <p className="contact-empty">
+                                {t('No linked enquiries')}
+                            </p>
+                        )}
+                    </div>
+                ) : (
+                    contact && (
+                        <Related
+                            rows={profile.contact_enquiries}
+                            count={profile.contact_enquiry_count}
+                            open={openLead}
+                        />
+                    )
+                ))}
             {!contact && profile.lead && (
                 <div className="contact-related">
                     <h3>
@@ -336,11 +340,13 @@ export function AccountProfile({
                     {t('People')}{' '}
                     <strong>{format.number(profile.people_count)}</strong>
                 </span>
-                <span>
-                    <Layers3 />
-                    {t('Enquiries')}{' '}
-                    <strong>{format.number(profile.enquiry_count)}</strong>
-                </span>
+                {profile.canViewEnquiries && (
+                    <span>
+                        <Layers3 />
+                        {t('Enquiries')}{' '}
+                        <strong>{format.number(profile.enquiry_count)}</strong>
+                    </span>
+                )}
             </div>
             <div className="contact-related">
                 <h3>
@@ -394,11 +400,13 @@ export function AccountProfile({
                     </small>
                 )}
             </div>
-            <Related
-                rows={profile.enquiries}
-                count={profile.enquiry_count}
-                open={openLead}
-            />
+            {profile.canViewEnquiries && (
+                <Related
+                    rows={profile.enquiries}
+                    count={profile.enquiry_count}
+                    open={openLead}
+                />
+            )}
         </Panel>
     );
 }

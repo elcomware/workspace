@@ -131,6 +131,15 @@ export type SalesProps = {
         email: string;
     };
     canManage: boolean;
+    salesAccess: {
+        pipeline: boolean;
+        contacts: boolean;
+        accounts: boolean;
+        proposals: boolean;
+        pipelineExport: boolean;
+        contactsExport: boolean;
+        proposalsExport: boolean;
+    };
     currentMemberId: number;
 };
 

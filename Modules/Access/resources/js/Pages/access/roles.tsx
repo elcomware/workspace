@@ -103,6 +103,10 @@ const stateLabels = {
 const resourceLabels: Record<string, string> = {
     'access.roles': 'Roles',
     'sales.orders': 'Orders',
+    'sales.contacts': 'Contacts',
+    'sales.accounts': 'Client accounts',
+    'sales.pipeline': 'Sales pipeline',
+    'sales.proposals': 'Proposals',
     'access.role_assignments': 'Role assignments',
     'access.individual_grants': 'Individual grants',
     'access.staff_accounts': 'Team accounts',
@@ -171,6 +175,10 @@ const operationCaptions: Record<string, string> = {
 const resourceIcons: Record<string, LucideIcon> = {
     'access.roles': ShieldCheck,
     'sales.orders': ShoppingBag,
+    'sales.contacts': UsersRound,
+    'sales.accounts': UsersRound,
+    'sales.pipeline': Layers3,
+    'sales.proposals': FileText,
     'access.role_assignments': Layers3,
     'access.individual_grants': KeyRound,
     'access.staff_accounts': UsersRound,
