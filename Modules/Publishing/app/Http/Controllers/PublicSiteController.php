@@ -3,6 +3,7 @@
 namespace Modules\Publishing\Http\Controllers;
 
 use App\Models\Organization;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Publishing\Models\ContentBlock;
@@ -13,6 +14,7 @@ use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\SiteLocale;
 use Modules\Publishing\Services\HierarchyGuard;
+use Modules\Publishing\Services\MenuTree;
 
 final class PublicSiteController
 {
@@ -78,27 +80,21 @@ final class PublicSiteController
             ->with(['site:id,name,hostname,contacts,social_links', 'locale:id,tag,direction'])
             ->firstOrFail();
 
+        $allowedLocales = SiteLocale::query()->where('organization_id', $organization->id)
+            ->where('site_id', $matchedRoute->site_id)->where('enabled', true)->pluck('locale_id')->all();
+
         $menus = Menu::query()
             ->where('organization_id', $organization->id)
             ->where('site_id', $matchedRoute->site_id)
             ->where('locale_id', $matchedRoute->locale_id)
-            ->with('items.route:id,path')
+            ->with(['items' => fn ($query) => $query->where('organization_id', $organization->id)->orderBy('id')->with(['route' => fn ($routes) => $routes->where('organization_id', $organization->id)
+                ->where('site_id', $matchedRoute->site_id)->whereIn('locale_id', $allowedLocales)
+                ->whereHas('versions', fn ($versions) => $versions->where('organization_id', $organization->id)->where('status', 'published'))
+                ->with('locale:id,tag')])])
             ->get(['id', 'placement'])
             ->mapWithKeys(fn (Menu $menu): array => [
-                $menu->placement => $menu->items->map(fn (MenuItem $item): array => [
-                    'id' => $item->id,
-                    'label' => $item->label,
-                    'href' => $item->external_url ?? ($item->route
-                        ? route('publishing.public.show', [
-                            'organization' => $organization->slug,
-                            'localeTag' => $enabledLocale->locale->tag,
-                            'path' => ltrim($item->route->path, '/'),
-                        ])
-                        : '#'),
-                    'external' => $item->external_url !== null,
-                ])->all(),
-            ])
-            ->all();
+                $menu->placement => $this->visibleMenuItems($menu->items, $organization->slug),
+            ])->all();
 
         return Inertia::render('publishing/public-page', [
             'organization' => $organization->only('name', 'slug'),
@@ -126,5 +122,40 @@ final class PublicSiteController
             ],
             'menus' => $menus,
         ]);
+    }
+
+    /**
+     * The generic public route uses a simple flat navigation presentation, but
+     * still follows the published tree's parent-first order and visibility.
+     *
+     * @param  Collection<int,MenuItem>  $items
+     * @return list<array{id:int,label:string,href:string,external:bool}>
+     */
+    private function visibleMenuItems(Collection $items, string $organizationSlug, ?int $parent = null, int $depth = 0): array
+    {
+        if ($depth > 2) {
+            return [];
+        }
+        $visible = [];
+        foreach ($items->whereStrict('parent_id', $parent) as $item) {
+            if ((bool) $item->getAttribute('hidden') || trim($item->label) === '') {
+                continue;
+            }
+            $href = $item->external_url;
+            if ($item->route_id !== null) {
+                $href = $item->route === null ? null : route('publishing.public.show', [
+                    'organization' => $organizationSlug,
+                    'localeTag' => $item->route->locale->tag,
+                    'path' => ltrim($item->route->path, '/'),
+                ], absolute: false);
+            }
+            if ($href === null || str_starts_with($href, 'page:') || ! MenuTree::validHref($href) || str_contains(rawurldecode($href), '/..') || preg_match('/[\x00-\x1f\x7f\\\\\s]/', rawurldecode($href)) === 1) {
+                continue;
+            }
+            $visible[] = ['id' => $item->id, 'label' => $item->label, 'href' => $href, 'external' => $item->external_url !== null];
+            $visible = [...$visible, ...$this->visibleMenuItems($items, $organizationSlug, $item->id, $depth + 1)];
+        }
+
+        return $visible;
     }
 }
