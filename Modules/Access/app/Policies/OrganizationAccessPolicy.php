@@ -38,6 +38,21 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'roles.manage');
     }
 
+    public function viewIndividualGrants(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.individual_grants.view');
+    }
+
+    public function createIndividualGrant(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.individual_grants.create');
+    }
+
+    public function revokeIndividualGrant(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.individual_grants.revoke');
+    }
+
     public function manageInvitations(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'invitations.manage');

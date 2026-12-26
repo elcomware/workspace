@@ -23,6 +23,13 @@ interface AccessControl
     public function effectivePermissionCodes(Membership $membership, ?int $unitId = null, ?int $teamId = null): array;
 
     /**
+     * Presentation-only projection of an already scoped current grant snapshot.
+     *
+     * @param  array<int, string>  $codes
+     */
+    public function allowsPermissionCodes(array $codes, string $permissionCode): bool;
+
+    /**
      * Transactional positive global permission witness for durable sensitive actions.
      * Lock a current verified actor and at least one qualifying permission grant.
      */
