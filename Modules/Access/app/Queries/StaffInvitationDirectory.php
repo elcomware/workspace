@@ -19,8 +19,10 @@ final class StaffInvitationDirectory
         $base = $base->join('roles as r', fn ($j) => $j->on('r.organization_id', 'i.organization_id')->on('r.id', 'i.role_id'))
             ->join('memberships as m', fn ($j) => $j->on('m.organization_id', 'i.organization_id')->on('m.id', 'i.invited_by'))
             ->join('users as u', 'u.id', '=', 'm.user_id')
-            ->select(['i.id', 'i.email', 'r.title as role', 'i.created_at', 'i.expires_at', 'i.scheduled_expires_at', 'i.accepted_at', 'i.revoked_at', 'u.name as inviter'])->selectRaw("{$stateSql} as state", [$now]);
-        $result = (clone $base)->when($search !== '', fn ($q) => $q->where(fn ($f) => $f->whereLike('i.email', '%'.$search.'%')->orWhereLike('r.title', '%'.$search.'%')))
+            ->leftJoin('units as unit', fn ($j) => $j->on('unit.organization_id', 'i.organization_id')->on('unit.id', 'i.unit_id'))
+            ->leftJoin('teams as team', fn ($j) => $j->on('team.organization_id', 'i.organization_id')->on('team.id', 'i.team_id'))
+            ->select(['i.id', 'i.email', 'r.title as role', 'unit.name as unit', 'team.name as team', 'i.created_at', 'i.expires_at', 'i.scheduled_expires_at', 'i.accepted_at', 'i.revoked_at', 'u.name as inviter'])->selectRaw("{$stateSql} as state", [$now]);
+        $result = (clone $base)->when($search !== '', fn ($q) => $q->where(fn ($f) => $f->whereLike('i.email', '%'.$search.'%')->orWhereLike('r.title', '%'.$search.'%')->orWhereLike('unit.name', '%'.$search.'%')->orWhereLike('team.name', '%'.$search.'%')))
             ->when($state !== 'all', fn ($q) => $q->whereRaw("({$stateSql}) = ?", [$now, $state]))->orderByDesc('i.id')->paginate(20, page: $page);
         $selected = $id === null ? $result->getCollection()->first() : (clone $base)->where('i.id', $id)->first();
         abort_if($id !== null && $selected === null, 404);
@@ -31,6 +33,6 @@ final class StaffInvitationDirectory
     /** @return array<string,mixed> */
     private function row(stdClass $row): array
     {
-        return ['id' => (int) $row->id, 'email' => $row->email, 'role' => $row->role, 'inviter' => $row->inviter, 'created' => Carbon::parse($row->created_at)->toIso8601String(), 'expires' => Carbon::parse($row->scheduled_expires_at ?? $row->expires_at)->toIso8601String(), 'accepted' => $row->accepted_at !== null ? Carbon::parse($row->accepted_at)->toIso8601String() : null, 'revoked' => $row->revoked_at !== null ? Carbon::parse($row->revoked_at)->toIso8601String() : null, 'state' => $row->state];
+        return ['id' => (int) $row->id, 'email' => $row->email, 'role' => $row->role, 'unit' => $row->unit, 'team' => $row->team, 'inviter' => $row->inviter, 'created' => Carbon::parse($row->created_at)->toIso8601String(), 'expires' => Carbon::parse($row->scheduled_expires_at ?? $row->expires_at)->toIso8601String(), 'accepted' => $row->accepted_at !== null ? Carbon::parse($row->accepted_at)->toIso8601String() : null, 'revoked' => $row->revoked_at !== null ? Carbon::parse($row->revoked_at)->toIso8601String() : null, 'state' => $row->state];
     }
 }

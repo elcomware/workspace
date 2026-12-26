@@ -88,6 +88,6 @@ final class RoleDirectory
             ->where('a.starts', '<=', now())->where(fn ($query) => $query->whereNull('a.ends')->orWhere('a.ends', '>', now()))
             ->where(fn (Builder $scope) => $scope->whereNull('a.team_id')->orWhereExists(fn (Builder $membership) => $membership->selectRaw('1')->from('team_members as tm')
                 ->whereColumn('tm.organization_id', 'a.organization_id')->whereColumn('tm.team_id', 'a.team_id')->whereColumn('tm.member_id', 'a.member_id')
-                ->where('tm.starts', '<=', now()->toDateString())->where(fn (Builder $window) => $window->whereNull('tm.ends')->orWhere('tm.ends', '>=', now()->toDateString()))));
+                ->where('tm.starts', '<', now()->addDay()->toDateString())->where(fn (Builder $window) => $window->whereNull('tm.ends')->orWhere('tm.ends', '>=', now()->toDateString()))));
     }
 }

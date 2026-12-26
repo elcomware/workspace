@@ -14,7 +14,7 @@ final readonly class InvitationAuthority
     public function __construct(private AccessContext $access, private RolePermissionAuthority $roles, private ResourcePermissionCatalog $catalog) {}
 
     /** An organisation-wide invitation cannot bypass the role assignment authority. */
-    public function permits(?Membership $actor, int $organizationId, int $roleId): bool
+    public function permits(?Membership $actor, int $organizationId, int $roleId, ?int $teamId = null): bool
     {
         if ($actor === null || $actor->status !== 'active' || $actor->organization_id !== $organizationId
             || ! User::query()->whereKey($actor->user_id)->whereNotNull('email_verified_at')->exists()) {
@@ -26,7 +26,7 @@ final readonly class InvitationAuthority
         }
         $codes = $this->access->effectivePermissionCodes($actor);
 
-        return $this->access->allowsPermissionCodes($codes, 'access.staff_invitations.create') && $this->roles->canAssign($role->code, $this->codes($role), $codes);
+        return ($teamId === null || $this->access->allowsPermissionCodes($codes, 'teams.manage')) && $this->access->allowsPermissionCodes($codes, 'access.staff_invitations.create') && $this->roles->canAssign($role->code, $this->codes($role), $codes);
     }
 
     /** Retain the current authority witness until the invitation write or acceptance commits. */

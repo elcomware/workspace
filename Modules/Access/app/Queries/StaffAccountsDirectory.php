@@ -29,7 +29,7 @@ final class StaffAccountsDirectory
             $detail['teams'] = DB::table('team_members as tm')->where('tm.organization_id', $org)->where('tm.member_id', $detail['id'])
                 ->join('teams as team', fn ($j) => $j->on('team.organization_id', 'tm.organization_id')->on('team.id', 'tm.team_id'))
                 ->leftJoin('units as unit', fn ($j) => $j->on('unit.organization_id', 'team.organization_id')->on('unit.id', 'team.unit_id'))
-                ->whereDate('tm.starts', '<=', now()->toDateString())->where(fn ($q) => $q->whereNull('tm.ends')->orWhereDate('tm.ends', '>=', now()->toDateString()))
+                ->where('tm.starts', '<', now()->addDay()->toDateString())->where(fn ($q) => $q->whereNull('tm.ends')->orWhere('tm.ends', '>=', now()->toDateString()))
                 ->orderBy('team.name')->orderBy('tm.id')->limit(20)->get(['tm.id', 'team.name', 'unit.name as unit'])->all();
             $detail['roleAssignments'] = $canRoles ? $this->roles($org, $detail['id']) : null;
             $detail['individualGrants'] = $canGrants ? $this->grants($org, $detail['id']) : null;

@@ -26,7 +26,7 @@ final readonly class RoleAssignmentDirectory
             ->leftJoin('units as unit', fn ($j) => $j->on('unit.organization_id', 'a.organization_id')->on('unit.id', 'a.unit_id'))
             ->leftJoin('teams as team', fn ($j) => $j->on('team.organization_id', 'a.organization_id')->on('team.id', 'a.team_id'))
             ->select(['a.id', 'a.member_id', 'a.role_id', 'a.unit_id', 'a.team_id', 'a.starts', 'a.ends', 'm.status as member_status', 'u.name as member', 'r.title as role', 'r.code as role_code', 'unit.name as unit', 'team.name as team'])
-            ->selectRaw('exists (select 1 from team_members tm where tm.organization_id = a.organization_id and tm.team_id = a.team_id and tm.member_id = a.member_id and tm.starts <= ? and (tm.ends is null or tm.ends >= ?)) as current_team', [now()->toDateString(), now()->toDateString()]);
+            ->selectRaw('exists (select 1 from team_members tm where tm.organization_id = a.organization_id and tm.team_id = a.team_id and tm.member_id = a.member_id and tm.starts < ? and (tm.ends is null or tm.ends >= ?)) as current_team', [now()->addDay()->toDateString(), now()->toDateString()]);
         $query = (clone $base)->when($search !== '', fn ($q) => $q->where(fn ($filter) => $filter->whereLike('u.name', '%'.$search.'%')->orWhereLike('r.title', '%'.$search.'%')->orWhereLike('unit.name', '%'.$search.'%')->orWhereLike('team.name', '%'.$search.'%')))
             ->when($role !== null, fn ($q) => $q->where('a.role_id', $role))
             ->when($scope !== 'all', fn (Builder $q) => match ($scope) {
