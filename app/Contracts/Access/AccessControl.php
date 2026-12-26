@@ -30,6 +30,12 @@ interface AccessControl
     public function allowsPermissionCodes(array $codes, string $permissionCode): bool;
 
     /**
+     * @param  array<int, string>  $codes
+     * @return list<string> Exact registered operations, with scoped aliases resolved for presentation.
+     */
+    public function resourceCapabilities(array $codes): array;
+
+    /**
      * Transactional positive global permission witness for durable sensitive actions.
      * Lock a current verified actor and at least one qualifying permission grant.
      */

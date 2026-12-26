@@ -7,6 +7,7 @@ use App\Contracts\Catalogue\PurchasableOffers;
 use App\Contracts\Catalogue\PurchaseSnapshot;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Access\RequestPermissionSnapshot;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,17 +21,27 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class OrdersController
 {
-    public function __construct(private readonly AccessControl $access) {}
+    public function __construct(private readonly AccessControl $access, private readonly RequestPermissionSnapshot $permissions) {}
 
     public function index(Request $request, Organization $organization, OrderRegister $register): Response
     {
-        $this->actor($request, $organization);
+        $actor = $this->actor($request, $organization);
+        $codes = $this->permissions->codes($request, $organization, $actor);
+        $operations = [];
+        foreach (['create', 'confirm', 'accept', 'cancel', 'export'] as $operation) {
+            $operations[$operation] = $this->access->allowsPermissionCodes($codes, 'sales.orders.'.$operation);
+        }
         $request->validate(['open' => ['nullable', 'integer', 'min:1']]);
 
+        $data = $register->forOrganization($organization, $request->filled('open') ? $request->integer('open') : null);
+        if ($data['selected'] !== null && ! $this->access->allowsPermissionCodes($codes, 'sales.manage')) {
+            $data['selected']['source_request'] = null;
+        }
         $response = Inertia::render('sales/orders', [
             'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
             'today' => now()->toDateString(),
-            ...$register->forOrganization($organization, $request->filled('open') ? $request->integer('open') : null),
+            'orderOperations' => $operations,
+            ...$data,
         ])->toResponse($request);
         $response->headers->set('Cache-Control', 'private, no-store');
 
@@ -39,7 +50,7 @@ final class OrdersController
 
     public function options(Request $request, Organization $organization, PurchasableOffers $offers): JsonResponse
     {
-        $this->actor($request, $organization);
+        $this->actor($request, $organization, 'create');
         $request->validate(['account_search' => ['nullable', 'string', 'max:100'], 'offer_search' => ['nullable', 'string', 'max:100']]);
         $query = Account::query()->where('organization_id', $organization->id)->where('status', 'active');
         if ($request->filled('account_search')) {
@@ -57,7 +68,7 @@ final class OrdersController
 
     public function store(Request $request, Organization $organization, RequestOrder $action): RedirectResponse
     {
-        $actor = $this->actor($request, $organization);
+        $actor = $this->actor($request, $organization, 'create');
         $request->validate([
             'account_id' => ['required', 'integer', 'min:1'], 'offer_code' => ['required', 'string', 'max:80'],
             'currency' => ['required', 'string', 'regex:/^[A-Z]{3}$/D'], 'policy_id' => ['required', 'integer', 'min:1'], 'request_id' => ['required', 'uuid:4'],
@@ -70,7 +81,7 @@ final class OrdersController
 
     public function confirm(Request $request, Organization $organization, SalesOrder $order, ReviewOrder $action): RedirectResponse
     {
-        $actor = $this->actor($request, $organization);
+        $actor = $this->actor($request, $organization, 'confirm');
         $request->validate(['revision' => ['required', 'integer', 'min:1']]);
         $action->confirm($organization, $actor, $order, $request->integer('revision'));
 
@@ -79,7 +90,7 @@ final class OrdersController
 
     public function accept(Request $request, Organization $organization, SalesOrder $order, ReviewOrder $action): RedirectResponse
     {
-        $actor = $this->actor($request, $organization);
+        $actor = $this->actor($request, $organization, 'accept');
         $request->validate(['revision' => ['required', 'integer', 'min:1'], 'buyer_accepted_on' => ['required', 'date_format:Y-m-d'], 'acceptance_reference' => ['required', 'string', 'max:160']]);
         $action->accept($organization, $actor, $order, $request->integer('revision'), $request->string('buyer_accepted_on')->toString(), $request->string('acceptance_reference')->toString());
 
@@ -88,18 +99,19 @@ final class OrdersController
 
     public function cancel(Request $request, Organization $organization, SalesOrder $order, ReviewOrder $action): RedirectResponse
     {
-        $actor = $this->actor($request, $organization);
+        $actor = $this->actor($request, $organization, 'cancel');
         $request->validate(['revision' => ['required', 'integer', 'min:1'], 'reason' => ['required', 'string', 'max:500']]);
         $action->cancel($organization, $actor, $order, $request->integer('revision'), $request->string('reason')->toString());
 
         return back();
     }
 
-    private function actor(Request $request, Organization $organization): Membership
+    private function actor(Request $request, Organization $organization, string $operation = 'view'): Membership
     {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'sales.manage'), 403);
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
+        $codes = $this->permissions->codes($request, $organization, $actor);
+        abort_unless($this->access->allowsPermissionCodes($codes, 'sales.orders.view') && ($operation === 'view' || $this->access->allowsPermissionCodes($codes, 'sales.orders.'.$operation)), 403);
 
         return $actor;
     }

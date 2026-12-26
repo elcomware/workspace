@@ -75,7 +75,7 @@ final class FixedRequestOrderSource
     /**
      * @return array{snapshot:array<string,mixed>,order:array{state:string,order_id:int|null,reference:string|null}|null}|null
      */
-    public function selected(Organization $organization, int $enquiryId, bool $canManage, string $stage): ?array
+    public function selected(Organization $organization, int $enquiryId, bool $canViewOrder, bool $canRequestOrder, string $stage): ?array
     {
         $row = DB::table('enquiry_fixed_requests as f')
             ->leftJoin('sales_order_enquiry_sources as s', fn ($join) => $join->on('s.organization_id', 'f.organization_id')->on('s.enquiry_id', 'f.enquiry_id'))
@@ -87,10 +87,10 @@ final class FixedRequestOrderSource
             return null;
         }
         $order = null;
-        if ($canManage) {
+        if ($canViewOrder) {
             if ($row->order_id !== null) {
                 $order = ['state' => 'linked', 'order_id' => (int) $row->order_id, 'reference' => (string) $row->reference];
-            } else {
+            } elseif ($canRequestOrder) {
                 $state = 'stale';
                 if (! in_array($stage, ['New', 'Discovery', 'Proposal'], true)) {
                     $state = 'closed';

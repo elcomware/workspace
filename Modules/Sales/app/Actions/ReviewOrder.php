@@ -53,7 +53,14 @@ final class ReviewOrder
         abort_unless($order->organization_id === $organization->id, 404);
 
         return DB::transaction(function () use ($organization, $actor, $order, $revision, $target, $data): SalesOrder {
-            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.manage');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.orders.view');
+            $permission = match ($target) {
+                'confirmed' => 'sales.orders.confirm',
+                'accepted' => 'sales.orders.accept',
+                'cancelled' => 'sales.orders.cancel',
+                default => throw new \LogicException('Unknown order transition.'),
+            };
+            $actor = $this->access->lockGlobalPermission($organization, $actor, $permission);
             $locked = SalesOrder::query()->where('organization_id', $organization->id)->lockForUpdate()->findOrFail($order->id);
             if ($locked->origin !== 'fixed_request') {
                 throw ValidationException::withMessages(['revision' => __('Order changed. Review the latest version.')]);
@@ -72,7 +79,6 @@ final class ReviewOrder
                 'confirmed' => $locked->status === 'requested',
                 'accepted' => $locked->status === 'confirmed',
                 'cancelled' => in_array($locked->status, ['requested', 'confirmed'], true),
-                default => false,
             };
             if (! $permitted || $locked->revision !== $revision) {
                 throw ValidationException::withMessages(['revision' => __('Order changed. Review the latest version.')]);
