@@ -1,0 +1,280 @@
+.access-role-desk {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+}
+.access-role-title-label {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+.access-role-title-label svg {
+    color: var(--accent);
+}
+.access-role-grid {
+    display: grid;
+    grid-template-columns: minmax(12rem, 0.8fr) minmax(0, 2.4fr) minmax(
+            15rem,
+            1fr
+        );
+    gap: 0.75rem;
+    align-items: start;
+}
+.access-role-grid > * {
+    min-width: 0;
+}
+.access-role-search {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.45rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: var(--field);
+    box-shadow: var(--cut-frame);
+    min-width: 0;
+}
+.access-role-search input {
+    border: 0;
+    background: transparent;
+    min-width: 0;
+    width: 100%;
+    color: var(--ink);
+    font: inherit;
+}
+.access-role-items,
+.access-role-members,
+.access-role-legacy {
+    display: grid;
+    gap: 0.35rem;
+    margin-top: 0.6rem;
+}
+.access-role-item,
+.access-role-legacy button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: var(--field);
+    padding: 0.45rem;
+    color: var(--ink);
+    text-align: start;
+    box-shadow: var(--cut-frame);
+    min-width: 0;
+}
+.access-role-item[aria-pressed='true'],
+.access-role-legacy .is-selected,
+.access-role-cell.is-selected {
+    background: color-mix(in srgb, var(--elcomware-gold) 18%, var(--field));
+}
+.access-role-item > span:nth-child(2),
+.access-role-legacy button > span {
+    min-width: 0;
+    flex: 1;
+    display: grid;
+    gap: 0.15rem;
+}
+.access-role-item strong,
+.access-role-legacy code,
+.access-role-members strong {
+    overflow-wrap: anywhere;
+}
+.access-role-item small,
+.access-role-legacy small,
+.access-role-members small,
+.access-role-note {
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+.access-role-symbol {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--r-sm);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--field));
+}
+.access-role-pager {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.55rem;
+    font-size: var(--fs-sm);
+}
+.access-role-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+}
+.access-role-toolbar .access-role-search {
+    flex: 1;
+    min-width: 10rem;
+}
+.access-role-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.7rem;
+    margin: 0.55rem 0;
+    font-size: var(--fs-xs);
+    color: var(--quiet);
+}
+.access-role-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+}
+.access-role-matrix-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+}
+.access-role-matrix-table {
+    border-collapse: collapse;
+    min-width: 35rem;
+    width: 100%;
+    font-size: var(--fs-sm);
+}
+.access-role-matrix-table thead th {
+    padding: 0.35rem 0.25rem;
+    background: var(--field);
+    border-bottom: 1px solid var(--rule);
+    text-align: center;
+    white-space: nowrap;
+}
+.access-role-matrix-table thead th:first-child,
+.access-role-matrix-table th[scope='row'] {
+    text-align: start;
+}
+.access-role-matrix-table th[scope='row'],
+.access-role-matrix-table td {
+    border-bottom: 1px solid var(--rule);
+    border-inline-end: 1px solid var(--rule);
+    padding: 0.28rem;
+}
+.access-role-matrix-table td {
+    text-align: center;
+}
+.access-role-matrix-table th[scope='row'] button {
+    display: grid;
+    text-align: start;
+    gap: 0.15rem;
+    color: var(--ink);
+    padding: 0.25rem;
+    background: transparent;
+    border: 0;
+}
+.access-role-matrix-table code,
+.access-role-inspector code {
+    font-size: var(--fs-xs);
+    overflow-wrap: anywhere;
+}
+.access-role-domain th {
+    text-align: start;
+    background: color-mix(in srgb, var(--accent) 9%, var(--field));
+    padding: 0.4rem;
+    box-shadow: var(--cut-top);
+}
+.access-role-domain svg {
+    display: inline;
+    margin-inline-end: 0.35rem;
+    color: var(--accent);
+    vertical-align: middle;
+}
+.access-role-cell {
+    display: inline-grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border: 1px solid transparent;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--ink);
+}
+.access-role-cell.is-selected {
+    border-color: var(--accent);
+}
+.role-granted {
+    color: var(--success);
+}
+.role-inherited,
+.role-disabled {
+    color: var(--quiet);
+}
+.role-disabled {
+    opacity: 0.5;
+}
+.access-role-legacy-heading {
+    margin: 0.6rem 0 0.25rem;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+}
+.access-role-inspector-body {
+    display: grid;
+    gap: 0.55rem;
+    padding-top: 0.55rem;
+}
+.access-role-selected-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.access-role-selected-heading > div {
+    min-width: 0;
+    display: grid;
+    gap: 0.2rem;
+}
+.access-role-members > div {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-bottom: 1px solid var(--rule);
+    padding: 0.35rem 0;
+}
+.access-role-members > div span {
+    display: grid;
+    gap: 0.15rem;
+}
+.access-role-note {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.access-role-empty {
+    color: var(--quiet);
+    padding: 0.65rem 0;
+}
+.access-role-mobile-picker {
+    display: none;
+}
+@media (max-width: 1240px) {
+    .access-role-grid {
+        grid-template-columns: minmax(11rem, 0.75fr) minmax(0, 2fr);
+    }
+    .access-role-inspector {
+        grid-column: 1/-1;
+    }
+}
+@media (max-width: 760px) {
+    .access-role-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .access-role-inspector {
+        grid-column: auto;
+    }
+    .access-role-toolbar {
+        align-items: stretch;
+    }
+    .access-role-mobile-picker {
+        display: block;
+        margin-top: 0.5rem;
+    }
+    .access-role-items {
+        display: none;
+    }
+}
