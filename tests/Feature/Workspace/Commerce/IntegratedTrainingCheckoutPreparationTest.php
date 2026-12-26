@@ -22,6 +22,7 @@ use App\Contracts\Sales\TrainingOrderReservation;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,7 @@ use Modules\Learning\Actions\OpenLearningOffering;
 use Modules\Learning\Actions\PublishCurriculumRelease;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
+use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Services\LearnerAccess;
 use Modules\Learning\Services\PaidLearningSeats;
@@ -138,7 +140,17 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
         $this->trainingCapture(false, true);
     }
 
-    private function trainingCapture(bool $late, bool $self = false): void
+    public function test_named_participant_claim_after_ten_days_keeps_the_original_paid_access_window(): void
+    {
+        $this->trainingCapture(false, false, 10);
+    }
+
+    public function test_named_participant_claim_after_the_access_window_requires_allocation_review(): void
+    {
+        $this->trainingCapture(false, false, 31);
+    }
+
+    private function trainingCapture(bool $late, bool $self = false, ?int $claimDelayDays = null): void
     {
         [$org, $buyer, $participant, $seat, $context, $reserved, , $offering] = $this->trainingPreparation($self);
         $order = $seat->order;
@@ -221,14 +233,34 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
                 }
             }
         }
+        $settlement = app(OrderSettlementAuthority::class)->find($org->id, $order->orderId);
+        if ($settlement === null) {
+            throw new RuntimeException('Independent settlement missing.');
+        }
+        $verifiedAt = CarbonImmutable::parse($settlement->verifiedFullAt);
+        if ($claimDelayDays !== null) {
+            $this->travelTo($verifiedAt->addDays($claimDelayDays));
+        }
         $seats = app(PaidLearningSeats::class);
         expect($seats->claim($buyer, $seat->seatReference, $token))->toBeNull();
         $result = $seats->claim($participant, $seat->seatReference, $token);
-        expect($result['state'] ?? null)->toBe($late ? 'review_required' : 'claimed')
-            ->and(DB::table('learning_grants')->count())->toBe($late ? 0 : 1)
+        $missed = $late || ($claimDelayDays !== null && $claimDelayDays >= 30);
+        expect($result['state'] ?? null)->toBe($missed ? 'review_required' : 'claimed')
+            ->and(DB::table('learning_grants')->count())->toBe($missed ? 0 : 1)
             ->and(DB::table('provider_capture_postings')->count())->toBe(1);
-        if (! $late) {
+        if (! $missed) {
             expect($seats->claim($participant, $seat->seatReference, $token)['grantId'])->toBe($result['grantId']);
+            $grant = LearningGrant::query()->whereKey($result['grantId'])->sole();
+            expect($grant->starts_at->equalTo($verifiedAt))->toBeTrue()
+                ->and($grant->ends_at?->equalTo($verifiedAt->addDays(30)))->toBeTrue()
+                ->and(app(LearnerAccess::class)->active($participant, $grant->id))->not->toBeNull();
+            if ($claimDelayDays !== null) {
+                $this->travelTo($verifiedAt->addDays(30));
+                expect(app(LearnerAccess::class)->active($participant, $grant->id))->toBeNull();
+            }
+        } elseif ($claimDelayDays !== null) {
+            expect(DB::table('learning_paid_seats')->where('reference', $seat->seatReference)->value('state'))->toBe('review_required')
+                ->and(app(OrderSettlementAuthority::class)->find($org->id, $order->orderId)?->verifiedAmount)->toBe($order->total);
         }
     }
 
