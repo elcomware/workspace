@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
 import { Combobox } from '@/components/design-system/Controls';
+import { TabList } from '@/components/design-system/TabList';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { PersonAvatar } from '@/components/design-system/PersonAvatar';
 import { useFormat } from '@/lib/format';
@@ -22,6 +23,19 @@ import '@styles/design-system/access-register.css';
 
 type Source = 'projects' | 'purchases' | 'learning';
 type Filter = 'all' | Source;
+type Detail = 'account' | 'projects';
+type ProjectAccess = {
+    rows: {
+        id: number;
+        name: string | null;
+        state: 'available' | 'revoked' | 'expired' | 'unavailable';
+        canApprove: boolean;
+        expiresAt: string | null;
+    }[];
+    total: number;
+    page: number;
+    perPage: number;
+};
 type Row = {
     id: number;
     name: string;
@@ -68,9 +82,15 @@ const sources = [
 export default function ClientAccounts({
     organization,
     register,
+    detail,
+    canViewProjects,
+    projectAccess,
 }: {
     organization: { slug: string; name: string };
     register: Register;
+    detail: Detail;
+    canViewProjects: boolean;
+    projectAccess: ProjectAccess | null;
 }) {
     const { t } = useT(),
         format = useFormat();
@@ -83,6 +103,8 @@ export default function ClientAccounts({
             source: Filter;
             page: number;
             client: number | null;
+            detail: Detail;
+            detail_page: number;
         }>,
     ) {
         router.get(
@@ -91,6 +113,7 @@ export default function ClientAccounts({
                 search: register.search,
                 source: register.source,
                 page: register.page,
+                detail: 'account',
                 ...query,
             },
             { preserveState: true, preserveScroll: true, replace: true },
@@ -320,39 +343,196 @@ export default function ClientAccounts({
                                 </span>
                             }
                         >
-                            <dl>
-                                <dt>
-                                    <Mail size={14} />
-                                    {t('Email')}
-                                </dt>
-                                <dd>{selected.email}</dd>
-                                <dt>
-                                    <ShieldCheck size={14} />
-                                    {t('Email verification')}
-                                </dt>
-                                <dd>
-                                    {t(
-                                        selected.emailVerified
-                                            ? 'Verified'
-                                            : 'Not verified',
-                                    )}
-                                </dd>
-                            </dl>
-                            <Panel title={t('Client relationships')}>
-                                <div className="access-client-records">
-                                    {sources.map((source) => (
-                                        <div key={source.id}>
-                                            <source.icon size={19} />
-                                            <span>{t(source.record)}</span>
-                                            <strong>
-                                                {format.number(
-                                                    selected[source.id],
-                                                )}
-                                            </strong>
+                            <TabList<Detail>
+                                id="client-account-inspector"
+                                className="access-role-inspector-tabs access-staff-inspector-tabs"
+                                label={t('Account details')}
+                                attached
+                                items={[
+                                    {
+                                        id: 'account',
+                                        label: t('Account'),
+                                        icon: UsersRound,
+                                    },
+                                    ...(canViewProjects
+                                        ? [
+                                              {
+                                                  id: 'projects' as const,
+                                                  label: t('Projects'),
+                                                  icon: FolderKanban,
+                                              },
+                                          ]
+                                        : []),
+                                ]}
+                                value={detail}
+                                onChange={(next) =>
+                                    visit({
+                                        client: selected.id,
+                                        detail: next,
+                                        detail_page: 1,
+                                    })
+                                }
+                            />
+                            {detail === 'projects' && projectAccess ? (
+                                <div className="access-role-inspector-body">
+                                    <Panel title={t('Project access records')}>
+                                        <div className="access-role-members">
+                                            {projectAccess.rows.map(
+                                                (project) => (
+                                                    <div key={project.id}>
+                                                        <FolderKanban
+                                                            size={18}
+                                                        />
+                                                        <span>
+                                                            <strong>
+                                                                {project.name ??
+                                                                    t(
+                                                                        'Project not available',
+                                                                    )}
+                                                            </strong>
+                                                            <small>
+                                                                {t(
+                                                                    {
+                                                                        available:
+                                                                            'Access available',
+                                                                        revoked:
+                                                                            'Access revoked',
+                                                                        expired:
+                                                                            'Access expired',
+                                                                        unavailable:
+                                                                            'Access unavailable',
+                                                                    }[
+                                                                        project
+                                                                            .state
+                                                                    ],
+                                                                )}
+                                                            </small>
+                                                            {project.expiresAt && (
+                                                                <small>
+                                                                    {t(
+                                                                        'Expires',
+                                                                    )}
+                                                                    :{' '}
+                                                                    {format.date(
+                                                                        project.expiresAt,
+                                                                    )}
+                                                                </small>
+                                                            )}
+                                                            {project.canApprove && (
+                                                                <small>
+                                                                    {t(
+                                                                        'Can approve',
+                                                                    )}
+                                                                </small>
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                ),
+                                            )}
+                                            {!projectAccess.rows.length && (
+                                                <p className="access-role-note">
+                                                    {t(
+                                                        'No project access records',
+                                                    )}
+                                                </p>
+                                            )}
                                         </div>
-                                    ))}
+                                        <div className="access-role-pager">
+                                            <Button
+                                                size="sm"
+                                                disabled={
+                                                    projectAccess.page <= 1
+                                                }
+                                                aria-label={t('Previous page')}
+                                                onClick={() =>
+                                                    visit({
+                                                        client: selected.id,
+                                                        detail: 'projects',
+                                                        detail_page:
+                                                            projectAccess.page -
+                                                            1,
+                                                    })
+                                                }
+                                            >
+                                                <ChevronLeft size={16} />
+                                            </Button>
+                                            <span>
+                                                {format.number(
+                                                    projectAccess.page,
+                                                )}{' '}
+                                                /{' '}
+                                                {format.number(
+                                                    Math.max(
+                                                        1,
+                                                        Math.ceil(
+                                                            projectAccess.total /
+                                                                projectAccess.perPage,
+                                                        ),
+                                                    ),
+                                                )}
+                                            </span>
+                                            <Button
+                                                size="sm"
+                                                disabled={
+                                                    projectAccess.page *
+                                                        projectAccess.perPage >=
+                                                    projectAccess.total
+                                                }
+                                                aria-label={t('Next page')}
+                                                onClick={() =>
+                                                    visit({
+                                                        client: selected.id,
+                                                        detail: 'projects',
+                                                        detail_page:
+                                                            projectAccess.page +
+                                                            1,
+                                                    })
+                                                }
+                                            >
+                                                <ChevronRight size={16} />
+                                            </Button>
+                                        </div>
+                                    </Panel>
                                 </div>
-                            </Panel>
+                            ) : (
+                                <>
+                                    <dl>
+                                        <dt>
+                                            <Mail size={14} />
+                                            {t('Email')}
+                                        </dt>
+                                        <dd>{selected.email}</dd>
+                                        <dt>
+                                            <ShieldCheck size={14} />
+                                            {t('Email verification')}
+                                        </dt>
+                                        <dd>
+                                            {t(
+                                                selected.emailVerified
+                                                    ? 'Verified'
+                                                    : 'Not verified',
+                                            )}
+                                        </dd>
+                                    </dl>
+                                    <Panel title={t('Client relationships')}>
+                                        <div className="access-client-records">
+                                            {sources.map((source) => (
+                                                <div key={source.id}>
+                                                    <source.icon size={19} />
+                                                    <span>
+                                                        {t(source.record)}
+                                                    </span>
+                                                    <strong>
+                                                        {format.number(
+                                                            selected[source.id],
+                                                        )}
+                                                    </strong>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </Panel>
+                                </>
+                            )}
                         </Panel>
                     )}
                 </div>
