@@ -7,15 +7,15 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Modules\Sales\Models\Account;
 
-it('lets a sales manager repair an unused legacy client code without rewriting the client number', function () {
+it('lets a sales manager repair an missing unused client code without rewriting the client number', function () {
     $owner = User::factory()->create();
     $dir = app(OrganizationProvisioning::class);
     $org = $dir->bootstrap($owner, 'Numbering QA', 'numbering-qa');
-    $account = Account::create(['organization_id' => $org->id, 'name' => 'Synthetic legacy client', 'kind' => 'client', 'status' => 'active']);
+    $account = Account::create(['organization_id' => $org->id, 'name' => 'Synthetic unassigned client code', 'kind' => 'client', 'status' => 'active']);
     $number = $account->client_number;
     DB::table('accounts')->where('id', $account->id)->update(['short_code' => null]);
     $base = '/work/numbering-qa/sales';
-    $this->actingAs($owner)->getJson($base.'/account-short-codes?search=legacy')->assertOk()->assertJsonPath('accounts.0.id', $account->id)->assertJsonPath('accounts.0.locked', false);
+    $this->actingAs($owner)->getJson($base.'/account-short-codes?search=unassigned')->assertOk()->assertJsonPath('accounts.0.id', $account->id)->assertJsonPath('accounts.0.locked', false);
     $this->patchJson($base.'/accounts/'.$account->id.'/short-code', ['short_code' => ' abc '])->assertOk()->assertJsonPath('short_code', 'ABC');
     expect($account->refresh()->client_number)->toBe($number)->and($account->short_code)->toBe('ABC');
     $this->patchJson($base.'/accounts/'.$account->id.'/short-code', ['short_code' => 'AB1'])->assertUnprocessable();

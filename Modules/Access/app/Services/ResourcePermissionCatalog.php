@@ -23,6 +23,7 @@ final class ResourcePermissionCatalog
         'access.client_security' => ['view', 'request_reset'],
         'access.client_projects' => ['view', 'revoke'],
         'access.client_learning' => ['view', 'suspend', 'resume', 'revoke'],
+        'access.client_purchase_claims' => ['issue', 'revoke', 'revoke_binding'],
         'access.client_purchases' => ['view', 'hold', 'release', 'revoke'],
         'access.client_invitations' => ['view', 'issue', 'revoke'],
         'access.staff_security' => ['view', 'request_reset'],
@@ -37,6 +38,10 @@ final class ResourcePermissionCatalog
     public function definitions(): array
     {
         return [
+            'access.client_purchase_claims.issue' => 'Prepare and replace a verified buyer claim',
+            'access.client_purchase_claims.revoke' => 'Revoke a pending buyer claim',
+            'access.client_purchase_claims.revoke_binding' => 'Revoke a verified buyer binding',
+            'access.client_purchase_claims.*' => 'All registered buyer claim operations',
             'sales.pipeline.draft' => 'Draft sales outreach in Document Studio',
             'sales.proposals.create' => 'Create sales proposals',
             'sales.proposals.update' => 'Create revisions of existing sales proposals',

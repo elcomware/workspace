@@ -153,7 +153,7 @@ final class HubSpotConnections
     private function canPreview(Organization $organization, User $user): bool
     {
         return $this->access->hasPermission($user, $organization, 'integrations.manage')
-            && $this->access->hasPermission($user, $organization, 'sales.manage');
+            && $this->access->hasPermission($user, $organization, 'sales.accounts.view');
     }
 
     private function currentManager(Organization $organization, int $userId): ?Membership

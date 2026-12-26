@@ -337,7 +337,7 @@ it('captures a public brief with answers, converts idempotently, tracks stage hi
         );
 });
 
-it('enforces cross-organisation isolation and sales.manage RBAC', function () {
+it('enforces cross-organisation isolation and Sales resource RBAC', function () {
     $founderA = User::factory()->create();
     $founderB = User::factory()->create();
     $memberA = User::factory()->create();
@@ -363,7 +363,7 @@ it('enforces cross-organisation isolation and sales.manage RBAC', function () {
         ->get("/work/{$orgA->slug}/sales")
         ->assertNotFound();
 
-    // Member without sales.manage cannot create accounts
+    // Member without account creation authority cannot create accounts
     $this->actingAs($memberA)
         ->post("/work/{$orgA->slug}/sales/accounts", [
             'name' => 'Blocked Account',

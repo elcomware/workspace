@@ -24,6 +24,7 @@ const labels: Record<string, string> = {
     release: 'Release',
     issue: 'Invite',
     revoke: 'Revoke',
+    revoke_binding: 'Revoke binding',
     manage: 'Manage',
     '*': '*',
 };
