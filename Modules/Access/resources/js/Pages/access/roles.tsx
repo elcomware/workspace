@@ -1019,6 +1019,19 @@ export default function Roles({
                                         ')'
                                     }
                                 >
+                                    <Button
+                                        size="sm"
+                                        onClick={() =>
+                                            router.get(
+                                                '/work/' +
+                                                    organization.slug +
+                                                    '/access/role-assignments',
+                                                { role: role.id },
+                                            )
+                                        }
+                                    >
+                                        {t('View role assignments')}
+                                    </Button>
                                     <div className="access-role-members">
                                         {role.memberAssignments.map(
                                             (member) => (

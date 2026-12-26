@@ -68,6 +68,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::put('/roles/{role}/canonical-permissions', [RoleController::class, 'updateCanonicalPermissions'])->whereNumber('role')->name('roles.canonical-permissions.update');
             Route::put('/roles/{role}/permissions', [RoleController::class, 'syncPermissions'])->whereNumber('role')->name('roles.permissions.sync');
 
+            Route::get('/role-assignments/choices', [RoleController::class, 'assignmentChoices'])->middleware('throttle:60,1')->name('assignments.choices');
+            Route::get('/role-assignments', [RoleController::class, 'assignments'])->name('assignments.index');
             Route::post('/role-assignments', [RoleController::class, 'assign'])->name('assignments.store');
             Route::delete('/role-assignments/{assignment}', [RoleController::class, 'revoke'])->whereNumber('assignment')->name('assignments.destroy');
 

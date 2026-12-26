@@ -167,3 +167,18 @@ await test('My Work personal destinations are separate from oversight and preser
         '/work/qa/strategy/contributions?view=all',
     );
 });
+
+await test('role assignment navigation is independent from role definitions and individual grants', () => {
+    const keys = (model) =>
+        model.sections.flatMap((section) =>
+            section.links.map((link) => link.key),
+        );
+    assert.ok(!keys(make(context)).includes('access-role-assignments'));
+    const model = make({
+        ...context,
+        navigation: { ...context.navigation, canViewRoleAssignments: true },
+    });
+    assert.ok(keys(model).includes('access-role-assignments'));
+    assert.ok(!keys(model).includes('access-roles'));
+    assert.ok(!keys(model).includes('access-individual-grants'));
+});
