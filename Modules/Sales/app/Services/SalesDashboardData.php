@@ -63,41 +63,49 @@ final class SalesDashboardData
         return 'Discovery';
     }
 
-    /** @return array<string, mixed> */
-    public function forOrganization(Organization $organization, Membership $membership): array
+    /**
+     * @param  list<string>|null  $permissions
+     * @return array<string, mixed>
+     */
+    public function forOrganization(Organization $organization, Membership $membership, ?array $permissions = null): array
     {
         $orgId = $organization->id;
-        $pipeline = $this->ensurePipeline->handle($organization);
-        $stages = PipelineStage::query()
+        $permissions ??= $this->access->effectivePermissionCodes($membership);
+        $canPipeline = $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.view');
+        $canContacts = $this->access->allowsPermissionCodes($permissions, 'sales.contacts.view');
+        $canAccounts = $this->access->allowsPermissionCodes($permissions, 'sales.accounts.view');
+        $canProposals = $this->access->allowsPermissionCodes($permissions, 'sales.proposals.view');
+        $pipeline = ($canPipeline || $canProposals) ? $this->ensurePipeline->handle($organization) : null;
+        $stages = $pipeline === null ? (new PipelineStage)->newCollection() : PipelineStage::query()
             ->where('organization_id', $orgId)
             ->where('pipeline_id', $pipeline->id)
             ->orderBy('position')
             ->get();
         $stageById = $stages->keyBy('id');
 
-        $memberNames = $this->memberDirectory->displayNames($orgId);
+        $memberNames = ($canPipeline || $canProposals || $canAccounts) ? $this->memberDirectory->displayNames($orgId) : [];
         $members = [];
         foreach ($memberNames as $id => $name) {
             $members[] = ['id' => $id, 'name' => $name];
         }
 
         $entry = new ProjectEntryStages($this->portfolio, $orgId);
-        $offers = $this->catalogue->activeOffers($orgId);
+        $offers = ($canPipeline || $canProposals) ? $this->catalogue->activeOffers($orgId) : [];
         $offerById = [];
         foreach ($offers as $offer) {
             $offerById[$offer->id] = $offer;
         }
-        $campaigns = $this->campaignDirectory->forOrganization($orgId);
+        $campaigns = $canPipeline ? $this->campaignDirectory->forOrganization($orgId) : [];
         $campaignNames = [];
         foreach ($campaigns as $c) {
             $campaignNames[$c->id] = $c->name;
         }
-        $sites = $this->siteContent->sites($orgId);
+        $sites = $canPipeline ? $this->siteContent->sites($orgId) : [];
         $siteNames = [];
         foreach ($sites as $s) {
             $siteNames[$s->id] = $s->name;
         }
-        $questions = $this->siteContent->questions($orgId);
+        $questions = $canPipeline ? $this->siteContent->questions($orgId) : [];
         $questionPrompts = [];
         foreach ($questions as $q) {
             $questionPrompts[$q->id] = $q->prompt;
@@ -105,48 +113,49 @@ final class SalesDashboardData
 
         $selectedLead = request()->string('open')->toString();
         $directory = request()->query('view') === 'contacts' && preg_match('/^[eo][0-9]+$/D', $selectedLead) !== 1;
-        $contactPage = request()->query('view') === 'contacts' ? ContactDirectory::page($orgId, $memberNames, $campaignNames) : null;
+        $contactPage = request()->query('view') === 'contacts' && $canContacts ? ContactDirectory::page($orgId, $memberNames, $campaignNames, $canPipeline) : null;
         $ids = ['c' => [], 'e' => [], 'o' => []];
         foreach ($contactPage['ids'] ?? [] as $id) {
             $ids[$id[0]][] = (int) substr($id, 1);
         }
 
-        $accounts = $directory ? (new Account)->newCollection() : Account::query()
+        $accounts = $directory || ! $canAccounts ? (new Account)->newCollection() : Account::query()
             ->where('organization_id', $orgId)
-            ->withCount(['contacts', 'opportunities', 'contracts'])
+            ->withCount(array_values(array_filter([$canContacts ? 'contacts' : null, $canPipeline ? 'opportunities' : null, $canProposals ? 'contracts' : null])))
             ->orderBy('name')
             ->get();
 
-        $contacts = $directory && $ids['c'] === [] ? (new Contact)->newCollection() : Contact::query()
+        $contacts = ! $canContacts || ($directory && $ids['c'] === []) ? (new Contact)->newCollection() : Contact::query()
             ->where('organization_id', $orgId)
             ->when($directory, fn ($query) => $query->whereKey($ids['c']))
             ->with('account')
             ->orderBy('name')
             ->get();
 
-        $opportunities = $directory && $ids['o'] === [] ? (new Opportunity)->newCollection() : Opportunity::query()
+        $opportunities = (! $canPipeline && ! $canProposals) || ($directory && $ids['o'] === []) ? (new Opportunity)->newCollection() : Opportunity::query()
             ->where('organization_id', $orgId)
             ->when($directory, fn ($query) => $query->whereKey($ids['o']))
-            ->with(['account', 'contact', 'stage', 'stageHistory', 'followUps', 'proposals.lines', 'proposals.contract'])
+            ->when(! $canPipeline, fn ($query) => $query->whereHas('proposals'))
+            ->with(['account', 'contact', 'stage', ...($canPipeline ? ['stageHistory', 'followUps'] : []), ...($canProposals ? ['proposals.lines', 'proposals.contract'] : [])])
             ->orderByDesc('id')
             ->get();
 
-        $enquiryIds = $directory ? [...$ids['e'], ...$opportunities->pluck('enquiry_id')->filter()->all()] : [];
-        $enquiries = $directory && $enquiryIds === [] ? (new Enquiry)->newCollection() : Enquiry::query()
+        $enquiryIds = ($directory || ! $canPipeline) ? [...($canPipeline ? $ids['e'] : []), ...$opportunities->pluck('enquiry_id')->filter()->all()] : [];
+        $enquiries = ($directory || ! $canPipeline) && $enquiryIds === [] ? (new Enquiry)->newCollection() : Enquiry::query()
             ->where('organization_id', $orgId)
-            ->when($directory, fn ($query) => $query->whereKey($enquiryIds))
+            ->when($directory || ! $canPipeline, fn ($query) => $query->whereKey($enquiryIds))
             ->with(['contact.account', 'answers', 'opportunity'])
             ->orderByDesc('received_at')
             ->orderByDesc('id')
             ->get();
         $enquiryById = $enquiries->keyBy('id');
 
-        $activities = $directory ? (new Activity)->newCollection() : Activity::query()
+        $activities = $directory || ! $canPipeline ? (new Activity)->newCollection() : Activity::query()
             ->where('organization_id', $orgId)
             ->orderByDesc('created_at')
             ->get();
 
-        $contracts = $directory ? (new Contract)->newCollection() : Contract::query()
+        $contracts = $directory || ! $canProposals ? (new Contract)->newCollection() : Contract::query()
             ->where('organization_id', $orgId)
             ->with(['account', 'proposal'])
             ->orderByDesc('starts')
@@ -171,7 +180,7 @@ final class SalesDashboardData
             return $e->site_id !== null ? 'Website' : 'Direct';
         };
 
-        $projectIds = $this->intake->byContract($orgId);
+        $projectIds = ($canPipeline || $canProposals) && $this->access->allowsPermissionCodes($permissions, 'delivery.manage') ? $this->intake->byContract($orgId) : [];
         $leads = [];
         $quotes = [];
         $openForecast = 0.0;
@@ -187,8 +196,8 @@ final class SalesDashboardData
             }
             $enquiry = $opp->enquiry_id !== null ? $enquiryById->get($opp->enquiry_id) : null;
             $enquiry = $enquiry instanceof Enquiry ? $enquiry : null;
-            $brief = $opp->brief ?? $enquiry->brief ?? [];
-            $open = $opp->followUps->whereNull('completed_at')->sortBy('due_at')->first();
+            $brief = $canPipeline ? ($opp->brief ?? $enquiry->brief ?? []) : [];
+            $open = $canPipeline ? $opp->followUps->whereNull('completed_at')->sortBy('due_at')->first() : null;
 
             $timeline = [];
             foreach ($activities as $a) {
@@ -196,20 +205,20 @@ final class SalesDashboardData
                     $timeline[] = ['id' => 'a'.$a->id, 'author' => $a->author_name, 'at' => $a->created_at->toIso8601String(), 'body' => $a->body];
                 }
             }
-            foreach ($opp->stageHistory as $h) {
+            foreach ($canPipeline ? $opp->stageHistory : [] as $h) {
                 $timeline[] = ['id' => 'h'.$h->id, 'author' => $name($h->changed_by), 'at' => $h->entered_at->toIso8601String(), 'body' => 'Moved to '.($stageNames[$h->stage_id] ?? 'a new stage').'.'];
             }
-            foreach ($opp->followUps as $f) {
+            foreach ($canPipeline ? $opp->followUps : [] as $f) {
                 if ($f->completed_at !== null) {
                     $timeline[] = ['id' => 'f'.$f->id, 'author' => $name($f->assigned_to), 'at' => $f->completed_at->toIso8601String(), 'body' => 'Follow-up done · '.$f->subject.($f->outcome ? "\n".$f->outcome : '')];
                 }
             }
-            if ($enquiry !== null) {
+            if ($canPipeline && $enquiry !== null) {
                 $timeline[] = ['id' => 'r'.$enquiry->id, 'author' => $enquiry->sender, 'at' => $enquiry->received_at->toIso8601String(), 'body' => 'Registered an enquiry from '.$sourceOf($enquiry).'.'];
             }
 
             $contract = null;
-            foreach ($opp->proposals as $p) {
+            foreach ($canProposals ? $opp->proposals : [] as $p) {
                 $quotes[] = $this->quote($p, 'o'.$opp->id, $opp->title) + ['entryStages' => $entry->forProposal($p, $brief['service'] ?? null), 'projectId' => isset($projectIds[$p->contract?->id]) ? (string) $projectIds[$p->contract->id] : null];
                 if ($p->contract instanceof Contract) {
                     $contract = $p->contract;
@@ -231,9 +240,9 @@ final class SalesDashboardData
                 name: $contact !== null ? $contact->name : ($enquiry !== null ? $enquiry->sender : $opp->account->name),
                 organisation: $opp->account->name,
                 channel: $channel,
-                contact: $channel === 'email' ? (string) $email : (string) ($phone ?? $enquiry->phone ?? ''),
-                objective: $opp->needs,
-                source: is_string($brief['source'] ?? null) && $brief['source'] !== '' ? $brief['source'] : $sourceOf($enquiry),
+                contact: $canPipeline ? ($channel === 'email' ? (string) $email : (string) ($phone ?? $enquiry->phone ?? '')) : '',
+                objective: $canPipeline ? $opp->needs : '',
+                source: $canPipeline ? (is_string($brief['source'] ?? null) && $brief['source'] !== '' ? $brief['source'] : $sourceOf($enquiry)) : '',
                 brief: $brief,
                 owner: $opp->owner_id,
                 created: ($enquiry !== null ? $enquiry->received_at : $opp->created_at)->toIso8601String(),
@@ -244,18 +253,18 @@ final class SalesDashboardData
                 offerById: $offerById,
                 extra: [
                     'title' => $opp->title,
-                    'forecast' => (string) $opp->forecast,
+                    'forecast' => $canPipeline ? (string) $opp->forecast : '0',
                     'currency' => $opp->currency,
                     'contractReference' => $contract?->reference,
                     'projectId' => isset($projectIds[$contract?->id]) ? (string) $projectIds[$contract->id] : null,
                     'contractStarts' => $contract?->starts->toDateString(),
-                    'answers' => $enquiry !== null ? $this->answers($enquiry, $questionPrompts) : [],
+                    'answers' => $canPipeline && $enquiry !== null ? $this->answers($enquiry, $questionPrompts) : [],
                 ],
             );
         }
 
         // Enquiries not yet converted: the New lane (or Lost when closed).
-        foreach ($enquiries as $e) {
+        foreach ($canPipeline ? $enquiries : [] as $e) {
             if ($e->opportunity !== null || ! in_array($e->status, ['new', 'lost'], true)) {
                 continue;
             }
@@ -301,8 +310,7 @@ final class SalesDashboardData
 
         usort($leads, static fn (array $a, array $b): int => strcmp((string) $b['created'], (string) $a['created']));
 
-        $permissions = $this->access->effectivePermissionCodes($membership);
-        $canManage = in_array('sales.manage', $permissions, true) || in_array('access.manage', $permissions, true);
+        $canManage = $canPipeline && $canContacts && $canAccounts && $canProposals && $this->access->allowsPermissionCodes($permissions, 'sales.manage');
         $public = $this->contactDetails->published($orgId);
 
         // Only the selected lead needs the immutable commercial request; never send
@@ -329,8 +337,8 @@ final class SalesDashboardData
                 'currency' => $organization->currency,
             ],
             'pipeline' => [
-                'id' => $pipeline->id,
-                'name' => $pipeline->name,
+                'id' => $pipeline?->id,
+                'name' => $pipeline?->name,
                 'stages' => $stages->map(static fn (PipelineStage $s): array => [
                     'id' => $s->id,
                     'name' => $s->name,
@@ -339,6 +347,10 @@ final class SalesDashboardData
                 ])->values()->all(),
             ],
 
+            'salesAccess' => ['pipeline' => $canPipeline, 'contacts' => $canContacts, 'accounts' => $canAccounts, 'proposals' => $canProposals,
+                'pipelineExport' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.export'),
+                'contactsExport' => $canContacts && $this->access->allowsPermissionCodes($permissions, 'sales.contacts.export'),
+                'proposalsExport' => $canProposals && $this->access->allowsPermissionCodes($permissions, 'sales.proposals.export')],
             'contactPage' => $contactPage,
             'leads' => $leads,
             'quotes' => $quotes,
@@ -390,7 +402,7 @@ final class SalesDashboardData
                 'phone' => $public !== null ? $public->phone : '',
                 'email' => $public !== null ? $public->email : '',
             ],
-            'stats' => $directory ? static function () use ($orgId): array {
+            'stats' => ! $canPipeline ? ['open_forecast' => null, 'open_opportunities' => null, 'new_enquiries' => null, 'signed_contracts' => null] : ($directory ? static function () use ($orgId, $canProposals): array {
                 $stats = Opportunity::query()->where('organization_id', $orgId)
                     ->whereHas('stage', fn ($stage) => $stage->whereRaw("lower(trim(name)) not in ('won', 'lost')"))
                     ->toBase()
@@ -399,24 +411,24 @@ final class SalesDashboardData
                         Enquiry::query()->where('organization_id', $orgId)->where('status', 'new')->selectRaw('count(*)'),
                         'new_enquiries',
                     )
-                    ->selectSub(
+                    ->when($canProposals, fn ($query) => $query->selectSub(
                         Contract::query()->where('organization_id', $orgId)->selectRaw('count(*)'),
                         'signed_contracts',
-                    )
+                    ))
                     ->first();
 
                 return [
                     'open_forecast' => number_format((float) ($stats->open_forecast ?? 0), 2, '.', ''),
                     'open_opportunities' => (int) ($stats->open_opportunities ?? 0),
                     'new_enquiries' => (int) ($stats->new_enquiries ?? 0),
-                    'signed_contracts' => (int) ($stats->signed_contracts ?? 0),
+                    'signed_contracts' => $canProposals ? (int) ($stats->signed_contracts ?? 0) : null,
                 ];
             } : [
                 'open_forecast' => number_format($openForecast, 2, '.', ''),
                 'open_opportunities' => $openDeals,
                 'new_enquiries' => $enquiries->where('status', 'new')->count(),
-                'signed_contracts' => $contracts->count(),
-            ],
+                'signed_contracts' => $canProposals ? $contracts->count() : null,
+            ]),
             'canManage' => $canManage,
             'currentMemberId' => $membership->id,
         ];

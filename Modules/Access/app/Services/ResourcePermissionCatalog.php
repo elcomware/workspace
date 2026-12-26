@@ -13,6 +13,10 @@ final class ResourcePermissionCatalog
     private const array OPERATIONS = [
         'access.roles' => ['view', 'create', 'update'],
         'sales.orders' => ['view', 'create', 'confirm', 'accept', 'cancel', 'export'],
+        'sales.contacts' => ['view', 'export'],
+        'sales.accounts' => ['view'],
+        'sales.pipeline' => ['view', 'export'],
+        'sales.proposals' => ['view', 'export'],
         'access.role_assignments' => ['view', 'create', 'revoke'],
         'access.individual_grants' => ['view', 'create', 'revoke'],
         'access.client_accounts' => ['view'],
@@ -33,6 +37,13 @@ final class ResourcePermissionCatalog
     public function definitions(): array
     {
         return [
+            'sales.contacts.view' => 'View sales contacts',
+            'sales.contacts.export' => 'Export visible contact rows',
+            'sales.accounts.view' => 'View client accounts',
+            'sales.pipeline.view' => 'View sales enquiries and pipeline',
+            'sales.pipeline.export' => 'Export visible pipeline rows',
+            'sales.proposals.view' => 'View sales proposals',
+            'sales.proposals.export' => 'Export visible proposal rows',
             'sales.orders.view' => 'View sales orders',
             'sales.orders.create' => 'Create sales order requests',
             'sales.orders.confirm' => 'Confirm sales order terms',

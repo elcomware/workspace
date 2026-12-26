@@ -35,7 +35,7 @@ final class ContactWorkbenchData
     }
 
     /** @return array<string, mixed> */
-    public function profile(int $orgId, string $record): array
+    public function profile(int $orgId, string $record, bool $canViewAccounts = true, bool $canViewEnquiries = true): array
     {
         $id = (int) substr($record, 1);
         $contactId = null;
@@ -65,7 +65,7 @@ final class ContactWorkbenchData
         $contact = $contactId === null ? null : Contact::query()->where('organization_id', $orgId)
             ->when($accountId !== null, fn ($query) => $query->where('account_id', $accountId))->findOrFail($contactId);
         $accountId ??= $contact?->account_id;
-        $account = $accountId === null ? null : Account::query()->where('organization_id', $orgId)->with(['owner' => fn ($query) => $query->where('organization_id', $orgId)->with('user')])->findOrFail($accountId);
+        $account = $accountId === null || ! $canViewAccounts ? null : Account::query()->where('organization_id', $orgId)->with(['owner' => fn ($query) => $query->where('organization_id', $orgId)->with('user')])->findOrFail($accountId);
         $people = [];
         $peopleCount = 0;
         $enquiries = ['rows' => [], 'count' => 0];
@@ -75,13 +75,16 @@ final class ContactWorkbenchData
             $peopleCount = (clone $members)->count();
             $people = $members->orderBy('name')->orderBy('id')->limit(self::LIMIT)->get()
                 ->map(self::contactRow(...))->all();
-            $enquiries = $this->enquiries($orgId, $account->id, null);
-            if ($contact instanceof Contact) {
-                $contactEnquiries = $this->enquiries($orgId, $account->id, $contact->id);
+            if ($canViewEnquiries) {
+                $enquiries = $this->enquiries($orgId, $account->id, null);
             }
+        }
+        if ($canViewEnquiries && $contact instanceof Contact) {
+            $contactEnquiries = $this->enquiries($orgId, $accountId, $contact->id);
         }
 
         return [
+            'canViewEnquiries' => $canViewEnquiries,
             'contact' => $contact === null ? null : self::contactRow($contact),
             'account' => $account === null ? null : [
                 'id' => $account->id,

@@ -73,6 +73,8 @@ class DashboardController extends Controller
         if ($organization !== null) {
             $membership = $access->activeMembership($user, $organization);
             $permissions = $membership !== null ? array_values($access->effectivePermissionCodes($membership)) : [];
+            $capabilities = $access->resourceCapabilities($permissions);
+            $effective = array_values(array_unique([...$permissions, ...$capabilities]));
             $memberId = $membership?->id;
             // Reuse only the presentation summary already read by the shared
             // middleware, for the exact same user and selected organisation.
@@ -92,7 +94,7 @@ class DashboardController extends Controller
                     'memberId' => $memberId,
                     'name' => $user->name,
                     'role' => $role ?? 'Employee',
-                    'permissions' => $permissions,
+                    'permissions' => $effective,
                     'director' => in_array('access.manage', $permissions, true),
                 ],
                 'members' => collect($directory->displayNames($organization->id))
@@ -113,11 +115,11 @@ class DashboardController extends Controller
             }
 
             if ($view === 'overview') {
-                $context = new PriorityContext($organization->id, $organization->slug, $user->id, $memberId, $permissions, $today);
+                $context = new PriorityContext($organization->id, $organization->slug, $user->id, $memberId, $effective, $today);
                 $queues = $people->queues($organization->id);
                 $unread = $sameDisplay ? $display['unread'] : $inbox->unreadCount($user->id, $organization->id);
                 $workspace += [
-                    'pipeline' => $sales->summary($organization->id),
+                    'pipeline' => $sales->summaryScoped($organization->id, in_array('sales.pipeline.view', $capabilities, true), in_array('sales.proposals.view', $capabilities, true)),
                     'scorecard' => $strategy->year($organization->id, (int) substr($today, 0, 4)),
                     'priorities' => $feed->for($context, $delivery),
                     'desk' => [

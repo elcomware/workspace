@@ -932,6 +932,11 @@ function PipelineTable({
     return (
         <DataTable
             id={contacts ? 'sales-contacts' : 'sales-pipeline'}
+            allowExport={
+                contacts
+                    ? c.salesAccess.contactsExport
+                    : c.salesAccess.pipelineExport
+            }
             title={t(contacts ? 'Contact directory' : 'Opportunity register')}
             empty={t('No matching enquiries')}
             rows={records}
@@ -1171,8 +1176,11 @@ function SourceReport({ c }: { c: Ctx }) {
 
             <DataTable
                 title={t('Acquisition channels')}
+                allowExport={c.salesAccess.pipelineExport}
                 help={t(
-                    'Win rate counts won enquiries as a share of all decided enquiries. Accepted value comes from approved proposals across the full pipeline.',
+                    c.salesAccess.proposals
+                        ? 'Win rate counts won enquiries as a share of all decided enquiries. Accepted value comes from approved proposals across the full pipeline.'
+                        : 'Win rate counts won enquiries as a share of all decided enquiries.',
                 )}
                 rows={sources}
                 columns={[
@@ -1199,17 +1207,22 @@ function SourceReport({ c }: { c: Ctx }) {
                         render: (r) =>
                             r.rate < 0 ? t('Pending') : r.rate + '%',
                     },
-                    {
-                        key: 'value',
-                        label: t('Accepted'),
-                        value: (r) => r.accepted,
-                        render: (r) =>
-                            money(
-                                formatter,
-                                r.accepted,
-                                c.organization.currency,
-                            ),
-                    },
+                    ...(c.salesAccess.proposals
+                        ? [
+                              {
+                                  key: 'value',
+                                  label: t('Accepted'),
+                                  value: (r: (typeof sources)[number]) =>
+                                      r.accepted,
+                                  render: (r: (typeof sources)[number]) =>
+                                      money(
+                                          formatter,
+                                          r.accepted,
+                                          c.organization.currency,
+                                      ),
+                              },
+                          ]
+                        : []),
                 ]}
             />
         </details>
