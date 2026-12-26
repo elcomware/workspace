@@ -14,6 +14,7 @@ final class ResourcePermissionCatalog
         'access.roles' => ['view', 'create', 'update'],
         'access.role_assignments' => ['view', 'create', 'revoke'],
         'access.individual_grants' => ['view', 'create', 'revoke'],
+        'access.staff_accounts' => ['view'],
     ];
 
     /** @var list<string> */
@@ -23,6 +24,9 @@ final class ResourcePermissionCatalog
     public function definitions(): array
     {
         return [
+            'access.staff_accounts.view' => 'View staff accounts',
+            'access.staff_accounts.manage' => 'View staff accounts',
+            'access.staff_accounts.*' => 'All registered staff account operations',
             'access.roles.view' => 'View staff role definitions',
             'access.roles.create' => 'Create staff role definitions',
             'access.roles.update' => 'Update staff role permissions',

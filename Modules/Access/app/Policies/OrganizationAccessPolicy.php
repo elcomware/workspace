@@ -38,6 +38,11 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'roles.manage');
     }
 
+    public function viewStaffAccounts(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.staff_accounts.view');
+    }
+
     public function viewRoles(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'access.roles.view');
