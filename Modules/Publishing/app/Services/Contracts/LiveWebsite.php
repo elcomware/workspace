@@ -73,12 +73,18 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
             $kind = (string) $entry['kind'];
             $id = in_array($kind, ['home', 'story'], true) ? $kind : basename($route->path);
             $paths = [];
+            $socialMedia = [];
             foreach ($routes as $language => $localized) {
-                if ($localized->versions->isNotEmpty() && ($path = PublicEditorialRoute::path($kind, $localized->path)) !== null) {
+                $version = $localized->versions->sortByDesc('revision')->first();
+                if ($version === null) {
+                    continue;
+                }
+                $socialMedia[$language] = ['og' => $version->fields['og'] ?? null, 'cover' => $version->fields['cover'] ?? null];
+                if (($path = PublicEditorialRoute::path($kind, $localized->path)) !== null) {
                     $paths[$language] = $path;
                 }
             }
-            $result[] = new PublishedEntry($id, $kind, (string) $entry['updated'], $entry['published'], paths: $paths);
+            $result[] = new PublishedEntry($id, $kind, (string) $entry['updated'], $entry['published'], paths: $paths, socialMediaByLanguage: $socialMedia);
         }
 
         $index = PublicEditorialRoute::index($result);
@@ -86,6 +92,10 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
         foreach ($result as $entry) {
             $references[] = $entry->published['cover'] ?? null;
             $references[] = $entry->published['og'] ?? null;
+            foreach ($entry->socialMediaByLanguage() as $media) {
+                $references[] = $media['og'] ?? null;
+                $references[] = $media['cover'] ?? null;
+            }
         }
         $publishedImages = $this->images->resolve($organizationId, $references);
 
@@ -95,7 +105,14 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
                 $content[$field] = $this->images->reference($content[$field] ?? null, $publishedImages);
             }
 
-            return new PublishedEntry($entry->id, $entry->kind, $entry->updated, $content, paths: PublicEditorialRoute::availablePaths($entry, $index));
+            $socialMedia = $entry->socialMediaByLanguage();
+            foreach ($socialMedia as $language => $media) {
+                foreach (['cover', 'og'] as $field) {
+                    $socialMedia[$language][$field] = $this->images->reference($media[$field] ?? null, $publishedImages);
+                }
+            }
+
+            return new PublishedEntry($entry->id, $entry->kind, $entry->updated, $content, paths: PublicEditorialRoute::availablePaths($entry, $index), socialMediaByLanguage: $socialMedia);
         }, $result);
     }
 

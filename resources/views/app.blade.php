@@ -46,16 +46,8 @@
         <link rel="manifest" href="/site.webmanifest">
         <meta name="theme-color" content="#181E2A">
         @php
-            $mediaSlots = \App\Support\PublicSiteSlots::all();
             $slotCss = \App\Support\PublicSiteSlots::cssVariables();
-            $ogImage = $mediaSlots['og.default'] ?? null;
         @endphp
-        @if ($ogImage !== null && $ogImage->url !== '')
-            <meta property="og:image" content="{{ url($ogImage->url) }}">
-            <meta property="og:image:width" content="1200">
-            <meta property="og:image:height" content="630">
-            <meta name="twitter:card" content="summary_large_image">
-        @endif
         @if ($slotCss !== '')
             <style id="media-slots">{!! $slotCss !!}</style>
         @endif
@@ -70,6 +62,10 @@
         @endforeach
         <x-inertia::head>
             <title>{{ config('app.name', 'Laravel') }}</title>
+            @if (is_string($page['props']['publicSocialImage'] ?? null))
+                <meta data-inertia="social-image" property="og:image" content="{{ $page['props']['publicSocialImage'] }}">
+                <meta data-inertia="social-card" name="twitter:card" content="summary_large_image">
+            @endif
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

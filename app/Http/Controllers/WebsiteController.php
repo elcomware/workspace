@@ -32,6 +32,7 @@ use App\Support\PublicFixedRequest;
 use App\Support\PublicOfferRoute;
 use App\Support\PublicSiteRoutes;
 use App\Support\PublicSiteSeo;
+use App\Support\PublicSiteSocialImage;
 use App\Support\PublicSiteTranslations;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Http\JsonResponse;
@@ -245,6 +246,7 @@ final class WebsiteController
                 return Inertia::render('site/interior', array_replace($this->props($lang, $canonical), [
                     'entries' => $this->entriesForLanguage($entries, $lang),
                     'editorialDetail' => $current,
+                    'publicSocialImage' => fn () => PublicSiteSocialImage::url($current, $lang),
                 ]))->withViewData('publicSeo', PublicSiteSeo::editorial($lang, PublicEditorialRoute::availablePaths($current, $index), $request->has('layout-preview')));
             }
             // An unconfigured, empty application retains its bootstrap routes;
@@ -314,7 +316,7 @@ final class WebsiteController
 
         $review = $this->fixedRequestProjection($entry, $lang);
         $digitalReview = PublicCommerce::reviewUrl($slug);
-        $page = Inertia::render('site/offer', array_replace($this->props($lang, $path), ['offer' => $offer, 'fixedRequest' => $review, 'purchaseReviewUrl' => $digitalReview, 'entries' => $this->entriesForLanguage($entries, $lang)]))
+        $page = Inertia::render('site/offer', array_replace($this->props($lang, $path), ['offer' => $offer, 'fixedRequest' => $review, 'purchaseReviewUrl' => $digitalReview, 'entries' => $this->entriesForLanguage($entries, $lang), 'publicSocialImage' => fn () => PublicSiteSocialImage::url($entry, $lang)]))
             ->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview'), $languages));
         if ($review === null && $digitalReview === null) {
             return $page;
@@ -574,6 +576,11 @@ final class WebsiteController
     {
         $locale = $lang === 'fr' ? 'fr' : 'en';
 
+        $resolved = null;
+        $entries = function () use ($lang, &$resolved): array {
+            return $resolved ??= $this->entriesForLanguage($this->feed()['entries'], $lang);
+        };
+
         return [
             'lang' => $locale,
             'locale' => $locale,
@@ -583,7 +590,23 @@ final class WebsiteController
             'contact' => $this->contact(),
             'menus' => fn () => app(PublishedSiteMenu::class)->forSite((int) Organization::where('slug', $this->organizationSlug())->value('id'), $this->organizationSlug(), $locale),
             'signedIn' => auth()->check(),
-            'entries' => fn () => $this->entriesForLanguage($this->feed()['entries'], $lang),
+            'entries' => $entries,
+            'publicSocialImage' => function () use ($path, $entries, $lang): ?string {
+                $kind = match ($path) {
+                    '' => 'home',
+                    'about' => 'story',
+                    default => null,
+                };
+                if ($kind !== null) {
+                    foreach ($entries() as $entry) {
+                        if ($entry->kind === $kind) {
+                            return PublicSiteSocialImage::url($entry, $lang);
+                        }
+                    }
+                }
+
+                return PublicSiteSocialImage::url();
+            },
         ];
     }
 

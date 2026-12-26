@@ -1,4 +1,3 @@
-import { useEntries } from '../lib/content';
 import { useT } from '@/lib/i18n';
 import { ElcomwareLogo } from '@/components/design-system/ElcomwareLogo';
 import { Head, usePage } from '@inertiajs/react';
@@ -350,23 +349,10 @@ export function SiteLayout({
     ]
         .filter(Boolean)
         .join(' ');
-    const entries = useEntries();
-    const { menus, editorialDetail } = usePage<{
+    const { menus, publicSocialImage } = usePage<{
         menus?: MenuConfig | null;
-        editorialDetail?: PublicEntry;
+        publicSocialImage?: string | null;
     }>().props;
-    const og = (
-        editorialDetail ??
-        entries.find(
-            (e) =>
-                e.id ===
-                (!path
-                    ? 'home'
-                    : path === 'about'
-                      ? 'story'
-                      : path.split('/').at(-1)),
-        )
-    )?.published?.og?.url;
     const config = menus
         ? { ...menus, authoritative: true, contact: contact ?? menus.contact }
         : contact
@@ -380,7 +366,20 @@ export function SiteLayout({
     return (
         <>
             <Head title={title + ' · Elcomware'}>
-                {og && <meta property="og:image" content={og} />}
+                {publicSocialImage && (
+                    <meta
+                        head-key="social-image"
+                        property="og:image"
+                        content={publicSocialImage}
+                    />
+                )}
+                {publicSocialImage && (
+                    <meta
+                        head-key="social-card"
+                        name="twitter:card"
+                        content="summary_large_image"
+                    />
+                )}
                 {description ? (
                     <meta name="description" content={description} />
                 ) : null}
