@@ -225,7 +225,10 @@ export function UnifiedClientDashboard({
                     >
                         {p ? (
                             <>
-                                <div className="unified-content">
+                                <div
+                                    className="unified-content"
+                                    data-cover={Boolean(p.coverUrl)}
+                                >
                                     <LearningArtwork
                                         url={p.coverUrl}
                                         icon={FolderKanban}
@@ -328,7 +331,10 @@ export function UnifiedClientDashboard({
                         }
                     >
                         {l ? (
-                            <div className="unified-content">
+                            <div
+                                className="unified-content"
+                                data-cover={Boolean(l.coverUrl)}
+                            >
                                 <LearningArtwork url={l.coverUrl} />
                                 <div className="unified-content-info">
                                     <div className="unified-heading">
