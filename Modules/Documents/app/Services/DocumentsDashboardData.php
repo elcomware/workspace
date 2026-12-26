@@ -170,6 +170,14 @@ final class DocumentsDashboardData
                     ->count(),
             ],
             'canManage' => $canManage,
+            'entryOperations' => [
+                'create' => $can('documents.entries.create'),
+                'update' => $can('documents.entries.update'),
+                'review' => $can('documents.entries.review'),
+                'finalize' => $can('documents.entries.finalize'),
+                'archive' => $can('documents.entries.archive'),
+                'export' => $can('documents.entries.export'),
+            ],
             'canViewBrands' => $can('documents.brands.view'),
             'canViewTemplates' => $can('documents.templates.view'),
         ];

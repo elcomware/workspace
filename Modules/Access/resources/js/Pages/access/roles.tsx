@@ -138,6 +138,9 @@ const domainLabels: Record<string, string> = {
 const operationIcons: Record<string, LucideIcon> = {
     view: Eye,
     view_all: Eye,
+    review: Check,
+    finalize: ShieldCheck,
+    archive: Ban,
     create: Plus,
     update: Pencil,
     delete: Trash2,
@@ -160,6 +163,9 @@ const operationIcons: Record<string, LucideIcon> = {
 const operationCaptions: Record<string, string> = {
     view: 'Permission mini View',
     view_all: 'Permission mini View all',
+    review: 'Permission mini Review',
+    finalize: 'Permission mini Finalize',
+    archive: 'Permission mini Archive',
     create: 'Permission mini Add',
     update: 'Permission mini Edit',
     delete: 'Permission mini Delete',
