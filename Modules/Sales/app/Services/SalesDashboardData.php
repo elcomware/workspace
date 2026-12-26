@@ -196,7 +196,8 @@ final class SalesDashboardData
             }
             $enquiry = $opp->enquiry_id !== null ? $enquiryById->get($opp->enquiry_id) : null;
             $enquiry = $enquiry instanceof Enquiry ? $enquiry : null;
-            $brief = $canPipeline ? ($opp->brief ?? $enquiry->brief ?? []) : [];
+            $sourceBrief = $opp->brief ?? $enquiry->brief ?? [];
+            $brief = $canPipeline ? $sourceBrief : [];
             $open = $canPipeline ? $opp->followUps->whereNull('completed_at')->sortBy('due_at')->first() : null;
 
             $timeline = [];
@@ -219,7 +220,7 @@ final class SalesDashboardData
 
             $contract = null;
             foreach ($canProposals ? $opp->proposals : [] as $p) {
-                $quotes[] = $this->quote($p, 'o'.$opp->id, $opp->title) + ['entryStages' => $entry->forProposal($p, $brief['service'] ?? null), 'projectId' => isset($projectIds[$p->contract?->id]) ? (string) $projectIds[$p->contract->id] : null];
+                $quotes[] = $this->quote($p, 'o'.$opp->id, $opp->title) + ['entryStages' => $entry->forProposal($p, $sourceBrief['service'] ?? null), 'projectId' => isset($projectIds[$p->contract?->id]) ? (string) $projectIds[$p->contract->id] : null];
                 if ($p->contract instanceof Contract) {
                     $contract = $p->contract;
                 }
@@ -310,7 +311,6 @@ final class SalesDashboardData
 
         usort($leads, static fn (array $a, array $b): int => strcmp((string) $b['created'], (string) $a['created']));
 
-        $canManage = $canPipeline && $canContacts && $canAccounts && $canProposals && $this->access->allowsPermissionCodes($permissions, 'sales.manage');
         $public = $this->contactDetails->published($orgId);
 
         // Only the selected lead needs the immutable commercial request; never send
@@ -360,6 +360,13 @@ final class SalesDashboardData
                 'accountsCreate' => $canAccounts && $this->access->allowsPermissionCodes($permissions, 'sales.accounts.create'),
                 'contactsCreate' => $canContacts && $canAccounts && $this->access->allowsPermissionCodes($permissions, 'sales.contacts.create'),
                 'contactsExport' => $canContacts && $this->access->allowsPermissionCodes($permissions, 'sales.contacts.export'),
+                'proposalsCreate' => $canProposals && $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.proposals.create'),
+                'proposalsUpdate' => $canProposals && $this->access->allowsPermissionCodes($permissions, 'sales.proposals.update'),
+                'proposalsShare' => $canProposals && $this->access->allowsPermissionCodes($permissions, 'sales.proposals.share'),
+                'proposalsDecline' => $canProposals && $this->access->allowsPermissionCodes($permissions, 'sales.proposals.decline'),
+                'proposalsAccept' => $canProposals && $this->access->allowsPermissionCodes($permissions, 'sales.proposals.accept'),
+                'proposalsDraft' => $canProposals && $this->access->allowsPermissionCodes($permissions, 'sales.proposals.draft') && $this->access->allowsPermissionCodes($permissions, 'documents.manage'),
+                'pipelineDraft' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.draft') && $this->access->allowsPermissionCodes($permissions, 'documents.manage'),
                 'proposalsExport' => $canProposals && $this->access->allowsPermissionCodes($permissions, 'sales.proposals.export')],
             'contactPage' => $contactPage,
             'leads' => $leads,
@@ -439,7 +446,6 @@ final class SalesDashboardData
                 'new_enquiries' => $enquiries->where('status', 'new')->count(),
                 'signed_contracts' => $canProposals ? $contracts->count() : null,
             ]),
-            'canManage' => $canManage,
             'currentMemberId' => $membership->id,
         ];
     }

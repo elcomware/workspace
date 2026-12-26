@@ -15,8 +15,8 @@ final class ResourcePermissionCatalog
         'sales.orders' => ['view', 'create', 'confirm', 'accept', 'cancel', 'export'],
         'sales.contacts' => ['view', 'create', 'update', 'export'],
         'sales.accounts' => ['view', 'create', 'update'],
-        'sales.pipeline' => ['view', 'create', 'update', 'move', 'close', 'import', 'follow_up', 'log', 'export'],
-        'sales.proposals' => ['view', 'export'],
+        'sales.pipeline' => ['view', 'create', 'update', 'move', 'close', 'import', 'follow_up', 'log', 'draft', 'export'],
+        'sales.proposals' => ['view', 'create', 'update', 'share', 'decline', 'accept', 'draft', 'export'],
         'access.role_assignments' => ['view', 'create', 'revoke'],
         'access.individual_grants' => ['view', 'create', 'revoke'],
         'access.client_accounts' => ['view'],
@@ -37,6 +37,15 @@ final class ResourcePermissionCatalog
     public function definitions(): array
     {
         return [
+            'sales.pipeline.draft' => 'Draft sales outreach in Document Studio',
+            'sales.proposals.create' => 'Create sales proposals',
+            'sales.proposals.update' => 'Create revisions of existing sales proposals',
+            'sales.proposals.share' => 'Share proposals for review',
+            'sales.proposals.decline' => 'Record buyer proposal decline',
+            'sales.proposals.accept' => 'Record buyer acceptance and sign contract',
+            'sales.proposals.draft' => 'Draft branded proposal in Document Studio',
+            'sales.proposals.manage' => 'View, create and revise sales proposals',
+            'sales.proposals.*' => 'All registered proposal operations',
             'sales.contacts.update' => 'Update sales contact details',
             'sales.pipeline.create' => 'Create sales enquiries',
             'sales.pipeline.update' => 'Update enquiry details and ownership',

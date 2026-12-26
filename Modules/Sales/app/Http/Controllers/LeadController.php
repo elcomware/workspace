@@ -2,7 +2,6 @@
 
 namespace Modules\Sales\Http\Controllers;
 
-use App\Contracts\Access\AccessControl;
 use App\Contracts\Documents\LetterDrafts;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -16,7 +15,7 @@ use Modules\Sales\Models\Enquiry;
 use Modules\Sales\Models\Opportunity;
 use Modules\Sales\Models\Proposal;
 use Modules\Sales\Services\ImportContactMatches;
-use Modules\Sales\Services\PipelineAuthority;
+use Modules\Sales\Services\SalesResourceAuthority;
 
 /** The office pipeline's enquiry ("lead") operations. */
 final class LeadController
@@ -24,14 +23,13 @@ final class LeadController
     public const array SERVICES = ['identity', 'technology', 'environment', 'unsure'];
 
     public function __construct(
-        private readonly AccessControl $access,
         private readonly LeadWorkflow $workflow,
-        private readonly PipelineAuthority $pipelineAuthority,
+        private readonly SalesResourceAuthority $salesAuthority,
     ) {}
 
     public function storeEnquiry(Request $request, Organization $organization, CaptureEnquiry $action): RedirectResponse
     {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.create']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.create']);
         $data = $this->validatedBrief($request);
         $actor = $this->actor($request);
 
@@ -59,15 +57,15 @@ final class LeadController
 
     public function updateBrief(Request $request, Organization $organization, string $lead): RedirectResponse
     {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.update']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.update']);
         $data = $this->validatedBrief($request);
         $record = $this->workflow->resolve($organization, $lead);
         $operations = ['sales.pipeline.update'];
         if ($record instanceof Opportunity) {
             $operations = [...$operations, 'sales.contacts.view', 'sales.contacts.update', 'sales.accounts.view', 'sales.accounts.update'];
         }
-        $this->pipelineAuthority->authorize($request, $organization, $operations);
-        $this->pipelineAuthority->run($organization, $this->actor($request), $operations, fn (Membership $actor) => $this->workflow->updateBrief($organization, $actor, $record, $data));
+        $this->salesAuthority->authorize($request, $organization, $operations);
+        $this->salesAuthority->run($organization, $this->actor($request), $operations, fn (Membership $actor) => $this->workflow->updateBrief($organization, $actor, $record, $data));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Contact and brief updated']);
 
         return back();
@@ -75,9 +73,9 @@ final class LeadController
 
     public function stage(Request $request, Organization $organization, string $lead): RedirectResponse
     {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.move']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.move']);
         $request->validate(['stage' => ['required', 'string', 'in:New,Discovery,Proposal']]);
-        $this->pipelineAuthority->run($organization, $this->actor($request), ['sales.pipeline.move'], fn (Membership $actor) => $this->workflow->moveTo($organization, $actor, $this->workflow->resolve($organization, $lead), $request->string('stage')->toString()));
+        $this->salesAuthority->run($organization, $this->actor($request), ['sales.pipeline.move'], fn (Membership $actor) => $this->workflow->moveTo($organization, $actor, $this->workflow->resolve($organization, $lead), $request->string('stage')->toString()));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Enquiry moved to '.$request->string('stage')->toString()]);
 
         return back();
@@ -85,12 +83,12 @@ final class LeadController
 
     public function close(Request $request, Organization $organization, string $lead): RedirectResponse
     {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.close']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.close']);
         $request->validate([
             'reason' => ['required', 'string', 'in:'.implode(',', array_keys(LeadWorkflow::CLOSURE_REASONS))],
             'note' => ['nullable', 'string', 'max:1200'],
         ]);
-        $this->pipelineAuthority->run($organization, $this->actor($request), ['sales.pipeline.close'], fn (Membership $actor) => $this->workflow->close($organization, $actor, $this->workflow->resolve($organization, $lead), $request->string('reason')->toString(), $request->filled('note') ? trim($request->string('note')->toString()) : null));
+        $this->salesAuthority->run($organization, $this->actor($request), ['sales.pipeline.close'], fn (Membership $actor) => $this->workflow->close($organization, $actor, $this->workflow->resolve($organization, $lead), $request->string('reason')->toString(), $request->filled('note') ? trim($request->string('note')->toString()) : null));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Enquiry closed']);
 
         return back();
@@ -98,14 +96,14 @@ final class LeadController
 
     public function nextStep(Request $request, Organization $organization, string $lead): RedirectResponse
     {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.update', 'sales.pipeline.move', 'sales.pipeline.follow_up']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.update', 'sales.pipeline.move', 'sales.pipeline.follow_up']);
         $request->validate([
             'stage' => ['required', 'string', 'in:New,Discovery,Proposal'],
             'owner_id' => ['required', 'integer', 'min:1'],
             'next_action' => ['nullable', 'string', 'max:220'],
             'follow_up' => ['nullable', 'date'],
         ]);
-        $this->pipelineAuthority->run($organization, $this->actor($request), ['sales.pipeline.update', 'sales.pipeline.move', 'sales.pipeline.follow_up'], fn (Membership $actor) => $this->workflow->saveNextStep(
+        $this->salesAuthority->run($organization, $this->actor($request), ['sales.pipeline.update', 'sales.pipeline.move', 'sales.pipeline.follow_up'], fn (Membership $actor) => $this->workflow->saveNextStep(
             $organization,
             $actor,
             $this->workflow->resolve($organization, $lead),
@@ -121,13 +119,13 @@ final class LeadController
 
     public function activity(Request $request, Organization $organization, string $lead): RedirectResponse
     {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.log']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.log']);
         $request->validate([
             'kind' => ['required', 'string', 'in:Note,Call,Meeting,Email,WhatsApp'],
             'note' => ['required', 'string', 'max:1600'],
         ]);
         $kind = $request->string('kind')->toString();
-        $this->pipelineAuthority->run($organization, $this->actor($request), ['sales.pipeline.log'], fn (Membership $actor) => $this->workflow->log($organization, $actor, $this->workflow->resolve($organization, $lead), $kind, $kind.' · '.trim($request->string('note')->toString())));
+        $this->salesAuthority->run($organization, $this->actor($request), ['sales.pipeline.log'], fn (Membership $actor) => $this->workflow->log($organization, $actor, $this->workflow->resolve($organization, $lead), $kind, $kind.' · '.trim($request->string('note')->toString())));
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Activity recorded']);
 
         return back();
@@ -143,10 +141,10 @@ final class LeadController
         $actor = $this->actor($request);
         $schedule = $request->string('action')->toString() === 'schedule';
         $operations = [$schedule ? 'sales.pipeline.follow_up' : 'sales.pipeline.update'];
-        $this->pipelineAuthority->authorize($request, $organization, $operations);
+        $this->salesAuthority->authorize($request, $organization, $operations);
         $tomorrow = now()->addDay()->toDateString();
 
-        $this->pipelineAuthority->run($organization, $actor, $operations, function (Membership $actor) use ($request, $organization, $schedule, $tomorrow): void {
+        $this->salesAuthority->run($organization, $actor, $operations, function (Membership $actor) use ($request, $organization, $schedule, $tomorrow): void {
             /** @var array<int, string> $keys */
             $keys = $request->input('leads');
             foreach ($keys as $key) {
@@ -180,7 +178,7 @@ final class LeadController
 
     public function import(Request $request, Organization $organization, CaptureEnquiry $action): RedirectResponse
     {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.create', 'sales.pipeline.import']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.create', 'sales.pipeline.import']);
         $request->validate([
             'rows' => ['required', 'array', 'min:1', 'max:100'],
             'rows.*.name' => ['required', 'string', 'max:120'],
@@ -198,7 +196,7 @@ final class LeadController
         /** @var array<int, array{name: string, organisation?: string|null, contact: string, need: string, source?: string|null, deliverables?: string|null}> $rows */
         $rows = $request->input('rows');
         $known = app(ImportContactMatches::class)->known($organization->id, array_map(static fn (array $row): string => trim($row['contact']), array_values($rows)));
-        $count = $this->pipelineAuthority->run($organization, $actor, ['sales.pipeline.create', 'sales.pipeline.import'], function (Membership $actor) use ($rows, $known, $request, $organization, $action): int {
+        $count = $this->salesAuthority->run($organization, $actor, ['sales.pipeline.create', 'sales.pipeline.import'], function (Membership $actor) use ($rows, $known, $request, $organization, $action): int {
             $count = 0;
             foreach ($rows as $i => $row) {
                 $contact = trim($row['contact']);
@@ -247,7 +245,7 @@ final class LeadController
 
     public function storeProposal(Request $request, Organization $organization, string $lead): RedirectResponse
     {
-        $this->authorize($request, $organization);
+        $this->salesAuthority->authorize($request, $organization, [], 'sales.proposals.view');
         $request->validate([
             'title' => ['required', 'string', 'max:250'],
             'expires_on' => ['required', 'date'],
@@ -273,14 +271,19 @@ final class LeadController
                 'tax_rate' => is_numeric($row['tax_rate'] ?? null) ? (string) $row['tax_rate'] : '0',
             ];
         }
-        $proposal = $this->workflow->saveProposal($organization, $this->actor($request), $this->workflow->resolve($organization, $lead), [
+        $operations = $request->filled('reference') ? ['sales.proposals.update'] : ['sales.proposals.create', 'sales.pipeline.view'];
+        if ($request->boolean('share')) {
+            $operations[] = 'sales.proposals.share';
+        }
+        $this->salesAuthority->authorize($request, $organization, $operations, 'sales.proposals.view');
+        $proposal = $this->salesAuthority->run($organization, $this->actor($request), $operations, fn (Membership $actor) => $this->workflow->saveProposal($organization, $actor, $this->workflow->resolve($organization, $lead), [
             'title' => trim($request->string('title')->toString()),
             'expires_on' => $request->string('expires_on')->toString(),
             'terms' => trim($request->string('terms')->toString()),
             'share' => $request->boolean('share'),
             'reference' => $request->filled('reference') ? $request->string('reference')->toString() : null,
             'lines' => $lines,
-        ]);
+        ]), 'sales.proposals.view');
         Inertia::flash('toast', ['type' => 'success', 'message' => $request->boolean('share') ? 'Proposal shared for review' : 'Proposal saved']);
 
         return redirect()->to('/work/'.$organization->slug.'/sales?view=proposals&open=p'.$proposal->id);
@@ -288,9 +291,9 @@ final class LeadController
 
     public function shareProposal(Request $request, Organization $organization, Proposal $proposal): RedirectResponse
     {
-        $this->authorize($request, $organization);
+        $this->salesAuthority->authorize($request, $organization, ['sales.proposals.share'], 'sales.proposals.view');
         abort_unless($proposal->organization_id === $organization->id, 404);
-        $this->workflow->share($organization, $this->actor($request), $proposal);
+        $this->salesAuthority->run($organization, $this->actor($request), ['sales.proposals.share'], fn (Membership $actor) => $this->workflow->share($organization, $actor, $proposal), 'sales.proposals.view');
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Proposal shared for review']);
 
         return back();
@@ -298,10 +301,10 @@ final class LeadController
 
     public function declineProposal(Request $request, Organization $organization, Proposal $proposal): RedirectResponse
     {
-        $this->authorize($request, $organization);
+        $this->salesAuthority->authorize($request, $organization, ['sales.proposals.decline'], 'sales.proposals.view');
         abort_unless($proposal->organization_id === $organization->id, 404);
         $request->validate(['reason' => ['nullable', 'string', 'max:1000']]);
-        $this->workflow->decline($organization, $this->actor($request), $proposal, $request->filled('reason') ? $request->string('reason')->toString() : null);
+        $this->salesAuthority->run($organization, $this->actor($request), ['sales.proposals.decline'], fn (Membership $actor) => $this->workflow->decline($organization, $actor, $proposal, $request->filled('reason') ? $request->string('reason')->toString() : null), 'sales.proposals.view');
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Proposal declined']);
 
         return back();
@@ -310,13 +313,16 @@ final class LeadController
     /** Draft outreach or a branded proposal copy in the document studio. */
     public function draftDocument(Request $request, Organization $organization, LetterDrafts $drafts): RedirectResponse
     {
-        $this->authorize($request, $organization);
         $request->validate([
             'kind' => ['required', 'in:Email,Proposal,Letter'],
             'title' => ['required', 'string', 'max:250'],
             'body' => ['required', 'string', 'max:20000'],
         ]);
-        $drafts->draft($organization, $this->actor($request), $request->string('kind')->toString(), $request->string('title')->toString(), $request->string('body')->toString());
+        $kind = $request->string('kind')->toString();
+        $resource = $kind === 'Proposal' ? 'sales.proposals' : 'sales.pipeline';
+        $operations = [$resource.'.draft', 'documents.manage'];
+        $this->salesAuthority->authorize($request, $organization, $operations, $resource.'.view');
+        $this->salesAuthority->run($organization, $this->actor($request), $operations, fn (Membership $actor) => $drafts->draft($organization, $actor, $kind, $request->string('title')->toString(), $request->string('body')->toString()), $resource.'.view');
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Draft created in the document studio']);
 
         return redirect()->to('/work/'.$organization->slug.'/documents');
@@ -382,12 +388,6 @@ final class LeadController
         $view = $request->input('view') === 'contacts' ? 'view=contacts&' : '';
 
         return '/work/'.$organization->slug.'/sales?'.$view.'open='.$lead;
-    }
-
-    private function authorize(Request $request, Organization $organization): void
-    {
-        $user = $request->user();
-        abort_unless($user !== null && $this->access->hasPermission($user, $organization, 'sales.manage'), 403);
     }
 
     private function actor(Request $request): Membership

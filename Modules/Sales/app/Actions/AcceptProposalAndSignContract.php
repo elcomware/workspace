@@ -2,6 +2,7 @@
 
 namespace Modules\Sales\Actions;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Catalogue\OfferPortfolio;
 use App\Contracts\Delivery\ProjectBrief;
@@ -25,6 +26,7 @@ final class AcceptProposalAndSignContract
 {
     public function __construct(
         private readonly ProjectIntake $intake,
+        private readonly AccessControl $access,
         private readonly OfferPortfolio $portfolio,
         private readonly MoveOpportunityStage $moveStage,
         private readonly AuditTrail $audit,
@@ -46,6 +48,8 @@ final class AcceptProposalAndSignContract
     public function handle(Organization $organization, Membership $actor, Proposal $proposal, array $data): Contract
     {
         return DB::transaction(function () use ($organization, $actor, $proposal, $data): Contract {
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.proposals.view');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.proposals.accept');
             // Acquire before the Contract account foreign key: the later project intake
             // and the client code edit must share the same lock order.
             ProjectAllocationLock::acquire($organization->id);
@@ -64,9 +68,9 @@ final class AcceptProposalAndSignContract
                 return $existingContract;
             }
 
-            if (in_array($locked->status, ['rejected', 'expired', 'superseded'], true)) {
+            if (! in_array($locked->status, ['sent', 'shared'], true) || $locked->expires_on->toDateString() < now()->toDateString()) {
                 throw ValidationException::withMessages([
-                    'proposal' => 'Rejected or expired proposals cannot be accepted.',
+                    'proposal' => 'Only a current shared proposal can be accepted.',
                 ]);
             }
 
@@ -91,7 +95,11 @@ final class AcceptProposalAndSignContract
             $opportunity = Opportunity::query()
                 ->where('organization_id', $organization->id)
                 ->whereKey($locked->opportunity_id)
+                ->lockForUpdate()
                 ->firstOrFail();
+            if (strtolower((string) $opportunity->stage()->value('name')) === 'lost') {
+                throw ValidationException::withMessages(['proposal' => 'Reopen the enquiry before accepting a proposal.']);
+            }
 
             $reference = $data['contract_reference'] !== null && trim($data['contract_reference']) !== ''
                 ? Str::upper(Str::limit(trim($data['contract_reference']), 60, ''))
