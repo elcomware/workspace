@@ -559,6 +559,36 @@ export default function Roles({
         setSelectedCode(cell.code);
         setTab('permissions');
     };
+    const actionCaption = (resource: string, key: string, fallback: string) => {
+        if (resource === 'access.client_purchase_claims' && key === 'issue')
+            return t('Prepare claim');
+        if (resource === 'access.client_purchases' && key === 'release')
+            return t('Release hold');
+        return t(fallback);
+    };
+    const renderCellButton = (cell: Cell, caption?: string) => {
+        const state = cell.code + ': ' + t(stateLabels[cell.state]);
+        return (
+            <button
+                type="button"
+                disabled={draft !== null && !editableCodes.includes(cell.code)}
+                aria-pressed={
+                    draft !== null ? draft.includes(cell.code) : undefined
+                }
+                className={
+                    'access-role-cell' +
+                    (caption ? ' access-role-action-chip' : '') +
+                    (selected?.code === cell.code ? ' is-selected' : '')
+                }
+                aria-label={state}
+                title={state}
+                onClick={() => select(cell, true)}
+            >
+                <StateIcon cell={cell} />
+                {caption && <span>{caption}</span>}
+            </button>
+        );
+    };
     const label = (resource: string) => t(resourceLabels[resource] ?? resource);
     return (
         <>
@@ -878,13 +908,20 @@ export default function Roles({
                                     );
                                     const operations =
                                         accessOperationColumns(groupResources);
+                                    const compactActions =
+                                        operations.length > 10;
                                     return (
                                         <div
                                             key={group}
                                             className="access-role-matrix-scroll"
                                         >
                                             <table
-                                                className="access-role-matrix-table"
+                                                className={
+                                                    'access-role-matrix-table' +
+                                                    (compactActions
+                                                        ? ' access-role-matrix-actions'
+                                                        : '')
+                                                }
                                                 aria-label={t(
                                                     domainLabels[group] ??
                                                         group,
@@ -893,52 +930,63 @@ export default function Roles({
                                                 <thead>
                                                     <tr>
                                                         <th>{t('Resource')}</th>
-                                                        {operations.map(
-                                                            ([key, name]) => {
-                                                                const Icon =
-                                                                    operationIcons[
-                                                                        key
-                                                                    ] ??
-                                                                    KeyRound;
-                                                                return (
-                                                                    <th
-                                                                        key={
+                                                        {compactActions ? (
+                                                            <th scope="col">
+                                                                {t(
+                                                                    'Operations',
+                                                                )}
+                                                            </th>
+                                                        ) : (
+                                                            operations.map(
+                                                                ([
+                                                                    key,
+                                                                    name,
+                                                                ]) => {
+                                                                    const Icon =
+                                                                        operationIcons[
                                                                             key
-                                                                        }
-                                                                        scope="col"
-                                                                        data-operation={
-                                                                            key
-                                                                        }
-                                                                        title={t(
-                                                                            name,
-                                                                        )}
-                                                                        aria-label={t(
-                                                                            name,
-                                                                        )}
-                                                                    >
-                                                                        <span className="access-role-operation">
-                                                                            <Icon
-                                                                                size={
-                                                                                    15
-                                                                                }
-                                                                            />
-                                                                            <span className="role-operation-short">
-                                                                                {t(
-                                                                                    operationCaptions[
-                                                                                        key
-                                                                                    ] ??
+                                                                        ] ??
+                                                                        KeyRound;
+                                                                    return (
+                                                                        <th
+                                                                            key={
+                                                                                key
+                                                                            }
+                                                                            scope="col"
+                                                                            data-operation={
+                                                                                key
+                                                                            }
+                                                                            title={t(
+                                                                                name,
+                                                                            )}
+                                                                            aria-label={t(
+                                                                                name,
+                                                                            )}
+                                                                        >
+                                                                            <span className="access-role-operation">
+                                                                                <Icon
+                                                                                    size={
+                                                                                        15
+                                                                                    }
+                                                                                />
+                                                                                <span className="role-operation-short">
+                                                                                    {t(
+                                                                                        operationCaptions[
+                                                                                            key
+                                                                                        ] ??
+                                                                                            name,
+                                                                                    )}
+                                                                                </span>
+                                                                                <span className="role-operation-full">
+                                                                                    {t(
                                                                                         name,
-                                                                                )}
+                                                                                    )}
+                                                                                </span>
                                                                             </span>
-                                                                            <span className="role-operation-full">
-                                                                                {t(
-                                                                                    name,
-                                                                                )}
-                                                                            </span>
-                                                                        </span>
-                                                                    </th>
-                                                                );
-                                                            },
+                                                                        </th>
+                                                                    );
+                                                                },
+                                                            )
                                                         )}
                                                     </tr>
                                                 </thead>
@@ -946,8 +994,10 @@ export default function Roles({
                                                     <tr className="access-role-domain">
                                                         <th
                                                             colSpan={
-                                                                operations.length +
-                                                                1
+                                                                compactActions
+                                                                    ? 2
+                                                                    : operations.length +
+                                                                      1
                                                             }
                                                         >
                                                             <span className="access-role-domain-label">
@@ -1015,95 +1065,86 @@ export default function Roles({
                                                                         </span>
                                                                     </button>
                                                                 </th>
-                                                                {operations.map(
-                                                                    ([key]) => {
-                                                                        const rawCell =
-                                                                            row
-                                                                                .operations[
-                                                                                key
-                                                                            ];
-                                                                        const cell =
-                                                                            rawCell
-                                                                                ? displayCell(
-                                                                                      rawCell,
-                                                                                  )
-                                                                                : undefined;
-                                                                        return (
-                                                                            <td
-                                                                                key={
-                                                                                    key
-                                                                                }
-                                                                            >
-                                                                                {cell ? (
-                                                                                    <button
-                                                                                        type="button"
-                                                                                        disabled={
-                                                                                            draft !==
-                                                                                                null &&
-                                                                                            !editableCodes.includes(
-                                                                                                cell.code,
-                                                                                            )
-                                                                                        }
-                                                                                        aria-pressed={
-                                                                                            draft !==
-                                                                                            null
-                                                                                                ? draft.includes(
-                                                                                                      cell.code,
-                                                                                                  )
-                                                                                                : undefined
-                                                                                        }
-                                                                                        className={
-                                                                                            'access-role-cell' +
-                                                                                            (selected?.code ===
-                                                                                            cell.code
-                                                                                                ? ' is-selected'
-                                                                                                : '')
-                                                                                        }
-                                                                                        aria-label={
-                                                                                            cell.code +
-                                                                                            ': ' +
-                                                                                            t(
-                                                                                                stateLabels[
-                                                                                                    cell
-                                                                                                        .state
-                                                                                                ],
-                                                                                            )
-                                                                                        }
-                                                                                        title={
-                                                                                            cell.code +
-                                                                                            ': ' +
-                                                                                            t(
-                                                                                                stateLabels[
-                                                                                                    cell
-                                                                                                        .state
-                                                                                                ],
-                                                                                            )
-                                                                                        }
-                                                                                        onClick={() =>
-                                                                                            select(
-                                                                                                cell,
-                                                                                                true,
-                                                                                            )
-                                                                                        }
-                                                                                    >
-                                                                                        <StateIcon
-                                                                                            cell={
-                                                                                                cell
+                                                                {compactActions ? (
+                                                                    <td>
+                                                                        <div className="access-role-action-list">
+                                                                            {operations.map(
+                                                                                ([
+                                                                                    key,
+                                                                                    name,
+                                                                                ]) => {
+                                                                                    const rawCell =
+                                                                                        row
+                                                                                            .operations[
+                                                                                            key
+                                                                                        ];
+                                                                                    if (
+                                                                                        !rawCell
+                                                                                    )
+                                                                                        return null;
+                                                                                    const cell =
+                                                                                        displayCell(
+                                                                                            rawCell,
+                                                                                        );
+                                                                                    return (
+                                                                                        <span
+                                                                                            key={
+                                                                                                key
                                                                                             }
-                                                                                        />
-                                                                                    </button>
-                                                                                ) : (
-                                                                                    <span
-                                                                                        aria-label={t(
-                                                                                            'Unavailable',
-                                                                                        )}
-                                                                                    >
-                                                                                        <StateIcon />
-                                                                                    </span>
-                                                                                )}
-                                                                            </td>
-                                                                        );
-                                                                    },
+                                                                                        >
+                                                                                            {renderCellButton(
+                                                                                                cell,
+                                                                                                actionCaption(
+                                                                                                    row.resource,
+                                                                                                    key,
+                                                                                                    name,
+                                                                                                ),
+                                                                                            )}
+                                                                                        </span>
+                                                                                    );
+                                                                                },
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                ) : (
+                                                                    operations.map(
+                                                                        ([
+                                                                            key,
+                                                                        ]) => {
+                                                                            const rawCell =
+                                                                                row
+                                                                                    .operations[
+                                                                                    key
+                                                                                ];
+                                                                            const cell =
+                                                                                rawCell
+                                                                                    ? displayCell(
+                                                                                          rawCell,
+                                                                                      )
+                                                                                    : undefined;
+                                                                            return (
+                                                                                <td
+                                                                                    key={
+                                                                                        key
+                                                                                    }
+                                                                                >
+                                                                                    {cell ? (
+                                                                                        renderCellButton(
+                                                                                            cell,
+                                                                                        )
+                                                                                    ) : (
+                                                                                        <span
+                                                                                            aria-label={t(
+                                                                                                'Unavailable',
+                                                                                            )}
+                                                                                        >
+                                                                                            <StateIcon />
+                                                                                        </span>
+                                                                                    )}
+                                                                                </td>
+                                                                            );
+                                                                        },
+                                                                    )
                                                                 )}
                                                             </tr>
                                                         ),
