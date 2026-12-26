@@ -43,6 +43,11 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'access.roles.view');
     }
 
+    public function createRoles(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.roles.create');
+    }
+
     public function viewRoleAssignments(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'access.role_assignments.view');
