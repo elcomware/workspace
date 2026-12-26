@@ -182,3 +182,19 @@ await test('role assignment navigation is independent from role definitions and 
     assert.ok(!keys(model).includes('access-roles'));
     assert.ok(!keys(model).includes('access-individual-grants'));
 });
+
+await test('staff account navigation is separately gated from roles, assignments and individual grants', () => {
+    const keys = (model) =>
+        model.sections.flatMap((section) =>
+            section.links.map((link) => link.key),
+        );
+    assert.ok(!keys(make(context)).includes('access-staff-accounts'));
+    const model = make({
+        ...context,
+        navigation: { ...context.navigation, canViewStaffAccounts: true },
+    });
+    assert.ok(keys(model).includes('access-staff-accounts'));
+    assert.ok(!keys(model).includes('access-roles'));
+    assert.ok(!keys(model).includes('access-role-assignments'));
+    assert.ok(!keys(model).includes('access-individual-grants'));
+});

@@ -19,6 +19,7 @@ export type WorkspaceContext = {
         canManageControls?: boolean;
         canViewIndividualGrants?: boolean;
         canViewRoles?: boolean;
+        canViewStaffAccounts?: boolean;
         canViewRoleAssignments?: boolean;
         canManageTeamAccess?: boolean;
         canManageEntities?: boolean;

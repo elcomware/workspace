@@ -1,0 +1,516 @@
+import { Head, Link, router } from '@inertiajs/react';
+import {
+    ChevronLeft,
+    ChevronRight,
+    Search,
+    UsersRound,
+    ShieldCheck,
+    UserRound,
+    KeyRound,
+    UserCheck,
+    MailPlus,
+    UserRoundX,
+} from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '@/components/design-system/Button';
+import { Panel } from '@/components/design-system/Panel';
+import { Combobox } from '@/components/design-system/Controls';
+import { TabList } from '@/components/design-system/TabList';
+import { PersonAvatar } from '@/components/design-system/PersonAvatar';
+import { useT } from '@/lib/i18n';
+import { useFormat } from '@/lib/format';
+import '@Modules/Access/resources/css/role-directory.css';
+
+type Status = 'active' | 'invited' | 'suspended';
+type Scope = 'organization' | 'unit' | 'team';
+type Row = {
+    id: number;
+    name: string;
+    email: string;
+    status: Status;
+    joined: string;
+    emailVerified: boolean;
+};
+type Scoped = {
+    id: number;
+    scope: Scope;
+    scopeName: string | null;
+    starts: string;
+    ends: string | null;
+};
+type Detail = Row & {
+    teams: { id: number; name: string; unit: string | null }[];
+    roleAssignments: (Scoped & { role: string })[] | null;
+    individualGrants: (Scoped & { code: string; revoked: boolean })[] | null;
+};
+type Register = {
+    stats: Record<Status, number>;
+    rows: Row[];
+    selected: Detail | null;
+    total: number;
+    page: number;
+    perPage: number;
+    search: string;
+    status: Status | 'all';
+};
+const labels = {
+    active: 'Staff account active',
+    invited: 'Staff account invited',
+    suspended: 'Staff account suspended',
+} as const;
+const totalsLabels = {
+    active: 'Staff accounts active',
+    invited: 'Staff accounts invited',
+    suspended: 'Staff accounts suspended',
+} as const;
+const scopeLabels = {
+    organization: 'Organisation',
+    unit: 'Business unit',
+    team: 'Specific team',
+} as const;
+
+export default function StaffAccounts({
+    organization,
+    register,
+}: {
+    organization: { slug: string; name: string };
+    register: Register;
+}) {
+    const { t } = useT(),
+        format = useFormat();
+    const base = '/work/' + organization.slug + '/access';
+    const [search, setSearch] = useState(register.search);
+    const [tab, setTab] = useState<'account' | 'roles' | 'grants'>('account');
+    const selected = register.selected;
+    const visit = (
+        query: Partial<{
+            search: string;
+            status: string;
+            page: number;
+            member: number | null;
+        }>,
+    ) => {
+        setTab('account');
+        router.get(
+            base + '/staff-accounts',
+            {
+                search: register.search,
+                status: register.status,
+                page: register.page,
+                ...query,
+            },
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+    const scopeOf = (item: Scoped) =>
+        t(scopeLabels[item.scope]) +
+        (item.scopeName ? ' · ' + item.scopeName : '');
+    return (
+        <>
+            <Head title={t('Team accounts')} />
+            <div className="access-role-desk access-staff-desk">
+                <div className="access-assignment-grid">
+                    <div className="access-staff-main">
+                        <div
+                            className="access-staff-summary"
+                            aria-label={t('Account status')}
+                        >
+                            {(['active', 'invited', 'suspended'] as const).map(
+                                (status) => (
+                                    <button
+                                        key={status}
+                                        type="button"
+                                        className="access-staff-stat"
+                                        data-state={status}
+                                        aria-pressed={
+                                            register.status === status
+                                        }
+                                        onClick={() =>
+                                            visit({
+                                                status:
+                                                    register.status === status
+                                                        ? 'all'
+                                                        : status,
+                                                page: 1,
+                                                member: null,
+                                            })
+                                        }
+                                    >
+                                        <span>
+                                            {status === 'active' ? (
+                                                <UserCheck size={16} />
+                                            ) : status === 'invited' ? (
+                                                <MailPlus size={16} />
+                                            ) : (
+                                                <UserRoundX size={16} />
+                                            )}
+                                            {t(totalsLabels[status])}
+                                        </span>
+                                        <strong>
+                                            {format.number(
+                                                register.stats[status],
+                                            )}
+                                        </strong>
+                                    </button>
+                                ),
+                            )}
+                        </div>
+                        <Panel
+                            title={
+                                <span className="access-role-title-label">
+                                    <UsersRound size={19} />
+                                    {t('Team accounts')} (
+                                    {format.number(register.total)})
+                                </span>
+                            }
+                        >
+                            <div className="access-role-toolbar">
+                                <form
+                                    className="access-role-search"
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        visit({
+                                            search,
+                                            page: 1,
+                                            member: null,
+                                        });
+                                    }}
+                                >
+                                    <Search size={16} />
+                                    <input
+                                        type="search"
+                                        aria-label={t('Search team accounts')}
+                                        value={search}
+                                        placeholder={t('Search team accounts')}
+                                        onChange={(event) =>
+                                            setSearch(event.target.value)
+                                        }
+                                    />
+                                    <Button size="sm" type="submit">
+                                        {t('Search')}
+                                    </Button>
+                                </form>
+                                <Combobox
+                                    label={t('Status')}
+                                    value={register.status}
+                                    options={[
+                                        {
+                                            value: 'all',
+                                            label: t('All statuses'),
+                                        },
+                                        ...Object.entries(labels).map(
+                                            ([value, label]) => ({
+                                                value,
+                                                label: t(label),
+                                            }),
+                                        ),
+                                    ]}
+                                    onChange={(status) =>
+                                        visit({ status, page: 1, member: null })
+                                    }
+                                />
+                            </div>
+                            <div className="access-role-items">
+                                {register.rows.map((row) => (
+                                    <button
+                                        key={row.id}
+                                        className="access-role-item"
+                                        type="button"
+                                        aria-pressed={selected?.id === row.id}
+                                        onClick={() =>
+                                            visit({ member: row.id })
+                                        }
+                                    >
+                                        <PersonAvatar
+                                            id={row.id}
+                                            name={row.name}
+                                            size={34}
+                                        />
+                                        <span>
+                                            <strong>{row.name}</strong>
+                                            <small>{row.email}</small>
+                                        </span>
+                                        <span
+                                            className="access-assignment-state"
+                                            data-state={row.status}
+                                        >
+                                            {t(labels[row.status])}
+                                        </span>
+                                    </button>
+                                ))}
+                                {!register.rows.length && (
+                                    <p className="access-role-note">
+                                        {t('No matching team accounts')}
+                                    </p>
+                                )}
+                            </div>
+                            <div className="access-role-pager">
+                                <Button
+                                    size="sm"
+                                    disabled={register.page <= 1}
+                                    aria-label={t('Previous page')}
+                                    onClick={() =>
+                                        visit({
+                                            page: register.page - 1,
+                                            member: null,
+                                        })
+                                    }
+                                >
+                                    <ChevronLeft size={16} />
+                                </Button>
+                                <span>
+                                    {format.number(register.page)} /{' '}
+                                    {format.number(
+                                        Math.max(
+                                            1,
+                                            Math.ceil(
+                                                register.total /
+                                                    register.perPage,
+                                            ),
+                                        ),
+                                    )}
+                                </span>
+                                <Button
+                                    size="sm"
+                                    disabled={
+                                        register.page * register.perPage >=
+                                        register.total
+                                    }
+                                    aria-label={t('Next page')}
+                                    onClick={() =>
+                                        visit({
+                                            page: register.page + 1,
+                                            member: null,
+                                        })
+                                    }
+                                >
+                                    <ChevronRight size={16} />
+                                </Button>
+                            </div>
+                        </Panel>
+                    </div>
+                    {selected && (
+                        <Panel
+                            className="access-assignment-inspector access-role-inspector"
+                            title={
+                                <span className="access-role-title-label">
+                                    <PersonAvatar
+                                        id={selected.id}
+                                        name={selected.name}
+                                        size={38}
+                                    />
+                                    {selected.name}
+                                </span>
+                            }
+                        >
+                            <TabList
+                                id="staff-account-inspector"
+                                className="access-role-inspector-tabs"
+                                label={t('Account details')}
+                                attached
+                                items={[
+                                    {
+                                        id: 'account',
+                                        label: t('Account'),
+                                        icon: UserRound,
+                                    },
+                                    ...(selected.roleAssignments !== null
+                                        ? [
+                                              {
+                                                  id: 'roles' as const,
+                                                  label: t('Roles & scope'),
+                                                  icon: ShieldCheck,
+                                              },
+                                          ]
+                                        : []),
+                                    ...(selected.individualGrants !== null
+                                        ? [
+                                              {
+                                                  id: 'grants' as const,
+                                                  label: t('Permissions'),
+                                                  icon: KeyRound,
+                                              },
+                                          ]
+                                        : []),
+                                ]}
+                                value={tab}
+                                onChange={setTab}
+                            />
+                            {tab === 'account' ? (
+                                <div>
+                                    <dl>
+                                        <dt>{t('Email')}</dt>
+                                        <dd>{selected.email}</dd>
+                                        <dt>{t('Status')}</dt>
+                                        <dd>{t(labels[selected.status])}</dd>
+                                        <dt>{t('Email verification')}</dt>
+                                        <dd>
+                                            {t(
+                                                selected.emailVerified
+                                                    ? 'Verified'
+                                                    : 'Not verified',
+                                            )}
+                                        </dd>
+                                        <dt>{t('Joined')}</dt>
+                                        <dd>{format.date(selected.joined)}</dd>
+                                    </dl>
+                                    <Panel
+                                        title={t('Current team memberships')}
+                                    >
+                                        <div className="access-role-members">
+                                            {selected.teams.map((team) => (
+                                                <div key={team.id}>
+                                                    <UsersRound size={17} />
+                                                    <span>
+                                                        <strong>
+                                                            {team.name}
+                                                        </strong>
+                                                        {team.unit && (
+                                                            <small>
+                                                                {team.unit}
+                                                            </small>
+                                                        )}
+                                                    </span>
+                                                </div>
+                                            ))}
+                                            {!selected.teams.length && (
+                                                <p>
+                                                    {t(
+                                                        'No current team memberships',
+                                                    )}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </Panel>
+                                </div>
+                            ) : tab === 'roles' &&
+                              selected.roleAssignments !== null ? (
+                                <div className="access-role-inspector-body">
+                                    <p className="access-role-note">
+                                        {t(
+                                            'Recorded role assignments. Team membership does not grant a role.',
+                                        )}
+                                    </p>
+                                    <div className="access-role-members">
+                                        {selected.roleAssignments.map(
+                                            (item) => (
+                                                <div key={item.id}>
+                                                    <ShieldCheck size={17} />
+                                                    <span>
+                                                        <Link
+                                                            href={
+                                                                base +
+                                                                '/role-assignments?assignment=' +
+                                                                item.id
+                                                            }
+                                                        >
+                                                            <strong>
+                                                                {item.role}
+                                                            </strong>
+                                                            <ChevronRight
+                                                                size={14}
+                                                            />
+                                                        </Link>
+                                                        <small>
+                                                            {scopeOf(item)}
+                                                        </small>
+                                                        <small>
+                                                            {format.date(
+                                                                item.starts,
+                                                            )}{' '}
+                                                            ·{' '}
+                                                            {item.ends
+                                                                ? format.date(
+                                                                      item.ends,
+                                                                  )
+                                                                : t(
+                                                                      'No expiry',
+                                                                  )}
+                                                        </small>
+                                                    </span>
+                                                </div>
+                                            ),
+                                        )}
+                                        {!selected.roleAssignments.length && (
+                                            <p>{t('No role assignments')}</p>
+                                        )}
+                                    </div>
+                                    {selected.roleAssignments.length === 20 && (
+                                        <p>
+                                            {t(
+                                                'Showing the latest 20 records.',
+                                            )}
+                                        </p>
+                                    )}
+                                </div>
+                            ) : tab === 'grants' &&
+                              selected.individualGrants !== null ? (
+                                <div className="access-role-inspector-body">
+                                    <p className="access-role-note">
+                                        {t(
+                                            'Recorded individual permission grants.',
+                                        )}
+                                    </p>
+                                    <div className="access-role-members">
+                                        {selected.individualGrants.map(
+                                            (item) => (
+                                                <div key={item.id}>
+                                                    <KeyRound size={17} />
+                                                    <span>
+                                                        <Link
+                                                            href={
+                                                                base +
+                                                                '/grants?grant=' +
+                                                                item.id
+                                                            }
+                                                        >
+                                                            <strong>
+                                                                {item.code}
+                                                            </strong>
+                                                            <ChevronRight
+                                                                size={14}
+                                                            />
+                                                        </Link>
+                                                        <small>
+                                                            {scopeOf(item)}
+                                                        </small>
+                                                        <small>
+                                                            {item.revoked
+                                                                ? t('Revoked')
+                                                                : format.date(
+                                                                      item.starts,
+                                                                  ) +
+                                                                  ' · ' +
+                                                                  (item.ends
+                                                                      ? format.date(
+                                                                            item.ends,
+                                                                        )
+                                                                      : t(
+                                                                            'No expiry',
+                                                                        ))}
+                                                        </small>
+                                                    </span>
+                                                </div>
+                                            ),
+                                        )}
+                                        {!selected.individualGrants.length && (
+                                            <p>{t('No individual grants')}</p>
+                                        )}
+                                    </div>
+                                    {selected.individualGrants.length ===
+                                        20 && (
+                                        <p>
+                                            {t(
+                                                'Showing the latest 20 records.',
+                                            )}
+                                        </p>
+                                    )}
+                                </div>
+                            ) : null}
+                        </Panel>
+                    )}
+                </div>
+            </div>
+        </>
+    );
+}

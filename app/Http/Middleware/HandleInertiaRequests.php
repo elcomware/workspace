@@ -75,6 +75,7 @@ class HandleInertiaRequests extends Middleware
         $canManageControlsInNavigation = false;
         $canViewIndividualGrants = false;
         $canViewRoles = false;
+        $canViewStaffAccounts = false;
         $canViewRoleAssignments = false;
         $canManageTeamAccess = false;
         $canManageEntitiesInNavigation = false;
@@ -139,6 +140,7 @@ class HandleInertiaRequests extends Middleware
             }
             $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
             $canViewRoleAssignments = Route::has('access.assignments.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.role_assignments.view');
+            $canViewStaffAccounts = Route::has('access.staff-accounts.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.staff_accounts.view');
             $canViewRoles = Route::has('access.roles.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.roles.view');
             $canManageTeamAccess = $canManageControlsInNavigation || array_intersect($navigationPermissions, ['roles.manage', 'members.manage', 'invitations.manage']) !== [];
             $canViewIndividualGrants = Route::has('access.grants.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.individual_grants.view');
@@ -196,6 +198,7 @@ class HandleInertiaRequests extends Middleware
                     'canManageControls' => $canManageControlsInNavigation,
                     'canViewIndividualGrants' => $canViewIndividualGrants,
                     'canViewRoles' => $canViewRoles,
+                    'canViewStaffAccounts' => $canViewStaffAccounts,
                     'canViewRoleAssignments' => $canViewRoleAssignments,
                     'canManageTeamAccess' => $canManageTeamAccess,
                     'canManageEntities' => $canManageEntitiesInNavigation,

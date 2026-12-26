@@ -8,12 +8,25 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
+use Inertia\Response;
 use Modules\Access\Actions\ChangeMemberRole;
 use Modules\Access\Actions\UpdateMemberProfile;
 use Modules\Access\Actions\UpdateMemberStatus;
+use Modules\Access\Queries\StaffAccountsDirectory;
 
 final class MemberController
 {
+    public function index(Request $request, Organization $organization, StaffAccountsDirectory $directory): Response
+    {
+        Gate::authorize('viewStaffAccounts', $organization);
+        $data = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'in:all,active,invited,suspended'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000'], 'member' => ['nullable', 'integer', 'min:1']]);
+
+        return Inertia::render('access/staff-accounts', [
+            'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
+            'register' => $directory->read($organization, trim((string) ($data['search'] ?? '')), $data['status'] ?? 'all', (int) ($data['page'] ?? 1), isset($data['member']) ? (int) $data['member'] : null, Gate::allows('viewRoleAssignments', $organization), Gate::allows('viewIndividualGrants', $organization)),
+        ]);
+    }
+
     public function updateStatus(Request $request, Organization $organization, Membership $membership, UpdateMemberStatus $action): RedirectResponse
     {
         Gate::authorize('manageMembers', $organization);
