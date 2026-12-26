@@ -2,6 +2,7 @@
 import { editorial } from '../lib/editorial';
 import type { Lang } from '../lib/model';
 import { useT, type Translate } from '@/lib/i18n';
+import { useEntries } from '../lib/content';
 
 export function pageMeta(lang: Lang, path: string, t: Translate) {
     const names: Record<string, string> = {
@@ -113,5 +114,32 @@ export function pageMeta(lang: Lang, path: string, t: Translate) {
 
 export function usePageMeta(lang: Lang, path: string) {
     const { t } = useT();
+    const entries = useEntries();
+    const [section, slug] = path.split('/');
+    const kind =
+        section === 'services'
+            ? 'service'
+            : section === 'work'
+              ? 'work'
+              : section === 'insights'
+                ? 'article'
+                : null;
+    if (
+        kind &&
+        slug &&
+        editorial[lang][section as 'services' | 'work' | 'insights'].some(
+            (item) => item.id === slug,
+        )
+    ) {
+        const copy = entries.find(
+            (entry) => entry.kind === kind && entry.id === slug,
+        )?.published?.[lang];
+        return copy?.title.trim()
+            ? { title: copy.title, description: copy.summary }
+            : {
+                  title: t('This page is no longer available.'),
+                  description: '',
+              };
+    }
     return pageMeta(lang, path, t);
 }
