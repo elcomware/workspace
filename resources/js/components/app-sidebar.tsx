@@ -123,11 +123,15 @@ export function AppSidebar() {
             defaultOpen: true,
             items: activeOrg
                 ? [
-                      {
-                          title: 'Document studio',
-                          href: `/work/${activeOrg.slug}/documents`,
-                          icon: FileText,
-                      },
+                      ...(workspace.navigation?.canViewDocuments
+                          ? [
+                                {
+                                    title: 'Document studio',
+                                    href: `/work/${activeOrg.slug}/documents`,
+                                    icon: FileText,
+                                },
+                            ]
+                          : []),
                       {
                           title: 'Communications',
                           href: `/work/${activeOrg.slug}/communications`,

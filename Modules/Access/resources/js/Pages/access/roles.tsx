@@ -102,6 +102,9 @@ const stateLabels = {
 } as const;
 const resourceLabels: Record<string, string> = {
     'access.roles': 'Roles',
+    'documents.entries': 'Documents',
+    'documents.brands': 'Permission resource Brand profiles',
+    'documents.templates': 'Permission resource Document templates',
     'sales.orders': 'Orders',
     'sales.contacts': 'Contacts',
     'sales.accounts': 'Client accounts',
@@ -122,6 +125,7 @@ const resourceLabels: Record<string, string> = {
 };
 const domainLabels: Record<string, string> = {
     access: 'Access',
+    documents: 'Documents',
     finance: 'Finance',
     sales: 'Sales',
     people: 'People',
@@ -133,6 +137,7 @@ const domainLabels: Record<string, string> = {
 
 const operationIcons: Record<string, LucideIcon> = {
     view: Eye,
+    view_all: Eye,
     create: Plus,
     update: Pencil,
     delete: Trash2,
@@ -154,6 +159,7 @@ const operationIcons: Record<string, LucideIcon> = {
 };
 const operationCaptions: Record<string, string> = {
     view: 'Permission mini View',
+    view_all: 'Permission mini View all',
     create: 'Permission mini Add',
     update: 'Permission mini Edit',
     delete: 'Permission mini Delete',
@@ -175,6 +181,9 @@ const operationCaptions: Record<string, string> = {
 };
 const resourceIcons: Record<string, LucideIcon> = {
     'access.roles': ShieldCheck,
+    'documents.entries': FileText,
+    'documents.brands': FileText,
+    'documents.templates': FileText,
     'sales.orders': ShoppingBag,
     'sales.contacts': UsersRound,
     'sales.accounts': UsersRound,

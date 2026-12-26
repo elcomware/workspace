@@ -30,6 +30,8 @@ final class DocumentsController
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
 
+        abort_unless($this->access->hasPermission($request->user(), $organization, 'documents.entries.view'), 403);
+
         return Inertia::render('documents/index', [
             ...$data->forOrganization($organization, $membership),
             'incoming' => $this->incomingFromQuery($request),
@@ -387,6 +389,6 @@ final class DocumentsController
     {
         $user = $request->user();
 
-        return $user !== null && $this->access->hasPermission($user, $organization, 'access.manage');
+        return $user !== null && $this->access->hasPermission($user, $organization, 'documents.entries.view_all');
     }
 }
