@@ -30,6 +30,8 @@ import '@Modules/Access/resources/css/role-directory.css';
 type Cell = {
     code: string;
     description: string;
+    includedBy: string[];
+    canonical: boolean;
     state: 'granted' | 'inherited' | 'not_granted';
 };
 type Resource = {
@@ -46,6 +48,8 @@ type RoleRow = {
 };
 type RoleDetail = RoleRow & {
     directCodes: string[];
+    revision: string;
+    editable: boolean;
     matrix: Resource[];
     legacy: Legacy[];
     memberAssignments: Array<{
@@ -219,17 +223,132 @@ function CreateRoleDialog({
     );
 }
 
+function ReviewRoleDialog({
+    path,
+    role,
+    original,
+    codes,
+    close,
+    saved,
+}: {
+    path: string;
+    role: RoleDetail;
+    original: string[];
+    codes: string[];
+    close: () => void;
+    saved: () => void;
+}) {
+    const { t } = useT();
+    const form = useForm({
+        codes,
+        expected_revision: role.revision,
+        reason: '',
+    });
+    const added = codes.filter((code) => !original.includes(code));
+    const removed = original.filter((code) => !codes.includes(code));
+    return (
+        <NativeModalFrame
+            className="access-role-modal"
+            onRequestClose={() => !form.processing && close()}
+            aria-labelledby="review-role-title"
+        >
+            <header className="access-role-modal-head">
+                <h2 id="review-role-title" className="ew-modal-title">
+                    <ShieldCheck size={18} />
+                    {t('Review permission changes')}
+                </h2>
+                <Button
+                    variant="icon"
+                    size="sm"
+                    disabled={form.processing}
+                    onClick={close}
+                    aria-label={t('Close')}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.put(path + '/' + role.id + '/canonical-permissions', {
+                        preserveScroll: true,
+                        onSuccess: saved,
+                    });
+                }}
+            >
+                <div className="access-role-modal-fields">
+                    <strong>{role.title}</strong>
+                    <p>
+                        {t(
+                            'Only these direct resource permissions will change. Existing legacy permissions remain unchanged.',
+                        )}
+                    </p>
+                    <div className="access-role-change-list">
+                        {added.map((code) => (
+                            <div key={code}>
+                                <Plus className="role-granted" size={16} />
+                                <code>{code}</code>
+                            </div>
+                        ))}
+                        {removed.map((code) => (
+                            <div key={code}>
+                                <Minus size={16} />
+                                <code>{code}</code>
+                            </div>
+                        ))}
+                    </div>
+                    <label htmlFor="role-edit-reason">{t('Reason')}</label>
+                    <textarea
+                        id="role-edit-reason"
+                        data-dialog-initial-focus
+                        required
+                        maxLength={500}
+                        value={form.data.reason}
+                        onChange={(event) =>
+                            form.setData('reason', event.target.value)
+                        }
+                    />
+                    <InputError
+                        message={
+                            form.errors.reason ||
+                            form.errors.expected_revision ||
+                            form.errors.codes
+                        }
+                    />
+                </div>
+                <footer className="access-role-modal-foot">
+                    <Button disabled={form.processing} onClick={close}>
+                        {t('Back')}
+                    </Button>
+                    <Button
+                        variant="primary"
+                        type="submit"
+                        loading={form.processing}
+                        disabled={!form.data.reason.trim()}
+                    >
+                        {t('Confirm changes')}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
+
 export default function Roles({
     organization,
     register,
     canViewAssignments,
     canCreateRole,
+    canUpdateRole,
+    editableCodes,
     canManageLegacyRoles,
 }: {
     organization: { slug: string; name: string };
     register: Register;
     canViewAssignments: boolean;
     canCreateRole: boolean;
+    canUpdateRole: boolean;
+    editableCodes: string[];
     canManageLegacyRoles: boolean;
 }) {
     const { t } = useT(),
@@ -237,6 +356,8 @@ export default function Roles({
     const path = '/work/' + organization.slug + '/access/roles';
     const [roleSearch, setRoleSearch] = useState(register.search);
     const [createOpen, setCreateOpen] = useState(false);
+    const [draft, setDraft] = useState<string[] | null>(null);
+    const [review, setReview] = useState(false);
     const [resourceSearch, setResourceSearch] = useState('');
     const [domain, setDomain] = useState('all');
     const [selectedCode, setSelectedCode] = useState('');
@@ -254,10 +375,32 @@ export default function Roles({
                 : [],
         [role],
     );
-    const selected =
+    const original =
+        role?.matrix.flatMap((row) =>
+            Object.values(row.operations)
+                .filter((cell) => cell.state === 'granted')
+                .map((cell) => cell.code),
+        ) ?? [];
+    const dirty =
+        draft !== null &&
+        (draft.length !== original.length ||
+            draft.some((code) => !original.includes(code)));
+    function displayCell(cell: Cell): Cell {
+        if (draft === null || !cell.canonical) return cell;
+        return {
+            ...cell,
+            state: draft.includes(cell.code)
+                ? 'granted'
+                : cell.includedBy.some((code) => draft.includes(code))
+                  ? 'inherited'
+                  : 'not_granted',
+        };
+    }
+    const selectedRaw =
         cells.find((cell) => cell.code === selectedCode) ??
         cells.find((cell) => cell.state === 'granted') ??
         cells[0];
+    const selected = selectedRaw ? displayCell(selectedRaw) : undefined;
     const query = resourceSearch.trim().toLowerCase();
     const matches = (group: string, code: string, description: string) =>
         (domain === 'all' || domain === group) &&
@@ -275,6 +418,7 @@ export default function Roles({
     const groups = [...new Set(resources.map((row) => row.domain))];
     const pageCount = Math.max(1, Math.ceil(register.total / register.perPage));
     const visit = (search: string, page: number, roleId?: number) => {
+        if (draft !== null) return;
         setSelectedCode('');
         setTab('permissions');
         router.get(
@@ -283,7 +427,13 @@ export default function Roles({
             { preserveState: true, preserveScroll: true, replace: true },
         );
     };
-    const select = (cell: Cell) => {
+    const select = (cell: Cell, toggle = false) => {
+        if (toggle && draft !== null && editableCodes.includes(cell.code))
+            setDraft(
+                draft.includes(cell.code)
+                    ? draft.filter((code) => code !== cell.code)
+                    : [...draft, cell.code],
+            );
         setSelectedCode(cell.code);
         setTab('permissions');
     };
@@ -324,6 +474,7 @@ export default function Roles({
                                     size="sm"
                                     variant="primary"
                                     onClick={() => setCreateOpen(true)}
+                                    disabled={draft !== null}
                                 >
                                     <Plus size={16} />
                                     {t('Create role')}
@@ -348,19 +499,26 @@ export default function Roles({
                             <input
                                 type="search"
                                 aria-label={t('Search roles')}
+                                disabled={draft !== null}
                                 placeholder={t('Search roles')}
                                 value={roleSearch}
                                 onChange={(event) =>
                                     setRoleSearch(event.target.value)
                                 }
                             />
-                            <Button size="sm" type="submit" variant="ghost">
+                            <Button
+                                size="sm"
+                                type="submit"
+                                variant="ghost"
+                                disabled={draft !== null}
+                            >
                                 {t('Search')}
                             </Button>
                         </form>
                         <div className="access-role-mobile-picker">
                             <Combobox
                                 label={t('Choose a role')}
+                                disabled={draft !== null}
                                 value={role ? String(role.id) : ''}
                                 onChange={(value) =>
                                     visit(
@@ -381,6 +539,7 @@ export default function Roles({
                                     key={row.id}
                                     type="button"
                                     className="access-role-item"
+                                    disabled={draft !== null}
                                     aria-pressed={role?.id === row.id}
                                     onClick={() =>
                                         visit(
@@ -416,7 +575,7 @@ export default function Roles({
                             <Button
                                 size="sm"
                                 variant="ghost"
-                                disabled={register.page <= 1}
+                                disabled={draft !== null || register.page <= 1}
                                 onClick={() =>
                                     visit(register.search, register.page - 1)
                                 }
@@ -430,7 +589,9 @@ export default function Roles({
                             <Button
                                 size="sm"
                                 variant="ghost"
-                                disabled={register.page >= pageCount}
+                                disabled={
+                                    draft !== null || register.page >= pageCount
+                                }
                                 onClick={() =>
                                     visit(register.search, register.page + 1)
                                 }
@@ -444,9 +605,51 @@ export default function Roles({
                         className="access-role-matrix"
                         title={role?.title ?? t('Permissions')}
                         description={role?.code}
+                        actions={
+                            role && canUpdateRole ? (
+                                draft !== null ? (
+                                    <div className="access-role-actions">
+                                        <Button
+                                            size="sm"
+                                            onClick={() => setDraft(null)}
+                                        >
+                                            {t('Discard changes')}
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            variant="primary"
+                                            disabled={!dirty}
+                                            onClick={() => setReview(true)}
+                                        >
+                                            {t('Review changes')}
+                                        </Button>
+                                    </div>
+                                ) : (
+                                    <Button
+                                        size="sm"
+                                        disabled={!role.editable}
+                                        onClick={() => setDraft(original)}
+                                    >
+                                        {t('Edit permissions')}
+                                    </Button>
+                                )
+                            ) : undefined
+                        }
                     >
                         {role ? (
                             <>
+                                {draft !== null && (
+                                    <p className="access-role-note">
+                                        {t('Unsaved permission changes')}
+                                    </p>
+                                )}
+                                {canUpdateRole && !role.editable && (
+                                    <p className="access-role-note">
+                                        {t(
+                                            'This role is protected or assigned to you.',
+                                        )}
+                                    </p>
+                                )}
                                 <div className="access-role-toolbar">
                                     <label className="access-role-search">
                                         <Search size={17} />
@@ -583,11 +786,17 @@ export default function Roles({
                                                                 </th>
                                                                 {operations.map(
                                                                     ([key]) => {
-                                                                        const cell =
+                                                                        const rawCell =
                                                                             row
                                                                                 .operations[
                                                                                 key
                                                                             ];
+                                                                        const cell =
+                                                                            rawCell
+                                                                                ? displayCell(
+                                                                                      rawCell,
+                                                                                  )
+                                                                                : undefined;
                                                                         return (
                                                                             <td
                                                                                 key={
@@ -597,6 +806,21 @@ export default function Roles({
                                                                                 {cell ? (
                                                                                     <button
                                                                                         type="button"
+                                                                                        disabled={
+                                                                                            draft !==
+                                                                                                null &&
+                                                                                            !editableCodes.includes(
+                                                                                                cell.code,
+                                                                                            )
+                                                                                        }
+                                                                                        aria-pressed={
+                                                                                            draft !==
+                                                                                            null
+                                                                                                ? draft.includes(
+                                                                                                      cell.code,
+                                                                                                  )
+                                                                                                : undefined
+                                                                                        }
                                                                                         className={
                                                                                             'access-role-cell' +
                                                                                             (selected?.code ===
@@ -627,6 +851,7 @@ export default function Roles({
                                                                                         onClick={() =>
                                                                                             select(
                                                                                                 cell,
+                                                                                                true,
                                                                                             )
                                                                                         }
                                                                                     >
@@ -837,6 +1062,19 @@ export default function Roles({
                     </Panel>
                 </div>
             </div>
+            {review && role && draft !== null && (
+                <ReviewRoleDialog
+                    path={path}
+                    role={role}
+                    original={original}
+                    codes={draft}
+                    close={() => setReview(false)}
+                    saved={() => {
+                        setReview(false);
+                        setDraft(null);
+                    }}
+                />
+            )}
             {createOpen && canCreateRole && (
                 <CreateRoleDialog
                     path={path}

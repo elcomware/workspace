@@ -14,21 +14,28 @@ use Modules\Access\Actions\CreateRole;
 use Modules\Access\Actions\GrantRoleAssignment;
 use Modules\Access\Actions\RevokeRoleAssignment;
 use Modules\Access\Actions\SyncRolePermissions;
+use Modules\Access\Actions\UpdateCanonicalRolePermissions;
 use Modules\Access\Models\Role;
 use Modules\Access\Models\RoleAssignment;
 use Modules\Access\Queries\RoleDirectory;
+use Modules\Access\Services\RolePermissionAuthority;
 
 final class RoleController
 {
-    public function index(Request $request, Organization $organization, RoleDirectory $directory): Response
+    public function index(Request $request, Organization $organization, RoleDirectory $directory, RolePermissionAuthority $authority): Response
     {
         Gate::authorize('viewRoles', $organization);
         $data = $request->validate(['role' => ['nullable', 'integer', 'min:1'], 'search' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
         $canViewAssignments = Gate::allows('viewRoleAssignments', $organization);
+        $canUpdateRole = Gate::allows('updateRoles', $organization);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
 
         return Inertia::render('access/roles', [
             'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
-            'register' => $directory->forOrganization($organization, isset($data['role']) ? (int) $data['role'] : null, trim((string) ($data['search'] ?? '')), (int) ($data['page'] ?? 1), $canViewAssignments),
+            'register' => $directory->forOrganization($organization, isset($data['role']) ? (int) $data['role'] : null, trim((string) ($data['search'] ?? '')), (int) ($data['page'] ?? 1), $canViewAssignments, $actor, $canUpdateRole),
+            'canUpdateRole' => $canUpdateRole,
+            'editableCodes' => $canUpdateRole ? $authority->delegatableCodes($actor) : [],
             'canViewAssignments' => $canViewAssignments,
             'canCreateRole' => Gate::allows('createRoles', $organization),
             'canManageLegacyRoles' => Gate::allows('manageRoles', $organization),
@@ -67,18 +74,32 @@ final class RoleController
         return back();
     }
 
+    public function updateCanonicalPermissions(Request $request, Organization $organization, int $role, UpdateCanonicalRolePermissions $action): RedirectResponse
+    {
+        Gate::authorize('updateRoles', $organization);
+        $data = $request->validate(['codes' => ['present', 'array', 'max:100'], 'codes.*' => ['string', 'distinct', 'max:100'], 'expected_revision' => ['required', 'string', 'size:64'], 'reason' => ['required', 'string', 'max:500']]);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        $action->handle($organization, $actor, $role, array_values($data['codes']), $data['expected_revision'], $data['reason']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Permissions updated.')]);
+
+        return to_route('access.roles.index', ['organization' => $organization, 'role' => $role]);
+    }
+
     public function syncPermissions(Request $request, Organization $organization, Role $role, SyncRolePermissions $action): RedirectResponse
     {
         Gate::authorize('manageRoles', $organization);
+        Gate::authorize('updateRoles', $organization);
 
         $data = $request->validate([
-            'permission_ids' => ['present', 'array'],
-            'permission_ids.*' => ['integer', 'min:1'],
+            'permission_ids' => ['present', 'array', 'max:1000'],
+            'permission_ids.*' => ['integer', 'distinct', 'min:1'],
+            'expected_revision' => ['required', 'string', 'size:64'],
         ]);
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, $role, array_map('intval', $data['permission_ids']));
+        $action->handle($organization, $actor, $role, array_values(array_map('intval', $data['permission_ids'])), $data['expected_revision']);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Permissions updated.']);
 
