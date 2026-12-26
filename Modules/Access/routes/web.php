@@ -64,12 +64,14 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::post('/teams/{team}/members', [TeamController::class, 'assignMember'])->whereNumber('team')->name('teams.members.store');
 
             Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');
+            Route::get('/roles/{role}/history', [RoleController::class, 'roleHistory'])->whereNumber('role')->middleware('throttle:60,1')->name('roles.history');
             Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
             Route::put('/roles/{role}/canonical-permissions', [RoleController::class, 'updateCanonicalPermissions'])->whereNumber('role')->name('roles.canonical-permissions.update');
             Route::put('/roles/{role}/permissions', [RoleController::class, 'syncPermissions'])->whereNumber('role')->name('roles.permissions.sync');
 
             Route::get('/role-assignments/choices', [RoleController::class, 'assignmentChoices'])->middleware('throttle:60,1')->name('assignments.choices');
             Route::get('/role-assignments', [RoleController::class, 'assignments'])->name('assignments.index');
+            Route::get('/role-assignments/{assignment}/history', [RoleController::class, 'assignmentHistory'])->whereNumber('assignment')->middleware('throttle:60,1')->name('assignments.history');
             Route::post('/role-assignments', [RoleController::class, 'assign'])->name('assignments.store');
             Route::delete('/role-assignments/{assignment}', [RoleController::class, 'revoke'])->whereNumber('assignment')->name('assignments.destroy');
 

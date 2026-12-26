@@ -1,9 +1,13 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { AccessEventHistory } from '@Modules/Access/resources/js/Components/AccessEventHistory';
+import { TabList } from '@/components/design-system/TabList';
 import {
     ChevronLeft,
     ChevronRight,
     Search,
     UsersRound,
+    History,
+    Info,
     Plus,
     X,
 } from 'lucide-react';
@@ -217,17 +221,22 @@ export default function RoleAssignments({
     organization,
     register,
     canCreate,
+    canViewAudit,
 }: {
     organization: { slug: string; name: string };
     register: Register;
     canCreate: boolean;
     canRevoke: boolean;
+    canViewAudit: boolean;
 }) {
     const { t } = useT();
     const format = useFormat();
     const path = '/work/' + organization.slug + '/access/role-assignments';
     const [creating, setCreating] = useState(false);
     const [ending, setEnding] = useState(false);
+    const [detailTab, setDetailTab] = useState<'details' | 'history'>(
+        'details',
+    );
     const [search, setSearch] = useState(register.search);
     const selected = register.selected;
     const visit = (
@@ -423,25 +432,53 @@ export default function RoleAssignments({
                                 )
                             }
                         >
-                            <dl>
-                                <dt>{t('Role')}</dt>
-                                <dd>{selected.role}</dd>
-                                <dt>{t('Scope')}</dt>
-                                <dd>
-                                    {t(scopeLabels[selected.scope])} ·{' '}
-                                    {scopeLabel(selected)}
-                                </dd>
-                                <dt>{t('Status')}</dt>
-                                <dd>{t(states[selected.state])}</dd>
-                                <dt>{t('Starts')}</dt>
-                                <dd>{format.date(selected.starts)}</dd>
-                                <dt>{t('Ends')}</dt>
-                                <dd>
-                                    {selected.ends
-                                        ? format.date(selected.ends)
-                                        : t('No expiry')}
-                                </dd>
-                            </dl>
+                            {canViewAudit && (
+                                <TabList
+                                    id="assignment-inspector"
+                                    label={t('Assignment details')}
+                                    attached
+                                    items={[
+                                        {
+                                            id: 'details',
+                                            label: t('Details'),
+                                            icon: Info,
+                                        },
+                                        {
+                                            id: 'history',
+                                            label: t('History'),
+                                            icon: History,
+                                        },
+                                    ]}
+                                    value={detailTab}
+                                    onChange={setDetailTab}
+                                />
+                            )}
+                            {canViewAudit && detailTab === 'history' ? (
+                                <AccessEventHistory
+                                    key={selected.id + ':' + selected.state}
+                                    path={path + '/' + selected.id + '/history'}
+                                />
+                            ) : (
+                                <dl>
+                                    <dt>{t('Role')}</dt>
+                                    <dd>{selected.role}</dd>
+                                    <dt>{t('Scope')}</dt>
+                                    <dd>
+                                        {t(scopeLabels[selected.scope])} ·{' '}
+                                        {scopeLabel(selected)}
+                                    </dd>
+                                    <dt>{t('Status')}</dt>
+                                    <dd>{t(states[selected.state])}</dd>
+                                    <dt>{t('Starts')}</dt>
+                                    <dd>{format.date(selected.starts)}</dd>
+                                    <dt>{t('Ends')}</dt>
+                                    <dd>
+                                        {selected.ends
+                                            ? format.date(selected.ends)
+                                            : t('No expiry')}
+                                    </dd>
+                                </dl>
+                            )}
                         </Panel>
                     )}
                 </div>
