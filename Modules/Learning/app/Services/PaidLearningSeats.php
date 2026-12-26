@@ -336,8 +336,16 @@ final readonly class PaidLearningSeats implements TrainingPaymentAcceptance, Tra
 
     private function space(LearningOffering $offering, ?int $except = null): bool
     {
+        $remaining = $this->remainingSeats($offering, $except);
+
+        return $remaining === null || $remaining > 0;
+    }
+
+    /** Advisory read: allocation transactions still recheck capacity under their locks. */
+    public function remainingSeats(LearningOffering $offering, ?int $except = null): ?int
+    {
         if ($offering->capacity === null) {
-            return true;
+            return null;
         }
         $confirmed = LearningRegistration::query()->where('organization_id', $offering->organization_id)->where('offering_id', $offering->id)->where('state', 'approved')->count();
         $holds = DB::table('learning_paid_seats')->where('organization_id', $offering->organization_id)->where('offering_id', $offering->id)->where(fn ($q) => $q->where('state', 'paid')->orWhere(fn ($held) => $held->where('state', 'held')->where('expires_at', '>', now())));
@@ -345,7 +353,7 @@ final readonly class PaidLearningSeats implements TrainingPaymentAcceptance, Tra
             $holds->where('id', '!=', $except);
         }
 
-        return $confirmed + $holds->count() < $offering->capacity;
+        return max(0, $offering->capacity - $confirmed - $holds->count());
     }
 
     private function matches(AcceptedOrderSnapshot $order, \stdClass $policy): bool

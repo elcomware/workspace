@@ -4,29 +4,24 @@ import {
 } from '../../Components/PaidLearningRegistration';
 import { ClientShell } from '../../Components/ClientShell';
 import { useT } from '@/lib/i18n';
-import { useFormat } from '@/lib/format';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
 import { Link, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 import {
-    GraduationCap,
-    ArrowLeft,
-    CalendarDays,
-    CircleCheck,
-} from 'lucide-react';
+    TrainingCourseFacts,
+    TrainingRegistrationReview,
+    type RegistrationCourse,
+} from '../../Components/TrainingRegistrationReview';
+import { GraduationCap, ArrowLeft, CircleCheck } from 'lucide-react';
 import '@Modules/Portal/resources/css/commerce-buyer.css';
 import '@Modules/Portal/resources/css/learning-registration.css';
 
-type Offering = {
+type Offering = RegistrationCourse & {
     key: string;
     paid: PaidRegistration | null;
     instantCheckout: boolean;
     grantId?: number | null;
-    title: string;
-    locale: string;
-    mode: 'self_paced' | 'cohort';
-    startsAt: string | null;
-    endsAt: string | null;
     registrationState: 'requested' | 'approved' | 'rejected' | null;
 };
 export default function LearningRegistration({
@@ -34,15 +29,24 @@ export default function LearningRegistration({
     projects,
     commerceOrdersUrl,
     buyerEmail,
+    buyerName,
+    buyerVerifiedAt,
 }: {
     offering: Offering;
     projects: { url: string; name: string }[];
     commerceOrdersUrl: string | null;
     buyerEmail: string;
+    buyerName: string;
+    buyerVerifiedAt: string | null;
 }) {
-    const { t } = useT(),
-        f = useFormat();
+    const { t } = useT();
     const form = useForm({});
+    const [review, setReview] = useState(false);
+    const buyer = {
+        name: buyerName,
+        email: buyerEmail,
+        verifiedAt: buyerVerifiedAt,
+    };
     return (
         <ClientShell
             title={t('Learning registration')}
@@ -65,38 +69,7 @@ export default function LearningRegistration({
                     }
                 >
                     <div className="learning-register-grid">
-                        <section className="learning-register-course">
-                            <div className="learning-register-emblem">
-                                <GraduationCap size={34} />
-                            </div>
-                            <div>
-                                <small>{t('Learning')}</small>
-                                <h2>{offering.title}</h2>
-                                <p>
-                                    {t(
-                                        offering.mode === 'cohort'
-                                            ? 'Cohort learning'
-                                            : 'Self-paced learning',
-                                    )}{' '}
-                                    · {offering.locale.toUpperCase()}
-                                </p>
-                            </div>
-                            <div className="learning-register-facts">
-                                <CalendarDays size={19} />
-                                <div>
-                                    <strong>{t('Access period')}</strong>
-                                    <p>
-                                        {offering.startsAt
-                                            ? f.dateTime(offering.startsAt)
-                                            : t('Flexible access')}
-                                        {offering.endsAt
-                                            ? ' – ' +
-                                              f.dateTime(offering.endsAt)
-                                            : ''}
-                                    </p>
-                                </div>
-                            </div>
-                        </section>
+                        <TrainingCourseFacts course={offering} />
                         <section className="learning-register-action">
                             <h3>{t('Course registration')}</h3>
                             {offering.registrationState === 'requested' ? (
@@ -120,6 +93,8 @@ export default function LearningRegistration({
                                     paid={offering.paid}
                                     instantCheckout={offering.instantCheckout}
                                     buyerEmail={buyerEmail}
+                                    buyer={buyer}
+                                    course={offering}
                                 />
                             ) : (
                                 <>
@@ -131,12 +106,7 @@ export default function LearningRegistration({
                                     <Button
                                         variant="primary"
                                         loading={form.processing}
-                                        onClick={() =>
-                                            form.post(
-                                                '/portal/learning/register/' +
-                                                    offering.key,
-                                            )
-                                        }
+                                        onClick={() => setReview(true)}
                                     >
                                         {t('Request registration')}
                                     </Button>
@@ -160,6 +130,57 @@ export default function LearningRegistration({
                         </section>
                     </div>
                 </Panel>
+                {review && (
+                    <TrainingRegistrationReview
+                        course={offering}
+                        buyer={buyer}
+                        participantEmail={buyerEmail}
+                        self
+                        busy={form.processing}
+                        onClose={() => setReview(false)}
+                    >
+                        <section className="training-review-summary">
+                            <h3>{t('Course registration')}</h3>
+                            <p>
+                                {t(
+                                    'Request a free place. Access begins after approval.',
+                                )}
+                            </p>
+                            <div className="learning-purchase-actions">
+                                <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    disabled={form.processing}
+                                    onClick={() => setReview(false)}
+                                >
+                                    {t('Cancel')}
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="primary"
+                                    loading={form.processing}
+                                    onClick={() =>
+                                        form.post(
+                                            '/portal/learning/register/' +
+                                                offering.key,
+                                            {
+                                                onSuccess: () =>
+                                                    setReview(false),
+                                            },
+                                        )
+                                    }
+                                >
+                                    {t('Confirm registration')}
+                                </Button>
+                            </div>
+                            {Object.values(form.errors).map((error, i) => (
+                                <p role="alert" key={i}>
+                                    {String(error)}
+                                </p>
+                            ))}
+                        </section>
+                    </TrainingRegistrationReview>
+                )}
             </div>
         </ClientShell>
     );

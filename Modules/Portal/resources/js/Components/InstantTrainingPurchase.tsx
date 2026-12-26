@@ -2,9 +2,14 @@ import { useState } from 'react';
 import { Link, router } from '@inertiajs/react';
 import { ArrowRight, Copy, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/design-system/Button';
-import { CheckboxField } from '@/components/design-system/Controls';
+import { CheckboxField, Combobox } from '@/components/design-system/Controls';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import {
+    TrainingRegistrationReview,
+    type RegistrationBuyer,
+    type RegistrationCourse,
+} from './TrainingRegistrationReview';
 
 type Quote = {
     review: string;
@@ -34,13 +39,18 @@ type Reservation = {
 export function InstantTrainingPurchase({
     base,
     buyerEmail,
+    buyer,
+    course,
 }: {
     base: string;
     buyerEmail: string;
+    buyer: RegistrationBuyer;
+    course: RegistrationCourse;
 }) {
     const { t, locale } = useT();
     const f = useFormat();
     const [email, setEmail] = useState(buyerEmail);
+    const [participant, setParticipant] = useState('self' as 'self' | 'other');
     const [quote, setQuote] = useState<Quote | null>(null);
     const [accepted, setAccepted] = useState(false);
     const [reservation, setReservation] = useState<Reservation | null>(null);
@@ -131,15 +141,35 @@ export function InstantTrainingPurchase({
         );
     }
 
+    const closeReview = () => {
+        if (!busy) {
+            setQuote(null);
+            setAccepted(false);
+            setError(false);
+        }
+    };
     return (
-        <form
-            onSubmit={(event) => {
-                event.preventDefault();
-                void (quote ? purchase() : review());
-            }}
-        >
-            {!quote ? (
-                <>
+        <>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    void review();
+                }}
+            >
+                <Combobox
+                    label={t('Participant')}
+                    value={participant}
+                    options={[
+                        { value: 'self', label: t('Myself') },
+                        { value: 'other', label: t('Another learner') },
+                    ]}
+                    onChange={(value) => {
+                        setParticipant(value as 'self' | 'other');
+                        setEmail(value === 'self' ? buyerEmail : '');
+                        setError(false);
+                    }}
+                />
+                {participant === 'other' ? (
                     <label>
                         {t('Participant email')}
                         <input
@@ -150,101 +180,123 @@ export function InstantTrainingPurchase({
                             onChange={(event) => setEmail(event.target.value)}
                             autoComplete="email"
                         />
-                        <small>
-                            {t(
-                                'Use your email to learn yourself, or the learner’s email to buy for someone else.',
-                            )}
-                        </small>
                     </label>
-                    <Button variant="primary" type="submit" loading={busy}>
-                        {t('Review purchase terms')} <ArrowRight size={15} />
-                    </Button>
-                </>
-            ) : (
-                <>
-                    <div className="learning-purchase-summary">
+                ) : (
+                    <small>
+                        {buyer.name} · {buyerEmail}
+                    </small>
+                )}
+                <Button variant="primary" type="submit" loading={busy}>
+                    {t('Review purchase terms')} <ArrowRight size={15} />
+                </Button>
+                {error && !quote && (
+                    <small role="alert">
+                        {t('This training purchase is not available.')}
+                    </small>
+                )}
+            </form>
+            {quote && (
+                <TrainingRegistrationReview
+                    course={course}
+                    buyer={buyer}
+                    participantEmail={email}
+                    self={quote.self}
+                    busy={busy}
+                    onClose={closeReview}
+                >
+                    <form
+                        className="training-review-summary"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            void purchase();
+                        }}
+                    >
+                        <h3>{t('Registration summary')}</h3>
                         <strong>{fr ? quote.titleFr : quote.titleEn}</strong>
-                        <small>{email}</small>
-                        <dl>
-                            <div>
-                                <dt>{t('Net')}</dt>
-                                <dd>
-                                    {f.money(
-                                        quote.net,
-                                        quote.currency,
-                                        quote.minorUnits,
-                                    )}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt>{t('Tax')}</dt>
-                                <dd>
-                                    {f.money(
-                                        quote.tax,
-                                        quote.currency,
-                                        quote.minorUnits,
-                                    )}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt>{t('Total')}</dt>
-                                <dd>
-                                    <strong>
+                        <div className="learning-purchase-summary">
+                            <dl aria-label={t('Registration summary')}>
+                                <div>
+                                    <dt>{t('Net')}</dt>
+                                    <dd>
                                         {f.money(
-                                            quote.total,
+                                            quote.net,
                                             quote.currency,
                                             quote.minorUnits,
                                         )}
-                                    </strong>
-                                </dd>
-                            </div>
-                        </dl>
-                        <strong>{t('Scope')}</strong>
-                        <p>{fr ? quote.scopeFr : quote.scopeEn}</p>
-                        <strong>{t('Terms')}</strong>
-                        <p>{fr ? quote.termsFr : quote.termsEn}</p>
-                        <small>
-                            {t('Terms version')}: {quote.termsVersion}
-                        </small>
-                    </div>
-                    <CheckboxField
-                        checked={accepted}
-                        onChange={setAccepted}
-                        label={t(
-                            'I accept these purchase terms and the total shown.',
-                        )}
-                        disabled={busy}
-                    />
-                    <div className="learning-purchase-actions">
-                        <Button
-                            size="sm"
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>{t('Tax')}</dt>
+                                    <dd>
+                                        {f.money(
+                                            quote.tax,
+                                            quote.currency,
+                                            quote.minorUnits,
+                                        )}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>{t('Total')}</dt>
+                                    <dd>
+                                        <strong>
+                                            {f.money(
+                                                quote.total,
+                                                quote.currency,
+                                                quote.minorUnits,
+                                            )}
+                                        </strong>
+                                    </dd>
+                                </div>
+                            </dl>
+                            <small>
+                                {t('Quote valid until')}{' '}
+                                {f.dateTime(quote.expiresAt)}
+                            </small>
+                            <strong>{t('Scope')}</strong>
+                            <p>{fr ? quote.scopeFr : quote.scopeEn}</p>
+                            <strong>{t('Terms')}</strong>
+                            <p>{fr ? quote.termsFr : quote.termsEn}</p>
+                            <small>
+                                {t('Terms version')}: {quote.termsVersion}
+                            </small>
+                        </div>
+                        <CheckboxField
+                            checked={accepted}
+                            onChange={setAccepted}
+                            label={t(
+                                'I accept these purchase terms and the total shown.',
+                            )}
                             disabled={busy}
-                            onClick={() => {
-                                setQuote(null);
-                                setAccepted(false);
-                                setError(false);
-                            }}
-                        >
-                            {t('Back')}
-                        </Button>
-                        <Button
-                            variant="primary"
-                            type="submit"
-                            loading={busy}
-                            disabled={!accepted}
-                        >
-                            <ShieldCheck size={15} />
-                            {t('Continue to payment')}
-                        </Button>
-                    </div>
-                </>
+                        />
+                        {error && (
+                            <small role="alert">
+                                {t('This training purchase is not available.')}
+                            </small>
+                        )}
+                        <div className="learning-purchase-actions">
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={busy}
+                                onClick={closeReview}
+                            >
+                                {t('Back')}
+                            </Button>
+                            <Button
+                                variant="primary"
+                                type="submit"
+                                size="sm"
+                                loading={busy}
+                                disabled={!accepted}
+                            >
+                                <ShieldCheck size={15} />
+                                {t('Continue to payment')}
+                            </Button>
+                        </div>
+                    </form>
+                </TrainingRegistrationReview>
             )}
-            {error && (
-                <small role="alert">
-                    {t('This training purchase is not available.')}
-                </small>
-            )}
-        </form>
+        </>
     );
 }
 
