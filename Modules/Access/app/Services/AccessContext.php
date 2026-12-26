@@ -32,6 +32,18 @@ final class AccessContext implements AccessControl
     /** @return array<int, string> */
     public function effectivePermissionCodes(Membership $membership, ?int $unitId = null, ?int $teamId = null): array
     {
+        return $this->permissionCodes($membership, $unitId, $teamId, null);
+    }
+
+    /** @return list<string> Current hypothetical authority without one selected direct grant. */
+    public function codesExcludingIndividualGrant(Membership $membership, int $grantId, ?int $unitId = null, ?int $teamId = null): array
+    {
+        return $this->permissionCodes($membership, $unitId, $teamId, $grantId);
+    }
+
+    /** @return list<string> */
+    private function permissionCodes(Membership $membership, ?int $unitId, ?int $teamId, ?int $excludedGrant): array
+    {
         if ($membership->status !== 'active') {
             return [];
         }
@@ -65,6 +77,7 @@ final class AccessContext implements AccessControl
         $directGrants = DB::table('member_permission_grants as g')
             ->join('permissions as p', fn ($join) => $join->on('p.organization_id', 'g.organization_id')->on('p.id', 'g.permission_id'))
             ->where('g.organization_id', $membership->organization_id)->where('g.member_id', $membership->id)
+            ->when($excludedGrant !== null, fn ($query) => $query->where('g.id', '!=', $excludedGrant))
             ->whereIn('p.code', array_keys($this->resourcePermissions->definitions()))
             ->whereNull('g.revoked_at')->where('g.starts_at', '<=', $now)
             ->where(fn ($query) => $query->whereNull('g.ends_at')->orWhere('g.ends_at', '>', $now))
@@ -90,9 +103,8 @@ final class AccessContext implements AccessControl
                 }
             })->select('p.code as code');
 
-        return $roleGrants->union($directGrants)->orderBy('code')->pluck('code')
-            ->map(fn (mixed $code): string => (string) $code)
-            ->all();
+        return array_values($roleGrants->union($directGrants)->orderBy('code')->pluck('code')
+            ->map(fn (mixed $code): string => (string) $code)->all());
     }
 
     public function lockGlobalPermission(Organization $organization, Membership $actor, string $permissionCode): Membership
@@ -143,6 +155,12 @@ final class AccessContext implements AccessControl
 
         $codes = $this->effectivePermissionCodes($membership, $unitId, $teamId);
 
+        return $this->allowsPermissionCodes($codes, $permissionCode);
+    }
+
+    /** @param array<int, string> $codes */
+    public function allowsPermissionCodes(array $codes, string $permissionCode): bool
+    {
         return array_intersect($this->permissionCandidates($permissionCode), $codes) !== [];
     }
 

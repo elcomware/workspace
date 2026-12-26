@@ -127,6 +127,10 @@ export type DataProps<T extends { id: RowId }> = {
     maxPageSize?: number;
     /** Keep CSV explicitly limited to the visible page. */
     exportCurrentPage?: boolean;
+    /** Hide the export control when the resource has no export capability. */
+    allowExport?: boolean;
+    /** Record shown in a separate, controlled inspector. */
+    activeRowId?: RowId;
     /** 'page' (default) paginates; 'scroll' lazy-renders inside a scroller. */
     mode?: 'page' | 'scroll';
     /** Max height of the scroller in scroll mode. */
@@ -574,6 +578,8 @@ export function DataTable<T extends { id: RowId }>({
     pageSizes,
     maxPageSize = MAX_PER_PAGE,
     exportCurrentPage = false,
+    allowExport = true,
+    activeRowId,
     mode = 'page',
     height = '28rem',
     serverState,
@@ -1044,40 +1050,44 @@ export function DataTable<T extends { id: RowId }>({
                         </ul>
                     </Popover>
                 )}
-                <button
-                    type="button"
-                    aria-label={
-                        exportCurrentPage
-                            ? t('Export current page as CSV')
-                            : t('Export :title as CSV', { title })
-                    }
-                    title={
-                        exportCurrentPage
-                            ? t('Export current page as CSV')
-                            : t('Export selection or filtered records')
-                    }
-                    disabled={exportCurrentPage ? visible.length === 0 : !total}
-                    onClick={() =>
-                        exportRows(
+                {allowExport && (
+                    <button
+                        type="button"
+                        aria-label={
                             exportCurrentPage
-                                ? visible
-                                : chosen.length
-                                  ? chosen
-                                  : sorted.length
-                                    ? sorted
-                                    : visible,
-                            shown,
+                                ? t('Export current page as CSV')
+                                : t('Export :title as CSV', { title })
+                        }
+                        title={
                             exportCurrentPage
-                                ? title + ' - ' + t('Current page')
-                                : title,
-                        )
-                    }
-                >
-                    <Download size={16} />
-                    <span className="et-export-label">
-                        {exportCurrentPage ? t('Page CSV') : 'CSV'}
-                    </span>
-                </button>
+                                ? t('Export current page as CSV')
+                                : t('Export selection or filtered records')
+                        }
+                        disabled={
+                            exportCurrentPage ? visible.length === 0 : !total
+                        }
+                        onClick={() =>
+                            exportRows(
+                                exportCurrentPage
+                                    ? visible
+                                    : chosen.length
+                                      ? chosen
+                                      : sorted.length
+                                        ? sorted
+                                        : visible,
+                                shown,
+                                exportCurrentPage
+                                    ? title + ' - ' + t('Current page')
+                                    : title,
+                            )
+                        }
+                    >
+                        <Download size={16} />
+                        <span className="et-export-label">
+                            {exportCurrentPage ? t('Page CSV') : 'CSV'}
+                        </span>
+                    </button>
+                )}
                 {buildActions && <div className="et-build">{buildActions}</div>}
             </TableToolbar>
             {expanded && !inlineFacets && (
@@ -1357,7 +1367,8 @@ export function DataTable<T extends { id: RowId }>({
                                         <tr
                                             data-active={
                                                 checked.has(row.id) ||
-                                                menu?.id === row.id
+                                                menu?.id === row.id ||
+                                                activeRowId === row.id
                                             }
                                         >
                                             {selection && (
