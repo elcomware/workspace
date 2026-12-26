@@ -4,6 +4,7 @@ namespace Modules\Publishing\Queries;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\PublicEditorialRoute;
 use App\Support\PublicSiteSeo;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -81,6 +82,7 @@ final class CmsScreenData
             ->selectRaw('locale_id, path, count(*) as matches')
             ->groupBy('locale_id', 'path')->get()
             ->mapWithKeys(fn (PageRoute $route): array => [$route->locale_id.':'.$route->path => (int) $route->getAttribute('matches')]);
+        $editorialIndex = $native ? PublicEditorialRoute::index($this->website->entries($organization->id)) : [];
         $nativeHomes = [];
         $publicIds = [];
         foreach ($pages as $page) {
@@ -142,19 +144,18 @@ final class CmsScreenData
                             ? $this->publicUrl($organization, $route)
                             : $published->href;
                     }
-                } elseif ($native && isset($proofHome[$lang])) {
-                    // The editorial detail routes are curated pages, not
-                    // necessarily the editable CMS record. The public home
-                    // renderer's item dialog reads the exact published copy.
-                    if (($publicIds[$publicId] ?? 0) !== 1) {
-                        continue;
-                    }
+                } elseif ($native) {
                     if ($kind === 'story') {
-                        $links[$lang] = PublicSiteSeo::path($lang, 'about');
-                    } elseif (preg_match('/^[a-zA-Z0-9_-]{1,120}$/D', $publicId)) {
-                        $links[$lang] = $proofHome[$lang].'#item-'.$publicId;
+                        if (($publicIds[$publicId] ?? 0) === 1) {
+                            $links[$lang] = PublicSiteSeo::path($lang, 'about');
+                        }
+                    } elseif (($path = PublicEditorialRoute::path($kind, $route->path)) !== null) {
+                        $published = PublicEditorialRoute::find($editorialIndex, $lang, $path);
+                        if ($published !== null && $published->kind === $kind && $published->id === $publicId) {
+                            $links[$lang] = PublicSiteSeo::path($lang, $path);
+                        }
                     }
-                } elseif (! $native && ($genericCounts->get($route->locale_id.':'.$route->path) ?? 0) === 1) {
+                } elseif (($genericCounts->get($route->locale_id.':'.$route->path) ?? 0) === 1) {
                     $links[$lang] = $this->publicUrl($organization, $route);
                 }
             }

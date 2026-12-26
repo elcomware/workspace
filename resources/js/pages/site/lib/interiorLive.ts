@@ -1,36 +1,8 @@
-import {
-    bodyHTML,
-    hasRichMarkup,
-} from '@/components/design-system/documentMarkup';
-import { icons } from './icons';
-import type { Content, Lang, PublicEntry } from './model';
-import { interiorPhoto } from './interiorPhoto';
-
-type Live = PublicEntry & { published: Content };
-function applyIcon(element: Element, name: string | undefined) {
-    const d = name && Object.hasOwn(icons, name) ? icons[name] : icons.layers;
-    const target = element.querySelector('[data-glyph] path');
-    if (target && target.getAttribute('d') !== d) target.setAttribute('d', d);
-}
-
 const normalise = (value: string) =>
     value
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
-function photo(root: Element, id: string, content: Content) {
-    const img = root.querySelector('img');
-    if (!img) return;
-    const { src, srcSet } = interiorPhoto(
-        id,
-        content.image,
-        content.cover?.url,
-    );
-    if (srcSet) img.srcset = srcSet;
-    else img.removeAttribute('srcset');
-    if (src) img.src = src;
-    else img.removeAttribute('src');
-}
 function count(node: Element, total: number) {
     const text = node.querySelector<HTMLElement>('[data-total]')!;
     text.textContent = text.dataset.label + ' · ' + total;
@@ -152,13 +124,11 @@ function bindOffers(list: HTMLElement) {
     };
 }
 
-export function initInterior(root: HTMLElement, entries: PublicEntry[]) {
+export function initInterior(root: HTMLElement) {
     if (root.dataset.bound) return;
     root.dataset.bound = 'true';
     const path = root.dataset.interior!;
     if (['products', 'privacy'].includes(path)) return;
-    const lang: Lang = location.pathname.startsWith('/fr/') ? 'fr' : 'en';
-    const concept = root.dataset.concept!;
     const portfolio = root.querySelector<HTMLElement>('[data-work-index]');
     const library = root.querySelector<HTMLElement>('[data-insights]');
     const apply = portfolio
@@ -175,41 +145,4 @@ export function initInterior(root: HTMLElement, entries: PublicEntry[]) {
     if (back && filter && filter === back.dataset.returnWork)
         back.search = '?service=' + filter;
     apply();
-
-    function render(items: Live[]) {
-        const story = root.querySelector<HTMLElement>('[data-story]');
-        if (story) {
-            const current = items.find(
-                (item) => item.kind === 'story',
-            )?.published;
-            story.hidden = !current;
-            if (current) {
-                applyIcon(story, current.icon);
-                story.querySelector('h2')!.textContent = current[lang].title;
-                story.querySelector('p')!.textContent = current[lang].summary;
-                const body = current[lang].body;
-                const rich = hasRichMarkup(body);
-                const copy = document.createElement(rich ? 'div' : 'p');
-                copy.className = rich ? 'copy ew-prose' : 'copy';
-                if (rich) copy.innerHTML = bodyHTML(body);
-                else copy.textContent = body;
-                story.querySelector('.copy')!.replaceWith(copy);
-                photo(story, 'story', current);
-            }
-        }
-        for (const a of root.querySelectorAll<HTMLElement>(
-            '[data-sector-work]',
-        )) {
-            const project = items.find(
-                (item) =>
-                    item.kind === 'work' && item.id === a.dataset.sectorWork,
-            );
-            a.hidden = !project;
-            if (project)
-                a.textContent = project.published[lang].title + ' · ' + concept;
-        }
-    }
-
-    // Laravel ships the published catalogue with the page; apply it once.
-    render(entries.filter((item): item is Live => !!item.published));
 }

@@ -1422,3 +1422,7 @@ a.go:hover,
 [data-interior] .frame img[src^='/editorial/'] {
     object-fit: contain;
 }
+
+.inside [data-story][data-copy-only] {
+    grid-template-columns: minmax(0, 1fr);
+}

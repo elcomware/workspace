@@ -1,3 +1,4 @@
+import { useT } from '@/lib/i18n';
 import { useBuilderPreview, type Article } from './site/components/PageSection';
 import { Front } from './site/components/Front';
 import { ownLayout, SiteLayout } from './site/components/SiteLayout';
@@ -10,26 +11,50 @@ export default function Welcome({
     lang = 'en',
     contact,
     homepage,
-}: Partial<SitePageProps> & { homepage?: Article | null }) {
+    editorialState,
+    previewRequest,
+}: Partial<SitePageProps> & {
+    homepage?: Article | null;
+    editorialState?: { home: string; story: string };
+    previewRequest?: boolean;
+}) {
     const { layout: preview, canvas } = useBuilderPreview(true);
     const { title, description } = usePageMeta(lang, '');
+    const { t } = useT();
+    const unavailable = editorialState?.home === 'unavailable' && !preview;
 
     return (
         <SiteLayout
             lang={lang}
             path=""
-            title={title}
-            description={homepage?.description || description}
+            title={
+                unavailable
+                    ? t('This page is no longer available.')
+                    : homepage?.title || title
+            }
+            description={
+                unavailable ? '' : (homepage?.description ?? description)
+            }
             contact={contact}
             canvas={Boolean(canvas)}
         >
             <div id="front" data-source={lang} data-view="home">
-                <Front
-                    lang={lang}
-                    view="home"
-                    blocks={preview?.blocks ?? homepage?.blocks}
-                    canvas={canvas}
-                />
+                {unavailable && !previewRequest ? (
+                    <div className="wrap fr-section">
+                        <h1>{t('This page is no longer available.')}</h1>
+                    </div>
+                ) : (
+                    <Front
+                        lang={lang}
+                        view="home"
+                        blocks={preview?.blocks ?? homepage?.blocks}
+                        canvas={canvas}
+                        homeUnavailable={unavailable}
+                        storyUnavailable={
+                            editorialState?.story === 'unavailable' && !preview
+                        }
+                    />
+                )}
             </div>
         </SiteLayout>
     );
