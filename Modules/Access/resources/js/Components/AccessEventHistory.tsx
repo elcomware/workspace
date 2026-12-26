@@ -11,6 +11,8 @@ const actions = {
     'role.assigned': 'Role assigned',
     'role.revoked': 'Assignment ended',
     'member.status_updated': 'Member status updated',
+    'member.password_reset_requested': 'Password reset email requested.',
+    'member.password_reset_sent': 'Password reset email sent',
 } as const;
 
 const statusLabels = {

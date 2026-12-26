@@ -66,6 +66,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::get('/staff-invitations/choices', [InvitationController::class, 'choices'])->middleware('throttle:60,1')->name('staff-invitations.choices');
             Route::get('/staff-invitations', [InvitationController::class, 'index'])->name('staff-invitations.index');
             Route::delete('/staff-invitations/{invitation}', [InvitationController::class, 'revoke'])->whereNumber('invitation')->name('staff-invitations.revoke');
+            Route::post('/staff-accounts/{member}/password-reset', [MemberController::class, 'passwordReset'])->whereNumber('member')->middleware('throttle:5,1')->name('staff-accounts.password-reset');
             Route::get('/staff-accounts/{member}/history', [MemberController::class, 'history'])->whereNumber('member')->middleware('throttle:60,1')->name('staff-accounts.history');
             Route::get('/staff-accounts', [MemberController::class, 'index'])->name('staff-accounts.index');
             Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');
