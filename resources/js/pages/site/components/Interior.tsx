@@ -1,5 +1,9 @@
 // @ts-nocheck-free port of prototype components/Interior.astro (generated, then edited by hand).
 import { useT } from '@/lib/i18n';
+import {
+    bodyHTML,
+    hasRichMarkup,
+} from '@/components/design-system/documentMarkup';
 import { publicFormats } from '../lib/localeConfig';
 import React from 'react';
 import { Glyph } from './Glyph';
@@ -12,10 +16,11 @@ import {
     offerDetailPath,
     type Content,
     type PublicEntry,
+    type Service,
 } from '../lib/model';
 import { startingPrice } from '../lib/planner-estimate';
 import { entries as defaults, useEntries } from '../lib/content';
-import { editorial, type ServiceId } from '../lib/editorial';
+import { editorial } from '../lib/editorial';
 import { interiorPhoto } from '../lib/interiorPhoto';
 export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
     const entries = useEntries();
@@ -25,7 +30,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
 
     const { t } = useT();
     const href = (slug: string) => `/${lang}/${slug}/`;
-    const brief = (id: ServiceId) => `${href('contact')}?service=${id}`;
+    const brief = (id: Service) => `${href('contact')}?service=${id}`;
     const number = (i: number) => String(i + 1).padStart(2, '0');
     const { services, work, insights } = editorial[lang];
     const routes = Object.fromEntries(
@@ -91,17 +96,60 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         handoffs: 'technology',
         'shared-desk': 'environment',
     } as const;
+    const detail = service ?? project ?? insight;
+    const detailKind = service
+        ? 'service'
+        : project
+          ? 'work'
+          : insight
+            ? 'article'
+            : null;
+    const current = entries.find(
+        (entry) =>
+            entry.id === detail?.id &&
+            entry.kind === detailKind &&
+            entry.published?.[lang].title.trim(),
+    );
+    const detailCopy = current?.published?.[lang];
+    const publishedService = current?.published?.service;
     const relatedId =
+        (publishedService && publishedService !== 'unsure'
+            ? publishedService
+            : undefined) ??
         service?.id ??
         project?.service ??
         (insight && insightTopic[insight.id]);
-    const relatedProject = work.find(
-        (item) => item.service === relatedId && item.id !== 'library',
-    );
-    const relatedInsight = insights.find(
-        (item) => insightTopic[item.id] === relatedId,
-    );
-    const relatedService = services.find((item) => item.id === relatedId);
+    const related = (kind: PublicEntry['kind']) =>
+        entries.find(
+            (item) =>
+                item.kind === kind &&
+                item.published?.service === publishedService &&
+                item.published?.[lang].title.trim() &&
+                item.id !== current?.id,
+        );
+    const relatedProject = related('work');
+    const relatedInsight = related('article');
+    const relatedService = related('service');
+    const body = detailCopy?.body ?? '';
+    // Preserve the established service/work context, scope and handover layout for
+    // simple CMS paragraph-and-bullet copy; richer authored markup uses the shared parser.
+    const richBody = hasRichMarkup(insight ? body : body.replace(/^- /gm, ''));
+    const paragraphs = body
+        .replace(/\r\n?/g, '\n')
+        .trim()
+        .split(/\n\s*\n/)
+        .map((part) => part.trim())
+        .filter(Boolean);
+    const scopeIndex = paragraphs.findIndex((part) => part.startsWith('- '));
+    const scope =
+        scopeIndex >= 0
+            ? paragraphs[scopeIndex]
+                  .split('\n')
+                  .map((line) => line.replace(/^-\s+/, '').trim())
+                  .filter(Boolean)
+            : [];
+    const parts = paragraphs.filter((_, index) => index !== scopeIndex);
+    const finalPart = parts.slice(project ? 2 : 1).join('\n\n');
     const headings: Record<string, [string, string, string]> = {
         services: [
             t('Services'),
@@ -282,7 +330,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         downloads.find(
             (item) => item.id === (letterhead ? 'letterhead' : tool.file),
         ) ?? downloads[2];
-    const detail = service ?? project ?? insight;
     const backLabel = service
         ? t('All services')
         : project
@@ -296,7 +343,8 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                 entry.kind === 'offer' &&
                 entry.published?.service === serviceId,
         );
-    const packages = service ? offersFor(service.id) : [];
+    const packages =
+        service && publishedService ? offersFor(publishedService) : [];
     const asset = (id: string) => {
         const entry = entries.find((item) => item.id === id)?.published;
         const defaultImage = defaults.find((item) => item.id === id)?.published
@@ -724,20 +772,30 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                     </>
                 )}
 
-                {detail && relatedId && (
+                {detail && relatedId && !detailCopy && (
+                    <section data-unavailable>
+                        <h2 role="heading" aria-level={1}>
+                            {t('This page is no longer available.')}
+                        </h2>
+                        <a href={href(section)} className="btn">
+                            {backLabel}
+                        </a>
+                    </section>
+                )}
+                {detail && relatedId && detailCopy && current?.published && (
                     <>
-                        <section data-unavailable hidden>
-                            <h2 role="heading" aria-level={1}>
-                                {t('This page is no longer available.')}
-                            </h2>
-                            <a href={href(section)} className="btn">
-                                {backLabel}
-                            </a>
-                        </section>
                         <article data-detail={detail.id}>
                             <a
                                 className="return"
-                                data-return-work={project && category(project)}
+                                data-return-work={
+                                    project
+                                        ? entryCategory(
+                                              current as PublicEntry & {
+                                                  published: Content;
+                                              },
+                                          )
+                                        : undefined
+                                }
                                 href={href(section)}
                             >
                                 <Glyph name="arrow" size={17} /> {backLabel}
@@ -753,14 +811,25 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                         </span>
                                         <span data-label-topic>
                                             {project
-                                                ? topics[category(project)]
+                                                ? topics[
+                                                      entryCategory(
+                                                          current as PublicEntry & {
+                                                              published: Content;
+                                                          },
+                                                      )
+                                                  ]
                                                 : insight
-                                                  ? topics[relatedId]
+                                                  ? topics[
+                                                        current.published
+                                                            .service
+                                                    ]
                                                   : serviceMarkers[relatedId]}
                                         </span>
                                     </p>
-                                    <h1>{detail.title}</h1>
-                                    <p className="summary">{detail.intro}</p>
+                                    <h1>{detailCopy.title}</h1>
+                                    <p className="summary">
+                                        {detailCopy.summary}
+                                    </p>
                                     {insight && (
                                         <time
                                             dateTime={updated(insight.id)}
@@ -790,7 +859,9 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                     service ? 'go' : 'btn'
                                                 }
                                                 data-contact-action
-                                                href={brief(relatedId)}
+                                                href={brief(
+                                                    current.published.service,
+                                                )}
                                             >
                                                 {start}
                                             </a>
@@ -1046,7 +1117,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                                 className="btn"
                                                                 href={
                                                                     brief(
-                                                                        service.id,
+                                                                        published.service,
                                                                     ) +
                                                                     '&offers=' +
                                                                     encodeURIComponent(
@@ -1077,81 +1148,96 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     )}
                                 </p>
                             )}
-                            {insight ? (
-                                <div className="story">
-                                    {insight.sections.map((part, i) => (
-                                        <section>
-                                            <span
-                                                className="ordinal"
-                                                aria-hidden="true"
-                                            >
-                                                {number(i)}
-                                            </span>
-                                            <div>
-                                                <h2>{part.heading}</h2>
-                                                <p>{part.body}</p>
-                                            </div>
-                                        </section>
-                                    ))}
+                            {richBody ? (
+                                <div
+                                    className="ew-prose article-body"
+                                    dangerouslySetInnerHTML={{
+                                        __html: bodyHTML(body),
+                                    }}
+                                />
+                            ) : insight ? (
+                                <div
+                                    className="story"
+                                    hidden={!paragraphs.length}
+                                >
+                                    {paragraphs.map((part, i) => {
+                                        const lines = part.split('\n');
+                                        const heading =
+                                            lines.length > 1
+                                                ? lines.shift()
+                                                : undefined;
+                                        return (
+                                            <section key={i}>
+                                                <span
+                                                    className="ordinal"
+                                                    aria-hidden="true"
+                                                >
+                                                    {number(i)}
+                                                </span>
+                                                <div>
+                                                    {heading && (
+                                                        <h2>{heading}</h2>
+                                                    )}
+                                                    <p>{lines.join(' ')}</p>
+                                                </div>
+                                            </section>
+                                        );
+                                    })}
                                 </div>
                             ) : (
                                 <>
-                                    <section
-                                        className="row"
-                                        data-block="context"
-                                    >
-                                        <h2>
-                                            {service
-                                                ? t('Where we start')
-                                                : t('The challenge')}
-                                        </h2>
-                                        <p className="copy" data-part="0">
-                                            {service?.problem ??
-                                                project?.challenge}
-                                        </p>
-                                    </section>
-                                    {project && (
+                                    {parts[0] && (
+                                        <section
+                                            className="row"
+                                            data-block="context"
+                                        >
+                                            <h2>
+                                                {service
+                                                    ? t('Where we start')
+                                                    : t('The challenge')}
+                                            </h2>
+                                            <p className="copy">{parts[0]}</p>
+                                        </section>
+                                    )}
+                                    {project && parts[1] && (
                                         <section
                                             className="row"
                                             data-block="approach"
                                         >
                                             <h2>{t('The approach')}</h2>
-                                            <p className="copy" data-part="1">
-                                                {project.approach}
-                                            </p>
+                                            <p className="copy">{parts[1]}</p>
                                         </section>
                                     )}
-                                    <section className="row" data-block="scope">
-                                        <h2>
-                                            {service
-                                                ? t('What we deliver')
-                                                : t('The proposal')}
-                                        </h2>
-                                        <ul data-scope>
-                                            {(
-                                                service?.deliverables ??
-                                                project?.details
-                                            )?.map((item) => (
-                                                <li>{item}</li>
-                                            ))}
-                                        </ul>
-                                    </section>
-                                    <section
-                                        className="row"
-                                        data-block="hand-off"
-                                    >
-                                        <h2>
-                                            {service
-                                                ? t('Getting started')
-                                                : t('How to test it')}
-                                        </h2>
-                                        <p
-                                            className="copy"
-                                            data-part={project ? 2 : 1}
+                                    {scope.length > 0 && (
+                                        <section
+                                            className="row"
+                                            data-block="scope"
                                         >
-                                            {service?.handover ?? project?.test}
-                                        </p>
-                                    </section>
+                                            <h2>
+                                                {service
+                                                    ? t('What we deliver')
+                                                    : t('The proposal')}
+                                            </h2>
+                                            <ul data-scope>
+                                                {scope.map((item, i) => (
+                                                    <li key={i}>{item}</li>
+                                                ))}
+                                            </ul>
+                                        </section>
+                                    )}
+                                    {finalPart && (
+                                        <section
+                                            className="row"
+                                            data-block="hand-off"
+                                        >
+                                            <h2>
+                                                {service
+                                                    ? t('Getting started')
+                                                    : t('How to test it')}
+                                            </h2>
+                                            <p className="copy">{finalPart}</p>
+                                        </section>
+                                    )}
                                 </>
                             )}
                             {insight && (
@@ -1240,7 +1326,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 {!service && relatedService && (
                                     <a
                                         data-related="service"
-                                        href={href('services/' + relatedId)}
+                                        href={entryLink(relatedService.id)}
                                     >
                                         <span className="eyebrow">
                                             <span className="glyph" data-glyph>
@@ -1251,17 +1337,20 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                     size={20}
                                                 />
                                             </span>
-                                            Service
+                                            {t('Services')}
                                         </span>
                                         <span className="go">
-                                            {relatedService.title}
+                                            {
+                                                relatedService.published?.[lang]
+                                                    .title
+                                            }
                                         </span>
                                     </a>
                                 )}
                                 {!project && relatedProject && (
                                     <a
                                         data-related="work"
-                                        href={href('work/' + relatedProject.id)}
+                                        href={entryLink(relatedProject.id)}
                                     >
                                         <span className="eyebrow">
                                             <span className="glyph" data-glyph>
@@ -1275,16 +1364,17 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             {concept}
                                         </span>
                                         <span className="go">
-                                            {relatedProject.title}
+                                            {
+                                                relatedProject.published?.[lang]
+                                                    .title
+                                            }
                                         </span>
                                     </a>
                                 )}
                                 {!insight && relatedInsight && (
                                     <a
                                         data-related="article"
-                                        href={href(
-                                            'insights/' + relatedInsight.id,
-                                        )}
+                                        href={entryLink(relatedInsight.id)}
                                     >
                                         <span className="eyebrow">
                                             <span className="glyph" data-glyph>
@@ -1295,10 +1385,13 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                     size={20}
                                                 />
                                             </span>
-                                            Article
+                                            {t('Articles')}
                                         </span>
                                         <span className="go">
-                                            {relatedInsight.title}
+                                            {
+                                                relatedInsight.published?.[lang]
+                                                    .title
+                                            }
                                         </span>
                                     </a>
                                 )}
