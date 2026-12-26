@@ -15,6 +15,7 @@ use Modules\Portal\Actions\RevokeClientProjectAccess;
 use Modules\Portal\Queries\ClientAccountRegister;
 use Modules\Portal\Queries\ClientDigitalPurchaseAccessRegister;
 use Modules\Portal\Queries\ClientProjectAccessRegister;
+use Modules\Portal\Services\Commerce\ManageEntitlementRestrictions;
 
 final class ClientAccountController
 {
@@ -40,6 +41,12 @@ final class ClientAccountController
         }
         $records = $register->read($organization, trim((string) ($data['search'] ?? '')), $data['source'] ?? 'all', (int) ($data['page'] ?? 1), isset($data['client']) ? (int) $data['client'] : null);
         $selected = $records['selected'];
+        $canChangePurchases = $canViewPurchases && $selected !== null && (int) $selected['id'] !== (int) $request->user()->id;
+        $purchaseOperations = [
+            'hold' => $canChangePurchases && Gate::allows('holdClientPurchases', $organization),
+            'release' => $canChangePurchases && Gate::allows('releaseClientPurchases', $organization),
+            'revoke' => $canChangePurchases && Gate::allows('revokeClientPurchases', $organization),
+        ];
         $canChangeLearning = $canViewLearning && app()->bound(ClientLearningAccessChanges::class) && $selected !== null && (int) $selected['id'] !== (int) $request->user()->id;
 
         return Inertia::render('portal/client-accounts', [
@@ -48,7 +55,8 @@ final class ClientAccountController
             'detail' => $detail,
             'canViewProjects' => $canViewProjects,
             'canViewPurchases' => $canViewPurchases,
-            'purchaseAccess' => $detail === 'purchases' && $selected !== null ? $purchases->read($organization, (int) $selected['id'], (int) ($data['detail_page'] ?? 1)) : null,
+            'purchaseOperations' => $purchaseOperations,
+            'purchaseAccess' => $detail === 'purchases' && $selected !== null ? $purchases->read($organization, (int) $selected['id'], (int) ($data['detail_page'] ?? 1), $purchaseOperations['release']) : null,
             'canViewLearning' => $canViewLearning,
             'learningOperations' => [
                 'suspend' => $canChangeLearning && Gate::allows('suspendClientLearning', $organization),
@@ -59,6 +67,20 @@ final class ClientAccountController
             'canRevokeProjects' => $canViewProjects && Gate::allows('revokeClientProjects', $organization),
             'projectAccess' => $detail === 'projects' && $selected !== null ? $projects->read($organization, (int) $selected['id'], (bool) $selected['emailVerified'], (int) ($data['detail_page'] ?? 1)) : null,
         ]);
+    }
+
+    public function changePurchase(Request $request, Organization $organization, int $client, int $grant, ManageEntitlementRestrictions $action): RedirectResponse
+    {
+        Gate::authorize('viewClientAccounts', $organization);
+        Gate::authorize('viewClientPurchases', $organization);
+        $data = $request->validate(['decision' => ['required', 'in:hold,release,revoke'], 'expected_revision' => ['required', 'integer', 'min:0'], 'reason' => ['required', 'string', 'max:500'], 'hold_id' => ['nullable', 'required_if:decision,release', 'prohibited_unless:decision,release', 'integer', 'min:1']]);
+        Gate::authorize($data['decision'].'ClientPurchases', $organization);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        $action->changeForClient($organization, $actor, $client, $grant, (int) $data['expected_revision'], $data['decision'], isset($data['hold_id']) ? (int) $data['hold_id'] : null, $data['reason']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Digital purchase access updated.')]);
+
+        return back();
     }
 
     public function changeLearning(Request $request, Organization $organization, int $client, int $grant): RedirectResponse

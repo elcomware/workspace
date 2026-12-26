@@ -28,6 +28,8 @@ import '@styles/design-system/access-register.css';
 type Source = 'projects' | 'purchases' | 'learning';
 type Filter = 'all' | Source;
 type Detail = 'account' | 'projects' | 'learning' | 'purchases';
+type PurchaseOperation = 'hold' | 'release' | 'revoke';
+type PurchaseOperations = Record<PurchaseOperation, boolean>;
 type PurchaseAccess = {
     rows: {
         id: number;
@@ -36,6 +38,8 @@ type PurchaseAccess = {
         state: string;
         grantId: number | null;
         revision: number | null;
+        holdCount: number;
+        holdIds: number[];
         expiresAt: string | null;
     }[];
     total: number;
@@ -135,6 +139,188 @@ const sources = [
         icon: GraduationCap,
     },
 ] as const;
+
+const purchaseOperationLabels: Record<PurchaseOperation, string> = {
+    hold: 'Hold purchase access',
+    release: 'Release purchase hold',
+    revoke: 'Revoke purchase access',
+};
+function digitalOperations(
+    record: PurchaseAccess['rows'][number],
+    permissions: PurchaseOperations,
+): PurchaseOperation[] {
+    if (
+        record.grantId === null ||
+        record.revision === null ||
+        record.state === 'revoked' ||
+        record.state === 'unavailable'
+    )
+        return [];
+    return [
+        ...(permissions.hold &&
+        ['window_open', 'held', 'not_started'].includes(record.state)
+            ? ['hold' as const]
+            : []),
+        ...(permissions.release && record.holdIds.length > 0
+            ? ['release' as const]
+            : []),
+        ...(permissions.revoke ? ['revoke' as const] : []),
+    ];
+}
+function ChangePurchaseDialog({
+    path,
+    client,
+    record,
+    operations,
+    close,
+}: {
+    path: string;
+    client: Row;
+    record: PurchaseAccess['rows'][number];
+    operations: PurchaseOperation[];
+    close: () => void;
+}) {
+    const { t } = useT();
+    const form = useForm({
+        decision: operations[0],
+        expected_revision: record.revision,
+        hold_id: operations[0] === 'release' ? record.holdIds[0] : null,
+        reason: '',
+    });
+    const errors = form.errors as Record<string, string | undefined>;
+    return (
+        <NativeModalFrame
+            className="access-role-modal"
+            aria-labelledby="change-client-purchase-title"
+            onRequestClose={() => !form.processing && close()}
+        >
+            <header className="access-role-modal-head">
+                <h2
+                    id="change-client-purchase-title"
+                    className="ew-modal-title"
+                >
+                    <ShoppingBag size={19} />
+                    {t('Manage purchase access')}
+                </h2>
+                <Button
+                    variant="icon"
+                    aria-label={t('Close')}
+                    disabled={form.processing}
+                    onClick={close}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.post(
+                        path + '/' + client.id + '/purchases/' + record.grantId,
+                        { preserveScroll: true, onSuccess: close },
+                    );
+                }}
+            >
+                <div className="access-role-modal-fields">
+                    <div className="access-role-title-label">
+                        <PersonAvatar
+                            id={client.id}
+                            name={client.name}
+                            size={36}
+                        />
+                        <div>
+                            <strong>{client.name}</strong>
+                            <p>
+                                {record.title} · {record.reference}
+                            </p>
+                        </div>
+                    </div>
+                    <p>
+                        {t(
+                            'Only this purchase right changes. Releasing a hold does not confirm payment or extend access.',
+                        )}
+                    </p>
+                    <Combobox
+                        label={t('Access change')}
+                        value={form.data.decision}
+                        options={operations.map((operation) => ({
+                            value: operation,
+                            label: t(purchaseOperationLabels[operation]),
+                        }))}
+                        onChange={(value) => {
+                            if (
+                                operations.includes(value as PurchaseOperation)
+                            ) {
+                                form.setData(
+                                    'decision',
+                                    value as PurchaseOperation,
+                                );
+                                form.setData(
+                                    'hold_id',
+                                    value === 'release'
+                                        ? record.holdIds[0]
+                                        : null,
+                                );
+                            }
+                        }}
+                    />
+                    {form.data.decision === 'release' && (
+                        <Combobox
+                            label={t('Hold to release')}
+                            value={String(form.data.hold_id ?? '')}
+                            options={record.holdIds.map((id) => ({
+                                value: String(id),
+                                label: t('Hold reference') + ' #' + id,
+                            }))}
+                            onChange={(value) =>
+                                form.setData('hold_id', Number(value))
+                            }
+                        />
+                    )}
+                    <label htmlFor="client-purchase-change-reason">
+                        {t('Reason')}
+                    </label>
+                    <textarea
+                        id="client-purchase-change-reason"
+                        rows={3}
+                        maxLength={500}
+                        required
+                        data-dialog-initial-focus
+                        value={form.data.reason}
+                        onChange={(event) =>
+                            form.setData('reason', event.target.value)
+                        }
+                    />
+                    <InputError
+                        message={
+                            errors.reason ??
+                            errors.entitlement ??
+                            errors.hold_id ??
+                            errors.expected_revision
+                        }
+                    />
+                </div>
+                <footer className="access-role-modal-foot">
+                    <Button disabled={form.processing} onClick={close}>
+                        {t('Cancel')}
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={
+                            !form.data.reason.trim() ||
+                            !form.data.decision ||
+                            (form.data.decision === 'release' &&
+                                !form.data.hold_id)
+                        }
+                        loading={form.processing}
+                    >
+                        {t(purchaseOperationLabels[form.data.decision])}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
 
 const learningOperationLabels: Record<LearningOperation, string> = {
     suspend: 'Suspend course access',
@@ -400,6 +586,7 @@ export default function ClientAccounts({
     learningOperations,
     canViewPurchases,
     purchaseAccess,
+    purchaseOperations,
 }: {
     organization: { slug: string; name: string };
     register: Register;
@@ -412,6 +599,7 @@ export default function ClientAccounts({
     learningOperations: LearningOperations;
     canViewPurchases: boolean;
     purchaseAccess: PurchaseAccess | null;
+    purchaseOperations: PurchaseOperations;
 }) {
     const { t } = useT(),
         format = useFormat();
@@ -423,6 +611,9 @@ export default function ClientAccounts({
     >(null);
     const [managingLearning, setManagingLearning] = useState<
         LearningAccess['rows'][number] | null
+    >(null);
+    const [managingPurchase, setManagingPurchase] = useState<
+        PurchaseAccess['rows'][number] | null
     >(null);
     function visit(
         query: Partial<{
@@ -436,6 +627,7 @@ export default function ClientAccounts({
     ) {
         setRevoking(null);
         setManagingLearning(null);
+        setManagingPurchase(null);
         router.get(
             path,
             {
@@ -916,6 +1108,35 @@ export default function ClientAccounts({
                                                                     )}
                                                                 </small>
                                                             )}
+                                                            {record.holdCount >
+                                                                0 && (
+                                                                <small>
+                                                                    {t(
+                                                                        'Active holds',
+                                                                    )}
+                                                                    :{' '}
+                                                                    {format.number(
+                                                                        record.holdCount,
+                                                                    )}
+                                                                </small>
+                                                            )}
+                                                            {digitalOperations(
+                                                                record,
+                                                                purchaseOperations,
+                                                            ).length > 0 && (
+                                                                <Button
+                                                                    size="sm"
+                                                                    onClick={() =>
+                                                                        setManagingPurchase(
+                                                                            record,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {t(
+                                                                        'Manage purchase access',
+                                                                    )}
+                                                                </Button>
+                                                            )}
                                                         </span>
                                                     </div>
                                                 ),
@@ -1171,6 +1392,22 @@ export default function ClientAccounts({
                     )}
                 </div>
             </div>
+            {selected &&
+                managingPurchase &&
+                digitalOperations(managingPurchase, purchaseOperations).length >
+                    0 && (
+                    <ChangePurchaseDialog
+                        key={managingPurchase.id}
+                        path={path}
+                        client={selected}
+                        record={managingPurchase}
+                        operations={digitalOperations(
+                            managingPurchase,
+                            purchaseOperations,
+                        )}
+                        close={() => setManagingPurchase(null)}
+                    />
+                )}
             {selected &&
                 managingLearning &&
                 courseOperations(managingLearning, learningOperations).length >

@@ -63,6 +63,21 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'access.client_purchases.view');
     }
 
+    public function holdClientPurchases(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.client_purchases.hold');
+    }
+
+    public function releaseClientPurchases(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.client_purchases.release');
+    }
+
+    public function revokeClientPurchases(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.client_purchases.revoke');
+    }
+
     public function viewClientLearning(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'access.client_learning.view');

@@ -20,6 +20,8 @@ Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization
 
 Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization:slug}/access/client-accounts/{client}/learning/{grant}', [ClientAccountController::class, 'changeLearning'])->whereNumber(['client', 'grant'])->middleware('throttle:10,1')->name('access.client-accounts.learning.change');
 
+Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization:slug}/access/client-accounts/{client}/purchases/{grant}', [ClientAccountController::class, 'changePurchase'])->whereNumber(['client', 'grant'])->middleware('throttle:10,1')->name('access.client-accounts.purchases.change');
+
 // Staff portal access management
 Route::middleware(['auth', 'verified', 'org.member'])
     ->prefix('/work/{organization:slug}/portal')
