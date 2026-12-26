@@ -8,4 +8,9 @@ final class NullAcceptedDigitalOrders implements AcceptedDigitalOrders
     {
         return null;
     }
+
+    public function findMany(int $organizationId, array $orderIds): array
+    {
+        return [];
+    }
 }

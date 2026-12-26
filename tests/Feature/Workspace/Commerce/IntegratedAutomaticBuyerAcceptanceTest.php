@@ -45,6 +45,8 @@ use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Actions\ScheduleLearningSession;
 use Modules\Portal\Actions\GrantPortalAccess;
+use Modules\Portal\Queries\ClientDigitalPurchaseAccessRegister;
+use Modules\Portal\Services\Commerce\ManageEntitlementRestrictions;
 use Modules\Portal\Services\CommerceIntents;
 use Modules\Sales\Models\Contact;
 use Modules\Sales\Models\SalesOrder;
@@ -183,7 +185,11 @@ final class IntegratedAutomaticBuyerAcceptanceTest extends TestCase
         $path = '/portal/commerce/orders/'.$order->reference.'/payment';
         $this->assertDatabaseCount('invoices', 0);
         $this->assertDatabaseCount('hosted_checkout_reservations', 0);
-        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('payment.startUrl', $path.'/start')->where('payment.redirectUrl', null));
+        $clientAccessPath = '/work/'.$org->slug.'/access/client-accounts?client='.$buyer->id.'&detail=purchases';
+        $this->actingAs(User::query()->findOrFail($actor->user_id))->get($clientAccessPath)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('canViewPurchases', true)->has('purchaseAccess.rows', 1)
+                ->where('purchaseAccess.rows.0.reference', $order->reference)->where('purchaseAccess.rows.0.state', 'not_issued')->where('purchaseAccess.rows.0.grantId', null));
+        $this->actingAs($buyer)->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('payment.startUrl', $path.'/start')->where('payment.redirectUrl', null));
         $this->post($path.'/start')->assertRedirect($path);
         $this->post($path.'/start')->assertRedirect($path);
         $this->assertDatabaseCount('automatic_buyer_checkout_requests', 1);
@@ -226,6 +232,20 @@ final class IntegratedAutomaticBuyerAcceptanceTest extends TestCase
         $this->post($path.'/start')->assertNotFound();
         $this->post($path.'/refresh')->assertNotFound();
         $grant = (int) DB::table('commerce_entitlement_grants')->value('id');
+        $this->actingAs(User::query()->findOrFail($actor->user_id))->get($clientAccessPath)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('purchaseAccess.rows.0.state', 'window_open')->where('purchaseAccess.rows.0.grantId', $grant)
+                ->where('purchaseAccess.rows.0.reference', $order->reference)->missing('purchaseAccess.rows.0.downloadUrl')->missing('purchaseAccess.rows.0.payment')->missing('purchaseAccess.rows.0.evidence_digest'));
+        $restriction = app(ManageEntitlementRestrictions::class);
+        $holdId = $restriction->hold($org, $actor, $grant, 0, 'Synthetic administrative hold');
+        $this->get($clientAccessPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('purchaseAccess.rows.0.state', 'held')->where('purchaseAccess.rows.0.revision', 1));
+        $restriction->release($org, $actor, $grant, 1, $holdId, 'Synthetic restore');
+        $this->get($clientAccessPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('purchaseAccess.rows.0.state', 'window_open')->where('purchaseAccess.rows.0.revision', 2));
+        DB::enableQueryLog();
+        $register = app(ClientDigitalPurchaseAccessRegister::class)->read($org, $buyer->id, 1);
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($register['rows'][0]['revision'])->toBe(2)->and($queries)->toBeLessThanOrEqual(8);
+        $this->actingAs($buyer);
 
         if ($kind === 'file') {
             $url = '/portal/commerce/downloads/'.$grant;
