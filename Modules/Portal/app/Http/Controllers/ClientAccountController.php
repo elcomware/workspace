@@ -2,11 +2,14 @@
 
 namespace Modules\Portal\Http\Controllers;
 
+use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Portal\Actions\RevokeClientProjectAccess;
 use Modules\Portal\Queries\ClientAccountRegister;
 use Modules\Portal\Queries\ClientProjectAccessRegister;
 
@@ -30,7 +33,22 @@ final class ClientAccountController
             'register' => $records,
             'detail' => $detail,
             'canViewProjects' => $canViewProjects,
+            'canRevokeProjects' => $canViewProjects && Gate::allows('revokeClientProjects', $organization),
             'projectAccess' => $detail === 'projects' && $selected !== null ? $projects->read($organization, (int) $selected['id'], (bool) $selected['emailVerified'], (int) ($data['detail_page'] ?? 1)) : null,
         ]);
+    }
+
+    public function revokeProject(Request $request, Organization $organization, int $client, int $grant, RevokeClientProjectAccess $action): RedirectResponse
+    {
+        Gate::authorize('viewClientAccounts', $organization);
+        Gate::authorize('viewClientProjects', $organization);
+        Gate::authorize('revokeClientProjects', $organization);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        $action->handle($organization, $actor, $client, $grant, $data['reason']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Portal access revoked.')]);
+
+        return back();
     }
 }
