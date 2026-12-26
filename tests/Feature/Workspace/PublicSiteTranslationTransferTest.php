@@ -136,6 +136,7 @@ REGEX, $source, $matches, PREG_SET_ORDER);
 });
 
 it('covers the home and service planner interface keys in both public languages', function () {
+    expect(file_get_contents(base_path('resources/js/pages/site/components/Front.tsx')))->not->toContain('One introduction for a whole team')->not->toContain('Tools built to fit.')->toContain('promotionHeadline');
     $keys = [];
     foreach (['components/Front.tsx', 'pricing.tsx'] as $page) {
         $source = file_get_contents(base_path('resources/js/pages/site/'.$page));
@@ -148,7 +149,7 @@ REGEX, $source, $matches, PREG_SET_ORDER);
         }
     }
     $keys = array_values(array_unique($keys));
-    expect($keys)->toHaveCount(66);
+    expect($keys)->toHaveCount(51);
     foreach (['en', 'fr'] as $locale) {
         expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
     }
