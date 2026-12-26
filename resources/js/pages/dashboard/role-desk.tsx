@@ -204,7 +204,7 @@ function shortcuts(slug: string): Shortcut[] {
             label: 'Documents',
             icon: FolderOpen,
             href: '/media',
-            permission: 'documents.manage',
+            permission: 'documents.entries.view',
         },
         {
             key: 'support',
@@ -288,7 +288,7 @@ function shortcuts(slug: string): Shortcut[] {
             label: 'Document studio',
             icon: Captions,
             href: w('documents'),
-            permission: null,
+            permission: 'documents.entries.view',
         },
         {
             key: 'cms',

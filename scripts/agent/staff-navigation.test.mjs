@@ -278,3 +278,17 @@ await test('Sales navigation contains only explicitly granted resource destinati
         );
     }
 });
+
+await test('Document Studio only appears with explicit document read capability', () => {
+    const links = (workspace) =>
+        make(workspace).sections.flatMap((section) => section.links);
+    assert.ok(!links(context).some((link) => link.key === 'studio'));
+    const permitted = links({
+        ...context,
+        navigation: { ...context.navigation, canViewDocuments: true },
+    });
+    assert.equal(
+        permitted.find((link) => link.key === 'studio')?.href,
+        '/work/qa/documents',
+    );
+});

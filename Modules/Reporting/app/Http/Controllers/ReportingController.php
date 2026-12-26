@@ -39,7 +39,7 @@ final class ReportingController extends Controller
             'links' => [
                 'board' => $can('delivery.manage', 'delivery.view'),
                 'finance' => $canReadFinance,
-                'documents' => $can('documents.manage', 'documents.view'),
+                'documents' => $access->allowsPermissionCodes($permissions, 'documents.entries.view'),
             ],
             'today' => now()->toDateString(),
         ]);

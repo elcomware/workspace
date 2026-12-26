@@ -89,6 +89,8 @@ type Props = {
     records: DocumentRecord[];
     mergeGroups: MergeGroup[];
     canManage: boolean;
+    canViewBrands: boolean;
+    canViewTemplates: boolean;
     incoming: Incoming | null;
 };
 
@@ -646,6 +648,8 @@ export default function DocumentsIndex(props: Props) {
         records,
         mergeGroups,
         canManage,
+        canViewBrands,
+        canViewTemplates,
         incoming: queryIncoming,
     } = props;
     const base = `/work/${organization.slug}/documents`;
@@ -674,8 +678,8 @@ export default function DocumentsIndex(props: Props) {
         return builtin ? choice : legacyStationery(choice);
     };
 
-    const [initialIncoming] = useState<Incoming | undefined>(
-        () => queryIncoming ?? readSessionHandoff(),
+    const [initialIncoming] = useState<Incoming | undefined>(() =>
+        canManage ? (queryIncoming ?? readSessionHandoff()) : undefined,
     );
 
     function create(t: Template, input?: Incoming): Draft {
@@ -724,10 +728,20 @@ export default function DocumentsIndex(props: Props) {
             : null,
     );
     const [restoring, setRestoring] = useState(Boolean(historyCandidate));
-    const [tab, setTab] = useState<(typeof tabs)[number]>('Compose');
+    const canAccessTab = (destination: (typeof tabs)[number]) =>
+        destination === 'Library' ||
+        (destination === 'Compose' && canManage) ||
+        (destination === 'Letterheads' && canViewBrands) ||
+        (destination === 'Templates' && canViewTemplates);
+    const [selectedTab, setTab] = useState<(typeof tabs)[number]>(
+        canManage ? 'Compose' : 'Library',
+    );
+    const tab = canAccessTab(selectedTab) ? selectedTab : 'Library';
     const [section, setSection] = useState(initialIncoming ? 1 : 0);
     const [history, toggleHistory] = useState(false);
     const [recordId, selectRecord] = useState('');
+    const [readTemplateId, setReadTemplateId] = useState('');
+    const readTemplate = templates.find((entry) => entry.id === readTemplateId);
     const createAttempt = useRef<string | null>(null);
     const [source, setSource] = useState('');
     const [template, setTemplate] = useState<Template>({
@@ -966,6 +980,14 @@ export default function DocumentsIndex(props: Props) {
     );
 
     function replace(nextDraft: Draft, nextId = '', rev = 0, force = false) {
+        if (!canManage) {
+            if (nextId) {
+                selectRecord(nextId);
+                setRevision(rev);
+                setTab('Library');
+            }
+            return;
+        }
         if (dirty && !force) {
             setReplacement({ draft: nextDraft, id: nextId, revision: rev });
             return;
@@ -1473,22 +1495,26 @@ export default function DocumentsIndex(props: Props) {
         >
             <div className="ds-studio-head">
                 <div className="ds-nav">
-                    <button
-                        type="button"
-                        className="suite-btn ds-blank"
-                        aria-label={t('New document')}
-                        onClick={() =>
-                            replace({
-                                ...create(starters[0]),
-                                title: '',
-                                body: '',
-                                brand: draft.brand,
-                            })
-                        }
-                    >
-                        <Plus size={16} />
-                        <span>{t('New document')}</span>
-                    </button>
+                    {canManage ? (
+                        <button
+                            type="button"
+                            className="suite-btn ds-blank"
+                            aria-label={t('New document')}
+                            onClick={() =>
+                                replace({
+                                    ...create(starters[0]),
+                                    title: '',
+                                    body: '',
+                                    brand: draft.brand,
+                                })
+                            }
+                        >
+                            <Plus size={16} />
+                            <span>{t('New document')}</span>
+                        </button>
+                    ) : (
+                        <span className="ds-state">{t('View only')}</span>
+                    )}
                     {tab === 'Compose' && (
                         <div className="ds-draft-status">
                             <span className="ds-state">
@@ -2033,10 +2059,50 @@ export default function DocumentsIndex(props: Props) {
                     </div>
                 </>
             )}
-            {tab === 'Library' && (
+            {tab === 'Library' && !canManage && record && (
+                <section className="suite-card ds-controls">
+                    <div className="suite-head">
+                        <button
+                            type="button"
+                            className="suite-btn"
+                            onClick={() => selectRecord('')}
+                        >
+                            {t('Back to library')}
+                        </button>
+                        <label>
+                            {t('Version')}
+                            <select
+                                value={revision}
+                                onChange={(e) =>
+                                    setRevision(Number(e.target.value))
+                                }
+                            >
+                                {record.revisions.map((v) => (
+                                    <option key={v.number} value={v.number}>
+                                        {t('Version :number', {
+                                            number: v.number,
+                                        })}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    </div>
+                    <Paper
+                        d={hydrateDraft(
+                            (
+                                record.revisions.find(
+                                    (v) => v.number === revision,
+                                ) ?? latest(record)
+                            ).draft,
+                        )}
+                    />
+                </section>
+            )}
+            {tab === 'Library' && (canManage || !record) && (
                 <div className="suite-card">
                     <DataTable<DocumentRecord>
                         rows={records}
+                        allowExport={canManage}
                         title={t('Saved correspondence')}
                         empty={t(
                             'Save your first draft to keep a version here.',
@@ -2149,16 +2215,22 @@ export default function DocumentsIndex(props: Props) {
                                         latest(r).number,
                                     ),
                             },
-                            {
-                                icon: actionIcons.duplicate,
-                                label: t('Duplicate'),
-                                run: () =>
-                                    replace({
-                                        ...hydrateDraft(latest(r).draft),
-                                        reference: stamp(),
-                                        date: today(),
-                                    }),
-                            },
+                            ...(canManage
+                                ? [
+                                      {
+                                          icon: actionIcons.duplicate,
+                                          label: t('Duplicate'),
+                                          run: () =>
+                                              replace({
+                                                  ...hydrateDraft(
+                                                      latest(r).draft,
+                                                  ),
+                                                  reference: stamp(),
+                                                  date: today(),
+                                              }),
+                                      },
+                                  ]
+                                : []),
                             ...(canManage
                                 ? [
                                       {
@@ -2198,23 +2270,25 @@ export default function DocumentsIndex(props: Props) {
                     />
                 </div>
             )}
-            {tab === 'Letterheads' && (
+            {tab === 'Letterheads' && canViewBrands && (
                 <div className="ds-split">
                     <div className="suite-card ds-controls">
                         <div className="suite-head">
                             <h3>{t('Team stationery')}</h3>
-                            <button
-                                type="button"
-                                className="suite-btn"
-                                disabled={!brandingReady(brand)}
-                                onClick={() => {
-                                    pick({ brand });
-                                    setTab('Compose');
-                                    setSection(0);
-                                }}
-                            >
-                                {t('Apply to draft')}
-                            </button>
+                            {canManage && (
+                                <button
+                                    type="button"
+                                    className="suite-btn"
+                                    disabled={!brandingReady(brand)}
+                                    onClick={() => {
+                                        pick({ brand });
+                                        setTab('Compose');
+                                        setSection(0);
+                                    }}
+                                >
+                                    {t('Apply to draft')}
+                                </button>
+                            )}
                         </div>
                         <div className="ds-brand-list">
                             {brands.map((b) => (
@@ -2503,6 +2577,7 @@ export default function DocumentsIndex(props: Props) {
                 </div>
             )}
             {tab === 'Templates' &&
+                canViewTemplates &&
                 (!templating ? (
                     <>
                         <div className="suite-head">
@@ -2580,10 +2655,18 @@ export default function DocumentsIndex(props: Props) {
                                                 type="button"
                                                 className="suite-btn"
                                                 onClick={() =>
-                                                    replace(create(entry))
+                                                    canManage
+                                                        ? replace(create(entry))
+                                                        : setReadTemplateId(
+                                                              entry.id,
+                                                          )
                                                 }
                                             >
-                                                {t('Use template')}
+                                                {t(
+                                                    canManage
+                                                        ? 'Use template'
+                                                        : 'Preview',
+                                                )}
                                             </button>
                                             {canManage && (
                                                 <button
@@ -2614,6 +2697,9 @@ export default function DocumentsIndex(props: Props) {
                                 );
                             })}
                         </div>
+                        {!canManage && readTemplate && (
+                            <Paper d={create(readTemplate)} />
+                        )}
                     </>
                 ) : (
                     <div className="ds-split">
@@ -2719,12 +2805,14 @@ export default function DocumentsIndex(props: Props) {
                 <TabList
                     id="studio-area"
                     label={t('Document studio')}
-                    items={tabs.map((destination, i) => ({
-                        id: destination,
-                        label: t(destination),
-                        icon: tabIcons[i],
-                        panelId: 'studio-area-panel',
-                    }))}
+                    items={tabs
+                        .map((destination, i) => ({
+                            id: destination,
+                            label: t(destination),
+                            icon: tabIcons[i],
+                            panelId: 'studio-area-panel',
+                        }))
+                        .filter((item) => canAccessTab(item.id))}
                     value={tab}
                     onChange={(destination) => {
                         setTab(destination);
