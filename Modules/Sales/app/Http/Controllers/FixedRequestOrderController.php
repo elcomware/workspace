@@ -19,7 +19,8 @@ final class FixedRequestOrderController
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
         $codes = $this->permissions->codes($request, $organization, $actor);
-        abort_unless($this->access->allowsPermissionCodes($codes, 'sales.manage')
+        abort_unless($this->access->allowsPermissionCodes($codes, 'sales.pipeline.view')
+            && $this->access->allowsPermissionCodes($codes, 'sales.accounts.view')
             && $this->access->allowsPermissionCodes($codes, 'sales.orders.view')
             && $this->access->allowsPermissionCodes($codes, 'sales.orders.create'), 403);
         $request->validate(['account_id' => ['required', 'integer', 'min:1']]);

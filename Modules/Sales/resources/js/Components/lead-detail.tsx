@@ -78,29 +78,40 @@ function AccountProgress({ c, l }: { c: Ctx; l: Lead }) {
     const { t } = useT();
     const quote = current(c, l);
     const signed = !!l.contractReference;
-    const status = signed
-        ? 'Contract signed'
-        : l.stage === 'Lost'
-          ? 'Closed'
-          : quote?.status === 'Shared'
-            ? 'Awaiting decision'
-            : quote
-              ? 'Draft proposal'
+    const status = !c.salesAccess.proposals
+        ? salesStageLabel(l.stage)
+        : signed
+          ? 'Contract signed'
+          : l.stage === 'Lost'
+            ? 'Closed'
+            : quote?.status === 'Shared'
+              ? 'Awaiting decision'
+              : quote
+                ? 'Draft proposal'
+                : l.stage === 'New'
+                  ? 'Prospect'
+                  : 'Needs review';
+    const index =
+        signed || l.stage === 'Won'
+            ? 3
+            : quote || l.stage === 'Proposal'
+              ? 2
               : l.stage === 'New'
-                ? 'Prospect'
-                : 'Needs review';
-    const index = signed ? 3 : quote ? 2 : l.stage === 'New' ? 0 : 1;
+                ? 0
+                : 1;
     return (
         <section className="sales-panel sales-progress" data-workspace="sales">
             <div className="sales-between">
                 <h3>
                     <BadgeCheck aria-hidden="true" /> {t(status)}
                 </h3>
-                <span>
-                    {quote
-                        ? money(formatter, quote.total, quote.currency)
-                        : t('No proposal yet')}
-                </span>
+                {c.salesAccess.proposals && (
+                    <span>
+                        {quote
+                            ? money(formatter, quote.total, quote.currency)
+                            : t('No proposal yet')}
+                    </span>
+                )}
             </div>
             {l.stage !== 'Lost' && (
                 <ol>
@@ -238,7 +249,9 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                     </div>
                 </div>
                 <div className="sales-actions">
-                    {c.canManage && (
+                    {(l.kind === 'opportunity'
+                        ? c.salesAccess.pipelineUpdateLinked
+                        : c.salesAccess.pipelineUpdate) && (
                         <button
                             className="sales-btn"
                             onClick={() => setModal('edit')}
@@ -260,7 +273,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                         <MessageSquare />
                         {t('Messages')}
                     </button>
-                    {c.canManage && isOpen(l) && (
+                    {c.salesAccess.pipelineClose && isOpen(l) && (
                         <button
                             className="sales-btn sales-close-action"
                             onClick={() => setModal('close')}
@@ -278,7 +291,9 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                             {t('Open project')}
                         </button>
                     ) : (
-                        isOpen(l) && (
+                        c.salesAccess.proposals &&
+                        isOpen(l) &&
+                        (currentQuote || c.canManage) && (
                             <button
                                 className="sales-btn sales-primary"
                                 onClick={() =>
@@ -455,7 +470,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                             </span>
                             {t('Internal activity')}
                         </h3>
-                        {c.canManage && (
+                        {c.salesAccess.pipelineLog && (
                             <form onSubmit={note} className="sales-note">
                                 <textarea
                                     aria-label={t('Activity note')}
@@ -523,7 +538,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                             {t(lookup(channels, l.preferred))}
                         </p>
                         <p>{l.contact}</p>
-                        {c.canManage && (
+                        {c.salesAccess.pipelineCreate && (
                             <button
                                 className="sales-link"
                                 onClick={() => setModal('repeat')}
@@ -548,85 +563,96 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                             </div>
                         )}
                     </section>
-                    {isOpen(l) && c.canManage && (
-                        <section className="sales-panel">
-                            <h3 className="sales-detail-heading">
-                                <span className="v-icon-tile is-sm">
-                                    <CalendarClock aria-hidden="true" />
-                                </span>
-                                {t('Next step')}
-                            </h3>
-                            <form
-                                className="sales-stack"
-                                key={JSON.stringify([
-                                    l.owner,
-                                    l.stage,
-                                    l.followUp,
-                                    l.nextAction,
-                                ])}
-                                onSubmit={saveNext}
-                            >
-                                <label>
-                                    {t('Stage')}
-                                    <select name="stage" defaultValue={l.stage}>
-                                        {['New', 'Discovery', 'Proposal'].map(
-                                            (v) => (
+                    {isOpen(l) &&
+                        c.salesAccess.pipelineUpdate &&
+                        c.salesAccess.pipelineMove &&
+                        c.salesAccess.pipelineFollowUp && (
+                            <section className="sales-panel">
+                                <h3 className="sales-detail-heading">
+                                    <span className="v-icon-tile is-sm">
+                                        <CalendarClock aria-hidden="true" />
+                                    </span>
+                                    {t('Next step')}
+                                </h3>
+                                <form
+                                    className="sales-stack"
+                                    key={JSON.stringify([
+                                        l.owner,
+                                        l.stage,
+                                        l.followUp,
+                                        l.nextAction,
+                                    ])}
+                                    onSubmit={saveNext}
+                                >
+                                    <label>
+                                        {t('Stage')}
+                                        <select
+                                            name="stage"
+                                            defaultValue={l.stage}
+                                        >
+                                            {[
+                                                'New',
+                                                'Discovery',
+                                                'Proposal',
+                                            ].map((v) => (
                                                 <option key={v} value={v}>
                                                     {t(v)}
                                                 </option>
-                                            ),
-                                        )}
-                                    </select>
-                                </label>
-                                <label>
-                                    {t('Owner')}
-                                    <select
-                                        name="owner"
-                                        defaultValue={
-                                            l.owner || c.currentMemberId
-                                        }
+                                            ))}
+                                        </select>
+                                    </label>
+                                    <label>
+                                        {t('Owner')}
+                                        <select
+                                            name="owner"
+                                            defaultValue={
+                                                l.owner || c.currentMemberId
+                                            }
+                                        >
+                                            <OwnerOptions members={c.members} />
+                                        </select>
+                                    </label>
+                                    <label>
+                                        {t('Next action')}
+                                        <input
+                                            maxLength={220}
+                                            name="nextAction"
+                                            defaultValue={l.nextAction}
+                                            placeholder={t(
+                                                'Discuss the brief with the client',
+                                            )}
+                                        />
+                                    </label>
+                                    <label>
+                                        {t('Follow-up date')}
+                                        <DateField
+                                            name="followUp"
+                                            label={t('Follow-up date')}
+                                            defaultValue={l.followUp}
+                                        />
+                                    </label>
+                                    <button
+                                        className="sales-btn"
+                                        disabled={saving}
                                     >
-                                        <OwnerOptions members={c.members} />
-                                    </select>
-                                </label>
-                                <label>
-                                    {t('Next action')}
-                                    <input
-                                        maxLength={220}
-                                        name="nextAction"
-                                        defaultValue={l.nextAction}
-                                        placeholder={t(
-                                            'Discuss the brief with the client',
-                                        )}
-                                    />
-                                </label>
-                                <label>
-                                    {t('Follow-up date')}
-                                    <DateField
-                                        name="followUp"
-                                        label={t('Follow-up date')}
-                                        defaultValue={l.followUp}
-                                    />
-                                </label>
-                                <button className="sales-btn" disabled={saving}>
-                                    {t('Save follow-up')}
-                                </button>
-                                {error && (
-                                    <p role="alert" className="sales-warn">
-                                        {error}
-                                    </p>
-                                )}
-                                <small>
-                                    {t(
-                                        'Acceptance of a shared proposal moves this enquiry to Won and signs its contract.',
+                                        {t('Save follow-up')}
+                                    </button>
+                                    {error && (
+                                        <p role="alert" className="sales-warn">
+                                            {error}
+                                        </p>
                                     )}
-                                </small>
-                            </form>
-                        </section>
-                    )}
+                                    <small>
+                                        {t(
+                                            'Acceptance of a shared proposal moves this enquiry to Won and signs its contract.',
+                                        )}
+                                    </small>
+                                </form>
+                            </section>
+                        )}
                 </div>
             </div>
-            {c.canManage && l.stage === 'Lost' && (
+            {c.salesAccess.pipelineMove && l.stage === 'Lost' && (
                 <section className="sales-panel">
                     <h3>{t('Closed enquiry')}</h3>
                     <button

@@ -1,0 +1,67 @@
+<?php
+
+use App\Contracts\Access\OrganizationProvisioning;
+use App\Models\Membership;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Access\Models\Permission;
+use Modules\Access\Models\Role;
+use Modules\Sales\Models\Account;
+use Modules\Sales\Models\Contact;
+use Modules\Sales\Models\Enquiry;
+
+it('requires independent pipeline creation, activity, stage movement and closure permissions', function (): void {
+    $this->withoutVite();
+    $owner = User::factory()->create();
+    $provision = app(OrganizationProvisioning::class);
+    $org = $provision->bootstrap($owner, 'Pipeline resource QA', 'pipeline-resource-qa');
+    $actor = Membership::where('organization_id', $org->id)->sole();
+    $account = Account::create(['organization_id' => $org->id, 'name' => 'QA account', 'kind' => 'client', 'status' => 'active']);
+    Contact::create(['organization_id' => $org->id, 'account_id' => $account->id, 'name' => 'Synthetic separate contact', 'email' => 'private-directory@example.test']);
+    $role = Role::create(['organization_id' => $org->id, 'code' => 'pipeline_operator', 'title' => 'Pipeline operator']);
+    $user = User::factory()->create();
+    $provision->addMember($org, $user, $user->name, $role->code, $actor);
+    $codes = ['sales.pipeline.view', 'sales.pipeline.create', 'sales.pipeline.move', 'sales.pipeline.close', 'sales.pipeline.log', 'sales.pipeline.update', 'sales.pipeline.import', 'sales.pipeline.follow_up', 'sales.manage'];
+    $permissions = Permission::where('organization_id', $org->id)->whereIn('code', $codes)->get()->keyBy('code');
+    expect($permissions)->toHaveCount(count($codes));
+    $assign = function (array $codes) use ($role, $permissions, $org): void {
+        $role->permissions()->sync(collect($codes)->mapWithKeys(fn ($code) => [$permissions[$code]->id => ['organization_id' => $org->id]])->all());
+    };
+    $url = '/work/'.$org->slug.'/sales';
+    $brief = ['name' => 'Synthetic lead', 'organisation' => 'Synthetic org', 'preferred' => 'email', 'contact' => 'pipeline-synthetic@example.test', 'objective' => 'Example work', 'service' => 'identity', 'goal' => 'launch', 'timeframe' => 'soon', 'source' => 'Direct', 'owner_id' => $actor->id];
+    $this->actingAs($user);
+    $assign(['sales.manage']);
+    $this->post($url.'/leads', $brief)->assertForbidden();
+    $assign(['sales.pipeline.view', 'sales.pipeline.create']);
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('salesAccess.pipelineCreate', true)->where('salesAccess.pipelineMove', false)->where('salesAccess.pipelineImport', false));
+    $this->post($url.'/leads', $brief)->assertRedirect()->assertSessionHasNoErrors();
+    $this->postJson($url.'/duplicate-advisory', ['contacts' => ['pipeline-synthetic@example.test', 'private-directory@example.test']])->assertOk()->assertExactJson(['matches' => [0]]);
+    $lead = Enquiry::where('organization_id', $org->id)->sole();
+    $path = $url.'/leads/e'.$lead->id;
+    $this->post($path.'/stage', ['stage' => 'Discovery'])->assertForbidden();
+    $this->post($path.'/brief', $brief)->assertForbidden();
+    $this->post($url.'/leads/import', ['rows' => [['name' => 'Import example', 'contact' => 'import-pipeline@example.test', 'need' => 'Example brief']], 'owner_id' => $actor->id, 'service' => 'identity', 'follow_up' => now()->toDateString()])->assertForbidden();
+    $this->post($path.'/close', ['reason' => 'not_fit'])->assertForbidden();
+    $this->post($path.'/activities', ['kind' => 'Note', 'note' => 'Synthetic note'])->assertForbidden();
+    $assign(['sales.pipeline.view', 'sales.pipeline.log']);
+    $this->post($path.'/activities', ['kind' => 'Note', 'note' => 'Synthetic note'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($path.'/stage', ['stage' => 'Discovery'])->assertForbidden();
+    $assign(['sales.pipeline.view', 'sales.pipeline.move']);
+    $this->get($url)->assertInertia(fn (Assert $page) => $page->where('salesAccess.pipelineMove', true)->where('salesAccess.pipelineCreate', false)->where('salesAccess.pipelineClose', false));
+    $this->post($path.'/stage', ['stage' => 'Discovery'])->assertRedirect()->assertSessionHasNoErrors();
+    expect($lead->opportunity()->exists())->toBeTrue();
+    $assign(['sales.pipeline.view', 'sales.pipeline.update']);
+    $this->post($path.'/brief', $brief)->assertForbidden();
+    $this->post($url.'/leads/bulk', ['leads' => ['o'.$lead->opportunity()->firstOrFail()->id], 'action' => 'assign'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($url.'/leads/bulk', ['leads' => ['o'.$lead->opportunity()->firstOrFail()->id], 'action' => 'schedule'])->assertForbidden();
+    $assign(['sales.pipeline.view', 'sales.pipeline.follow_up']);
+    $this->post($url.'/leads/bulk', ['leads' => ['o'.$lead->opportunity()->firstOrFail()->id], 'action' => 'schedule'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->post($url.'/leads/bulk', ['leads' => ['o'.$lead->opportunity()->firstOrFail()->id], 'action' => 'assign'])->assertForbidden();
+    $this->post($path.'/close', ['reason' => 'not_fit'])->assertForbidden();
+    $assign(['sales.pipeline.view', 'sales.pipeline.close']);
+    $this->post($path.'/close', ['reason' => 'not_fit'])->assertRedirect()->assertSessionHasNoErrors();
+    expect(strtolower($lead->opportunity()->firstOrFail()->stage->name))->toBe('lost');
+    $assign(['sales.pipeline.view', 'sales.pipeline.create', 'sales.pipeline.import']);
+    $this->post($url.'/leads/import', ['rows' => [['name' => 'Import example', 'contact' => 'import-pipeline@example.test', 'need' => 'Example brief']], 'owner_id' => $actor->id, 'service' => 'identity', 'follow_up' => now()->toDateString()])->assertRedirect()->assertSessionHasNoErrors();
+    expect(Enquiry::where('organization_id', $org->id)->where('email', 'import-pipeline@example.test')->count())->toBe(1);
+});
