@@ -86,6 +86,7 @@ const resourceLabels: Record<string, string> = {
     'access.staff_invitations': 'Staff invitations',
     'access.staff_security': 'Staff security',
     'access.client_accounts': 'Client accounts',
+    'access.client_security': 'Client security',
     'access.client_projects': 'Project access records',
     'access.client_learning': 'Learning access records',
     'access.client_purchases': 'Digital purchase access',

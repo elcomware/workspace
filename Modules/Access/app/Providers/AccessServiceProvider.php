@@ -6,6 +6,7 @@ use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\ApprovalDecisions;
 use App\Contracts\Access\Approvals;
 use App\Contracts\Access\AuditTrail;
+use App\Contracts\Access\ClientSecurityHistory;
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\MemberDirectory;
 use App\Contracts\Access\MembershipRoles;
@@ -24,6 +25,7 @@ use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Gate;
 use Modules\Access\Http\Middleware\ResolveOrganizationMembership;
 use Modules\Access\Policies\OrganizationAccessPolicy;
+use Modules\Access\Queries\AccessHistory;
 use Modules\Access\Services\AccessContext;
 use Modules\Access\Services\AuditLogger;
 use Modules\Access\Services\Contracts\ApprovalDecisionDesk;
@@ -75,6 +77,7 @@ class AccessServiceProvider extends ModuleServiceProvider
         MembershipScopes::class => MembershipScopeDirectory::class,
         AccessControl::class => AccessContext::class,
         AuditTrail::class => AuditLogger::class,
+        ClientSecurityHistory::class => AccessHistory::class,
         Approvals::class => ApprovalDirectory::class,
         ProcurementApprovals::class => ProcurementApprovalDirectory::class,
         OrganizationUnits::class => OrganizationUnitDirectory::class,

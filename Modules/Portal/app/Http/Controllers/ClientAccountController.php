@@ -2,6 +2,7 @@
 
 namespace Modules\Portal\Http\Controllers;
 
+use App\Contracts\Access\ClientSecurityHistory;
 use App\Contracts\Learning\ClientLearningAccessChanges;
 use App\Contracts\Learning\ClientLearningAccessRecords;
 use App\Models\Membership;
@@ -11,10 +12,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Modules\Portal\Actions\RequestClientPasswordReset;
 use Modules\Portal\Actions\RevokeClientProjectAccess;
 use Modules\Portal\Queries\ClientAccountRegister;
 use Modules\Portal\Queries\ClientDigitalPurchaseAccessRegister;
 use Modules\Portal\Queries\ClientProjectAccessRegister;
+use Modules\Portal\Services\ClientSecurityAuthority;
 use Modules\Portal\Services\Commerce\ManageEntitlementRestrictions;
 
 final class ClientAccountController
@@ -22,9 +25,13 @@ final class ClientAccountController
     public function index(Request $request, Organization $organization, ClientAccountRegister $register, ClientProjectAccessRegister $projects, ClientDigitalPurchaseAccessRegister $purchases): Response
     {
         Gate::authorize('viewClientAccounts', $organization);
-        $data = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'source' => ['nullable', 'in:all,projects,purchases,learning'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000'], 'client' => ['nullable', 'integer', 'min:1'], 'detail' => ['nullable', 'in:account,projects,learning,purchases'], 'detail_page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
+        $data = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'source' => ['nullable', 'in:all,projects,purchases,learning'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000'], 'client' => ['nullable', 'integer', 'min:1'], 'detail' => ['nullable', 'in:account,projects,learning,purchases,security'], 'detail_page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
 
         $detail = $data['detail'] ?? 'account';
+        $canViewSecurity = Gate::allows('viewClientSecurity', $organization);
+        if ($detail === 'security') {
+            Gate::authorize('viewClientSecurity', $organization);
+        }
         $canViewProjects = Gate::allows('viewClientProjects', $organization);
         if ($detail === 'projects') {
             Gate::authorize('viewClientProjects', $organization);
@@ -41,6 +48,15 @@ final class ClientAccountController
         }
         $records = $register->read($organization, trim((string) ($data['search'] ?? '')), $data['source'] ?? 'all', (int) ($data['page'] ?? 1), isset($data['client']) ? (int) $data['client'] : null);
         $selected = $records['selected'];
+        $clientSecurity = null;
+        if ($detail === 'security' && $selected !== null) {
+            /** @var Membership $actor */
+            $actor = $request->attributes->get('active_membership');
+            $clientSecurity = [
+                'canRequestReset' => $selected['emailVerified'] && Gate::allows('requestClientPasswordReset', $organization) && app(ClientSecurityAuthority::class)->external($organization, $actor, (int) $selected['id']),
+                'history' => Gate::allows('viewAudit', $organization) ? app(ClientSecurityHistory::class)->clientSecurity($organization, (int) $selected['id'], (int) ($data['detail_page'] ?? 1)) : null,
+            ];
+        }
         $canChangePurchases = $canViewPurchases && $selected !== null && (int) $selected['id'] !== (int) $request->user()->id;
         $purchaseOperations = [
             'hold' => $canChangePurchases && Gate::allows('holdClientPurchases', $organization),
@@ -53,6 +69,8 @@ final class ClientAccountController
             'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
             'register' => $records,
             'detail' => $detail,
+            'canViewSecurity' => $canViewSecurity,
+            'clientSecurity' => $clientSecurity,
             'canViewProjects' => $canViewProjects,
             'canViewPurchases' => $canViewPurchases,
             'purchaseOperations' => $purchaseOperations,
@@ -67,6 +85,20 @@ final class ClientAccountController
             'canRevokeProjects' => $canViewProjects && Gate::allows('revokeClientProjects', $organization),
             'projectAccess' => $detail === 'projects' && $selected !== null ? $projects->read($organization, (int) $selected['id'], (bool) $selected['emailVerified'], (int) ($data['detail_page'] ?? 1)) : null,
         ]);
+    }
+
+    public function passwordReset(Request $request, Organization $organization, int $client, RequestClientPasswordReset $action): RedirectResponse
+    {
+        Gate::authorize('viewClientAccounts', $organization);
+        Gate::authorize('viewClientSecurity', $organization);
+        Gate::authorize('requestClientPasswordReset', $organization);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500'], 'email' => ['prohibited'], 'password' => ['prohibited'], 'user_id' => ['prohibited']]);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        $action->handle($organization, $actor, $client, $data['reason']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password reset email requested.')]);
+
+        return back();
     }
 
     public function changePurchase(Request $request, Organization $organization, int $client, int $grant, ManageEntitlementRestrictions $action): RedirectResponse

@@ -2,12 +2,19 @@
 
 namespace Modules\Access\Queries;
 
+use App\Contracts\Access\ClientSecurityHistory;
 use App\Models\Organization;
 use Modules\Access\Models\AuditEvent;
 
 /** A narrow, read-only projection; never return arbitrary audit metadata. */
-final class AccessHistory
+final class AccessHistory implements ClientSecurityHistory
 {
+    /** @return array<string,mixed> */
+    public function clientSecurity(Organization $organization, int $userId, int $page): array
+    {
+        return $this->read($organization, 'client_account', $userId, $page);
+    }
+
     /** @return array<string,mixed> */
     public function read(Organization $organization, string $entity, int $record, int $page): array
     {
@@ -15,6 +22,7 @@ final class AccessHistory
             'role' => ['role.created', 'role.permissions_synced', 'role.canonical_permissions_updated'],
             'role_assignment' => ['role.assigned', 'role.revoked'],
             'membership' => ['member.status_updated', 'member.password_reset_requested', 'member.password_reset_sent'],
+            'client_account' => ['client.password_reset_requested', 'client.password_reset_sent'],
             default => throw new \InvalidArgumentException('Unsupported access history.'),
         };
         $events = AuditEvent::query()->where('audit_events.organization_id', $organization->id)
@@ -27,7 +35,7 @@ final class AccessHistory
         return [
             'events' => $events->getCollection()->map(static function (AuditEvent $event): array {
                 $changes = $event->changes ?? [];
-                $reason = in_array($event->action, ['role.canonical_permissions_updated', 'member.status_updated', 'member.password_reset_requested'], true) && is_string($changes['reason'] ?? null) ? $changes['reason'] : null;
+                $reason = in_array($event->action, ['role.canonical_permissions_updated', 'member.status_updated', 'member.password_reset_requested', 'client.password_reset_requested'], true) && is_string($changes['reason'] ?? null) ? $changes['reason'] : null;
 
                 return [
                     'id' => $event->id, 'action' => $event->action,

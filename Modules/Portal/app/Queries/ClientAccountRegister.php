@@ -29,6 +29,11 @@ final class ClientAccountRegister
             ->groupBy('user_id');
     }
 
+    public function hasAssociation(Organization $organization, int $userId): bool
+    {
+        return DB::query()->fromSub($this->records($organization->id), 'client')->where('user_id', $userId)->exists();
+    }
+
     /** @return array<string,mixed> */
     public function read(Organization $organization, string $search, string $source, int $page, ?int $client): array
     {
