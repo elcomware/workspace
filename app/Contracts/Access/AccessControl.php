@@ -20,7 +20,7 @@ interface AccessControl
     public function activeMembership(User $user, Organization $organization): ?Membership;
 
     /** @return array<int, string> */
-    public function effectivePermissionCodes(Membership $membership, ?int $unitId = null): array;
+    public function effectivePermissionCodes(Membership $membership, ?int $unitId = null, ?int $teamId = null): array;
 
     /**
      * Transactional positive global permission witness for durable sensitive actions.
@@ -33,5 +33,5 @@ interface AccessControl
      * Canonical requirements are registered module.resource.action codes;
      * legacy module-wide permissions retain their migration-era behavior.
      */
-    public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null): bool;
+    public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null, ?int $teamId = null): bool;
 }
