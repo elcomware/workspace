@@ -18,6 +18,8 @@ await test('resource matrix includes every registered operation, including lifec
             operations: {
                 view: {},
                 request_reset: {},
+                hold: {},
+                release: {},
                 reactivate: {},
                 archive: {},
             },
@@ -31,6 +33,8 @@ await test('resource matrix includes every registered operation, including lifec
             'resume',
             'reactivate',
             'request_reset',
+            'hold',
+            'release',
             'revoke',
             'archive',
             'manage',
