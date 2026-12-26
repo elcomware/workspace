@@ -16,6 +16,9 @@ interface ClientContacts
     /** @return list<ClientContact> Contacts sorted by name. */
     public function contacts(int $organizationId): array;
 
+    /** @return list<ClientContact> At most 25 scoped invitation choices. */
+    public function invitationChoices(int $organizationId, int $accountId, string $search): array;
+
     public function find(int $organizationId, int $contactId): ?ClientContact;
 
     /** Transactional current contact witness for order-specific identity proof. */

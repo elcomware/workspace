@@ -1,10 +1,12 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import {
     CalendarClock,
     CheckCircle2,
     ChevronLeft,
     ChevronRight,
     Mail,
+    MailPlus,
+    X,
     Search,
     ShieldOff,
     Clock3,
@@ -12,6 +14,12 @@ import {
 import { useState } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Combobox } from '@/components/design-system/Controls';
+import InputError from '@/components/input-error';
+import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
+import {
+    RemoteChoicePicker,
+    type Choice,
+} from '@/components/design-system/RemoteChoicePicker';
 import { Panel } from '@/components/design-system/Panel';
 import { PersonAvatar } from '@/components/design-system/PersonAvatar';
 import { useFormat } from '@/lib/format';
@@ -50,16 +58,306 @@ const statuses = [
 const statusLabel = (state: State) =>
     statuses.find((item) => item.id === state)?.label ?? 'Unavailable';
 
+function ClientInviteWizard({
+    path,
+    close,
+}: {
+    path: string;
+    close: () => void;
+}) {
+    const { t } = useT();
+    const [step, setStep] = useState(0);
+    const [project, setProject] = useState<Choice | null>(null);
+    const [contact, setContact] = useState<Choice | null>(null);
+    const [problem, setProblem] = useState('');
+    const form = useForm({
+        project_id: null as number | null,
+        contact_id: null as number | null,
+        can_approve: false,
+        expires_at: '',
+    });
+    const steps = ['Project & contact', 'Requested access', 'Review'] as const;
+    const ready = !!project && !!contact;
+    return (
+        <NativeModalFrame
+            className="access-role-modal access-invite-wizard"
+            aria-labelledby="client-invite-title"
+            onRequestClose={() => !form.processing && close()}
+        >
+            <header className="access-role-modal-head">
+                <h2 id="client-invite-title" className="ew-modal-title">
+                    <MailPlus size={19} />
+                    {t('Invite client')}
+                </h2>
+                <Button
+                    variant="icon"
+                    aria-label={t('Close')}
+                    disabled={form.processing}
+                    onClick={close}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <ol
+                className="access-invite-steps"
+                aria-label={t('Invitation steps')}
+            >
+                {steps.map((label, index) => (
+                    <li
+                        key={label}
+                        aria-current={index === step ? 'step' : undefined}
+                        data-complete={index < step}
+                    >
+                        <span>{index + 1}</span>
+                        {t(label)}
+                    </li>
+                ))}
+            </ol>
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!ready || form.processing) return;
+                    setProblem('');
+                    if (step < 2) {
+                        setStep(step + 1);
+                        return;
+                    }
+                    form.post(path, {
+                        preserveScroll: true,
+                        onSuccess: close,
+                        onError: (errors) => {
+                            setProblem(Object.values(errors)[0] ?? '');
+                            if (errors.project_id || errors.contact_id)
+                                setStep(0);
+                            else if (errors.expires_at || errors.can_approve)
+                                setStep(1);
+                        },
+                    });
+                }}
+            >
+                <div className="access-role-modal-fields">
+                    {step === 0 ? (
+                        <>
+                            <RemoteChoicePicker
+                                path={path}
+                                kind="project"
+                                label={t('Project')}
+                                value={project}
+                                onChange={(value) => {
+                                    setProject(value);
+                                    setContact(null);
+                                    form.setData((data) => ({
+                                        ...data,
+                                        project_id: value?.value ?? null,
+                                        contact_id: null,
+                                    }));
+                                }}
+                            />
+                            {project && (
+                                <RemoteChoicePicker
+                                    key={project.value}
+                                    path={path}
+                                    kind="contact"
+                                    scope={{ project: project.value }}
+                                    label={t('Contact')}
+                                    value={contact}
+                                    onChange={(value) => {
+                                        setContact(value);
+                                        form.setData(
+                                            'contact_id',
+                                            value?.value ?? null,
+                                        );
+                                    }}
+                                />
+                            )}
+                            <p>
+                                {t(
+                                    'Choose a contact from the shared project’s client account.',
+                                )}
+                            </p>
+                        </>
+                    ) : step === 1 ? (
+                        <>
+                            <label htmlFor="client-invite-approve">
+                                <input
+                                    id="client-invite-approve"
+                                    type="checkbox"
+                                    checked={form.data.can_approve}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'can_approve',
+                                            e.target.checked,
+                                        )
+                                    }
+                                />{' '}
+                                {t('Can approve')}
+                            </label>
+                            <label htmlFor="client-invite-expiry">
+                                {t('Access expires')}
+                            </label>
+                            <input
+                                id="client-invite-expiry"
+                                className="access-invite-input"
+                                type="date"
+                                value={form.data.expires_at}
+                                onChange={(e) =>
+                                    form.setData('expires_at', e.target.value)
+                                }
+                            />
+                            <p>{t('Leave empty for no expiry.')}</p>
+                            <p>
+                                {t('The invitation link expires in 48 hours.')}
+                            </p>
+                        </>
+                    ) : (
+                        <>
+                            <dl className="access-invite-review">
+                                <dt>{t('Project')}</dt>
+                                <dd>{project?.label}</dd>
+                                <dt>{t('Contact')}</dt>
+                                <dd>{contact?.label}</dd>
+                                <dt>{t('Email')}</dt>
+                                <dd>{contact?.detail}</dd>
+                                <dt>{t('Can approve')}</dt>
+                                <dd>
+                                    {t(form.data.can_approve ? 'Yes' : 'No')}
+                                </dd>
+                                <dt>{t('Access expires')}</dt>
+                                <dd>
+                                    {form.data.expires_at || t('No expiry')}
+                                </dd>
+                            </dl>
+                            <p>
+                                {t(
+                                    'Access begins only when the verified recipient accepts the invitation.',
+                                )}
+                            </p>
+                        </>
+                    )}
+                    {problem && <InputError message={problem} />}
+                </div>
+                <footer className="access-role-modal-foot">
+                    {step > 0 && (
+                        <Button
+                            disabled={form.processing}
+                            onClick={() => {
+                                setProblem('');
+                                setStep(step - 1);
+                            }}
+                        >
+                            {t('Back')}
+                        </Button>
+                    )}
+                    <Button disabled={form.processing} onClick={close}>
+                        {t('Cancel')}
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        loading={form.processing}
+                        disabled={!ready}
+                    >
+                        {t(step === 2 ? 'Send invitation' : 'Next')}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
+
+function CancelClientInvite({
+    path,
+    row,
+    close,
+}: {
+    path: string;
+    row: Row;
+    close: () => void;
+}) {
+    const { t } = useT();
+    const form = useForm({ reason: '' });
+    return (
+        <NativeModalFrame
+            className="access-role-modal"
+            aria-labelledby="cancel-client-invite-title"
+            onRequestClose={() => !form.processing && close()}
+        >
+            <header className="access-role-modal-head">
+                <h2 className="ew-modal-title" id="cancel-client-invite-title">
+                    <ShieldOff size={19} />
+                    {t('Cancel client invitation')}
+                </h2>
+                <Button
+                    variant="icon"
+                    aria-label={t('Close')}
+                    onClick={close}
+                    disabled={form.processing}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.post(path + '/' + row.id + '/revoke', {
+                        preserveScroll: true,
+                        onSuccess: close,
+                    });
+                }}
+            >
+                <div className="access-role-modal-fields">
+                    <strong>{row.email}</strong>
+                    <p>
+                        {t(
+                            'The invitation link will stop working. Existing accounts and memberships are not changed.',
+                        )}
+                    </p>
+                    <label htmlFor="cancel-client-reason">{t('Reason')}</label>
+                    <textarea
+                        id="cancel-client-reason"
+                        rows={3}
+                        maxLength={500}
+                        required
+                        data-dialog-initial-focus
+                        value={form.data.reason}
+                        onChange={(e) => form.setData('reason', e.target.value)}
+                    />
+                    <InputError message={form.errors.reason} />
+                </div>
+                <footer className="access-role-modal-foot">
+                    <Button onClick={close} disabled={form.processing}>
+                        {t('Back')}
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant="danger"
+                        loading={form.processing}
+                        disabled={!form.data.reason.trim()}
+                    >
+                        {t('Cancel client invitation')}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
+
 export default function ClientInvitations({
     organization,
     register,
+    canIssue,
+    canRevoke,
 }: {
     organization: { slug: string; name: string };
     register: Register;
+    canIssue: boolean;
+    canRevoke: boolean;
 }) {
     const { t } = useT(),
         format = useFormat();
     const [search, setSearch] = useState(register.search);
+    const [wizard, setWizard] = useState(false);
+    const [cancelling, setCancelling] = useState<Row | null>(null);
     const path = '/work/' + organization.slug + '/access/client-invitations';
     function visit(
         query: Partial<{
@@ -120,6 +418,18 @@ export default function ClientInvitations({
                                     {t('Client invitations')} (
                                     {format.number(register.total)})
                                 </span>
+                            }
+                            actions={
+                                canIssue && (
+                                    <Button
+                                        variant="primary"
+                                        size="sm"
+                                        onClick={() => setWizard(true)}
+                                    >
+                                        <MailPlus size={16} />
+                                        {t('Invite client')}
+                                    </Button>
+                                )
                             }
                         >
                             <div className="access-role-toolbar">
@@ -312,10 +622,34 @@ export default function ClientInvitations({
                                     </dd>
                                 </dl>
                             </Panel>
+                            {canRevoke && selected.state === 'pending' && (
+                                <div className="access-role-modal-foot">
+                                    <Button
+                                        variant="danger"
+                                        onClick={() => setCancelling(selected)}
+                                    >
+                                        <ShieldOff size={16} />
+                                        {t('Cancel client invitation')}
+                                    </Button>
+                                </div>
+                            )}
                         </Panel>
                     )}
                 </div>
             </div>
+            {wizard && (
+                <ClientInviteWizard
+                    path={path}
+                    close={() => setWizard(false)}
+                />
+            )}
+            {cancelling && (
+                <CancelClientInvite
+                    path={path}
+                    row={cancelling}
+                    close={() => setCancelling(null)}
+                />
+            )}
         </>
     );
 }

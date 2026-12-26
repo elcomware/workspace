@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Access\Models\Permission;
+use Modules\Access\Models\Role;
 use Modules\Delivery\Actions\CreateProject;
 use Modules\Portal\Actions\GrantPortalAccess;
 use Modules\Portal\Models\PortalAccess;
@@ -181,5 +183,57 @@ class ClientContactInvitationTest extends TestCase
         $this->actingAs($owner)->post($base.'/grants/'.$raceGrant->id.'/revoke')->assertRedirect();
         $this->assertNotNull($revokedWithGrant->refresh()->revoked_at);
         $this->actingAs($client)->get($projectUrl)->assertForbidden();
+    }
+
+    public function test_resource_invitation_issuer_remains_authorized_at_delivery_and_acceptance(): void
+    {
+        $this->withoutVite();
+        Notification::fake();
+        $owner = User::factory()->create();
+        $org = app(BootstrapOrganization::class)->handle($owner, 'Canonical invitation', 'canonical-invitation', 'XOF');
+        $actor = Membership::query()->where('organization_id', $org->id)->where('user_id', $owner->id)->sole();
+        $account = app(CreateAccount::class)->handle($org, $actor, ['name' => 'Client Account', 'kind' => 'client', 'status' => 'active', 'website' => null, 'country' => 'TG', 'owner_id' => $actor->id]);
+        $contact = app(CreateContact::class)->handle($org, $actor, ['account_id' => $account->id, 'name' => 'Canonical Client', 'email' => 'canonical-client@example.test', 'phone' => null, 'job_title' => null, 'consented' => true]);
+        $second = app(CreateContact::class)->handle($org, $actor, ['account_id' => $account->id, 'name' => 'Second Client', 'email' => 'second-canonical@example.test', 'phone' => null, 'job_title' => null, 'consented' => true]);
+        $project = app(CreateProject::class)->handle($org, $actor, ['account_id' => $account->id, 'contract_id' => null, 'code' => 'INV-CANON', 'name' => 'Canonical shared project', 'manager_id' => $actor->id, 'status' => 'active', 'starts' => now()->toDateString(), 'ends' => null, 'currency' => 'XOF']);
+        $project->forceFill(['client_access' => true])->save();
+        $permissions = Permission::query()->where('organization_id', $org->id)->whereIn('code', ['access.client_invitations.view', 'access.client_invitations.issue'])->get()->keyBy('code');
+        $role = Role::create(['organization_id' => $org->id, 'code' => 'client_inviter', 'title' => 'Client inviter']);
+        foreach ($permissions as $permission) {
+            $role->permissions()->attach([$permission->id => ['organization_id' => $org->id]]);
+        }
+        $issuer = User::factory()->create();
+        app(OrganizationProvisioning::class)->addMember($org, $issuer, $issuer->name, 'client_inviter', $actor);
+        $path = '/work/'.$org->slug.'/access/client-invitations';
+        $body = ['project_id' => $project->id, 'contact_id' => $contact->id, 'can_approve' => false];
+        $this->actingAs($issuer)->getJson($path.'/choices?kind=project&search=Canonical')->assertOk()->assertJsonPath('choices.0.value', $project->id);
+        $this->getJson($path.'/choices?kind=contact&project='.$project->id.'&search=Canonical')->assertOk()->assertJsonPath('choices.0.value', $contact->id);
+        $this->get($path)->assertOk()->assertInertia(fn (Assert $page) => $page->where('canIssue', true)->where('canRevoke', false));
+        $this->postJson($path, $body)->assertRedirect();
+        $invite = PortalInvitation::query()->where('organization_id', $org->id)->sole();
+        $this->assertSame('access.client_invitations.issue', $invite->issuer_permission);
+        $this->actingAs($owner)->postJson('/work/'.$org->slug.'/portal/invitations', $body)->assertUnprocessable();
+        $this->postJson('/work/'.$org->slug.'/portal/invitations/'.$invite->id.'/revoke')->assertForbidden();
+        $this->assertNull($invite->refresh()->revoked_at);
+        $this->actingAs($issuer);
+        $this->postJson($path, $body)->assertUnprocessable();
+        $this->postJson($path.'/'.$invite->id.'/revoke', ['reason' => 'Not delegated'])->assertForbidden();
+        $recipient = User::query()->where('email', $contact->email)->sole();
+        $mail = Notification::sent($recipient, ClientContactInvitation::class)->sole();
+        $this->assertTrue($mail->shouldSend($recipient, 'mail'));
+        $role->permissions()->detach($permissions['access.client_invitations.issue']->id);
+        $this->assertFalse($mail->shouldSend($recipient, 'mail'));
+        $recipient->forceFill(['email_verified_at' => now()])->save();
+        $this->actingAs($recipient)->get($mail->toMail($recipient)->actionUrl)->assertRedirect('/portal/invitation');
+        $this->post('/portal/invitation', ['invitation_id' => $invite->id])->assertNotFound();
+        $role->permissions()->attach([$permissions['access.client_invitations.issue']->id => ['organization_id' => $org->id]]);
+        $this->actingAs($recipient)->get($mail->toMail($recipient)->actionUrl)->assertRedirect('/portal/invitation');
+        $this->post('/portal/invitation', ['invitation_id' => $invite->id])->assertRedirect('/portal/'.$org->slug.'/projects/'.$project->id);
+        $this->get('/portal/'.$org->slug.'/projects/'.$project->id)->assertOk();
+        $this->actingAs($issuer)->postJson($path, array_replace($body, ['contact_id' => $second->id]))->assertRedirect();
+        $secondInvite = PortalInvitation::query()->where('contact_id', $second->id)->sole();
+        $this->actingAs($owner)->postJson($path.'/'.$secondInvite->id.'/revoke', ['reason' => 'Synthetic cancel'])->assertRedirect();
+        $this->assertNotNull($secondInvite->refresh()->revoked_at);
+        $this->assertDatabaseMissing('portal_access', ['user_id' => $secondInvite->user_id, 'project_id' => $project->id]);
     }
 }

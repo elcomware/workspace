@@ -50,6 +50,15 @@ final class DeliveryClientProjects implements ClientProjects
         return $this->summaries($organizationId, array_values($projects->all()));
     }
 
+    public function invitationChoices(int $organizationId, string $search): array
+    {
+        $projects = Project::query()->where('organization_id', $organizationId)->where('client_access', true)
+            ->where(fn ($query) => $query->whereLike('name', '%'.$search.'%')->orWhereLike('code', '%'.$search.'%'))
+            ->orderBy('name')->orderBy('id')->limit(25)->get();
+
+        return $this->summaries($organizationId, array_values($projects->all()));
+    }
+
     public function find(int $organizationId, int $projectId): ?ClientProject
     {
         $project = Project::query()->where('organization_id', $organizationId)->whereKey($projectId)->first();
