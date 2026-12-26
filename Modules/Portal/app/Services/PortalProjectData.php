@@ -88,6 +88,7 @@ final class PortalProjectData
                     'contact' => $contacts[$invite->contact_id]['name'] ?? $invite->email,
                     'email' => $invite->email,
                     'expiresAt' => $invite->expires_at->toIso8601String(),
+                    'canCancelLegacy' => $invite->issuer_permission === 'portal.manage',
                 ])->values()->all() : [],
             'canManage' => $canManage,
         ];

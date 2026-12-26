@@ -23,6 +23,16 @@ final class SalesClientContacts implements ClientContacts
         return $contacts;
     }
 
+    public function invitationChoices(int $organizationId, int $accountId, string $search): array
+    {
+        $contacts = Contact::query()->where('organization_id', $organizationId)->where('account_id', $accountId)
+            ->whereNotNull('email')->where('email', '!=', '')
+            ->where(fn ($query) => $query->whereLike('name', '%'.$search.'%')->orWhereLike('email', '%'.$search.'%'))
+            ->orderBy('name')->orderBy('id')->limit(25)->get();
+
+        return array_values($contacts->map(self::dto(...))->all());
+    }
+
     public function find(int $organizationId, int $contactId): ?ClientContact
     {
         $contact = Contact::query()->where('organization_id', $organizationId)->whereKey($contactId)->first();

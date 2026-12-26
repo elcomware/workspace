@@ -63,6 +63,16 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'access.client_invitations.view');
     }
 
+    public function issueClientInvitations(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.client_invitations.issue');
+    }
+
+    public function revokeClientInvitations(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.client_invitations.revoke');
+    }
+
     public function viewClientPurchases(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'access.client_purchases.view');

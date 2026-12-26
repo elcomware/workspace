@@ -41,6 +41,7 @@ type Props = {
         contact: string;
         email: string;
         expiresAt: string;
+        canCancelLegacy: boolean;
     }[];
     grants: Grant[];
     canManage: boolean;
@@ -261,24 +262,28 @@ export default function Spaces({
                                                             )}
                                                         </span>
                                                     </div>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="secondary"
-                                                        onClick={() =>
-                                                            router.post(
-                                                                base +
-                                                                    '/portal/invitations/' +
-                                                                    pending.id +
-                                                                    '/revoke',
-                                                                {},
-                                                                {
-                                                                    preserveScroll: true,
-                                                                },
-                                                            )
-                                                        }
-                                                    >
-                                                        {t('Cancel invitation')}
-                                                    </Button>
+                                                    {pending.canCancelLegacy && (
+                                                        <Button
+                                                            size="sm"
+                                                            variant="secondary"
+                                                            onClick={() =>
+                                                                router.post(
+                                                                    base +
+                                                                        '/portal/invitations/' +
+                                                                        pending.id +
+                                                                        '/revoke',
+                                                                    {},
+                                                                    {
+                                                                        preserveScroll: true,
+                                                                    },
+                                                                )
+                                                            }
+                                                        >
+                                                            {t(
+                                                                'Cancel invitation',
+                                                            )}
+                                                        </Button>
+                                                    )}
                                                 </div>
                                             ))}
                                     {people.map((g) => (

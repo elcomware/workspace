@@ -18,6 +18,11 @@ final class NullClientProjects implements ClientProjects
         return [];
     }
 
+    public function invitationChoices(int $organizationId, string $search): array
+    {
+        return [];
+    }
+
     public function find(int $organizationId, int $projectId): ?ClientProject
     {
         return null;
