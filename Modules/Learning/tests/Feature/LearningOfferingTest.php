@@ -117,6 +117,57 @@ final class LearningOfferingTest extends TestCase
         $this->get($path.'?client='.$learner->id.'&detail=learning')->assertForbidden();
     }
 
+    public function test_client_learning_changes_require_the_exact_resource_operation_and_preserve_other_grants(): void
+    {
+        $this->withoutVite();
+        Notification::fake();
+        [$org, $manager, $release] = $this->fixture('client-learning-change');
+        $learner = User::factory()->create();
+        $other = User::factory()->create();
+        $request = app(RequestLearningRegistration::class);
+        $decide = app(DecideLearningRegistration::class);
+        foreach ([1, 2] as $i) {
+            $offering = app(CreateLearningOffering::class)->handle($org, $manager, $release->id, $release->root_node_id, 'en', 'self_paced', null, null, null);
+            app(OpenLearningOffering::class)->handle($org, $manager, $offering->id);
+            $reg = $request->handle($learner, $offering->public_key);
+            $grants[$i] = $decide->handle($org, $manager, $reg->id, 'approve', null);
+        }
+        $base = '/work/'.$org->slug.'/access/client-accounts/';
+        $path = $base.$learner->id.'/learning/'.$grants[1]->id;
+        $data = ['decision' => 'suspend', 'expected_state' => 'active', 'expected_revision' => 0, 'reason' => 'Synthetic access pause'];
+        $request->handle($manager->user, $offering->public_key);
+        $this->actingAs($manager->user)->get($base.'?client='.$manager->user_id.'&detail=learning')->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('learningOperations.suspend', false)->where('learningOperations.resume', false)->where('learningOperations.revoke', false));
+        $this->postJson($path, $data)->assertRedirect();
+        expect(app(LearnerAccess::class)->active($learner, $grants[1]->id))->toBeNull()
+            ->and(app(LearnerAccess::class)->active($learner, $grants[2]->id))->not->toBeNull();
+        $this->actingAs($learner)->get('/portal/learning/'.$grants[1]->id)->assertNotFound();
+        $this->get('/portal/learning/'.$grants[2]->id)->assertOk();
+        $this->actingAs($manager->user)->postJson($path, $data)->assertUnprocessable();
+        $this->postJson($base.$other->id.'/learning/'.$grants[1]->id, ['decision' => 'resume', 'expected_state' => 'suspended', 'expected_revision' => 1, 'reason' => 'Wrong client'])->assertNotFound();
+        $this->postJson($path, ['decision' => 'resume', 'expected_state' => 'suspended', 'expected_revision' => 1, 'reason' => ''])->assertUnprocessable();
+        $this->postJson($path, ['decision' => 'resume', 'expected_state' => 'suspended', 'expected_revision' => 1, 'reason' => 'Synthetic restore'])->assertRedirect();
+        expect(app(LearnerAccess::class)->active($learner, $grants[1]->id))->not->toBeNull();
+        $this->actingAs($learner)->get('/portal/learning/'.$grants[1]->id)->assertOk();
+        $this->actingAs($manager->user);
+        $permissions = Permission::query()->where('organization_id', $org->id)->whereIn('code', ['access.client_accounts.view', 'access.client_learning.view', 'access.client_learning.suspend'])->pluck('id');
+        $role = Role::create(['organization_id' => $org->id, 'code' => 'course_access_suspender', 'title' => 'Course access suspender']);
+        foreach ($permissions as $permission) {
+            $role->permissions()->attach([$permission => ['organization_id' => $org->id]]);
+        }
+        $operator = User::factory()->create();
+        app(OrganizationProvisioning::class)->addMember($org, $operator, $operator->name, 'course_access_suspender', $manager);
+        $this->actingAs($operator)->get($base.'?client='.$learner->id.'&detail=learning')->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('learningOperations.suspend', true)->where('learningOperations.resume', false)->where('learningOperations.revoke', false));
+        $this->postJson($path, ['decision' => 'revoke', 'expected_state' => 'active', 'expected_revision' => 2, 'reason' => 'Not authorized'])->assertForbidden();
+        $this->postJson($path, $data)->assertUnprocessable();
+        $this->postJson($path, array_replace($data, ['expected_revision' => 2]))->assertRedirect();
+        $this->postJson($path, ['decision' => 'resume', 'expected_state' => 'suspended', 'expected_revision' => 3, 'reason' => 'Not authorized'])->assertForbidden();
+        $this->actingAs($manager->user)->postJson($path, ['decision' => 'revoke', 'expected_state' => 'suspended', 'expected_revision' => 3, 'reason' => 'Synthetic completed access'])->assertRedirect();
+        expect(DB::table('learning_grant_events')->where('grant_id', $grants[1]->id)->count())->toBe(4)
+            ->and(app(LearnerAccess::class)->active($learner, $grants[2]->id))->not->toBeNull();
+    }
+
     public function test_foreign_release_and_unpublished_locale_are_rejected(): void
     {
         [$org, $manager, $release] = $this->fixture('learning-offering-local');

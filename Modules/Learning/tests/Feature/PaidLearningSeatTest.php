@@ -402,6 +402,10 @@ final class PaidLearningSeatTest extends TestCase
         $disputes = app(OrderDisputeCases::class);
         $dispute = $disputes->submit($org, $actor, $order->orderId, $reviewer->id, (string) Str::uuid(), 'dispute', 'source_discrepancy');
         expect(app(LearnerAccess::class)->active($participant, $claimed['grantId']))->toBeNull();
+        $changePath = '/work/'.$org->slug.'/access/client-accounts/'.$participant->id.'/learning/'.$claimed['grantId'];
+        $this->actingAs($actor->user)->postJson($changePath, ['decision' => 'suspend', 'expected_state' => 'active', 'expected_revision' => 0, 'reason' => 'Synthetic administrative pause'])->assertRedirect();
+        $this->postJson($changePath, ['decision' => 'resume', 'expected_state' => 'suspended', 'expected_revision' => 1, 'reason' => 'Synthetic administrative resume'])->assertRedirect();
+        expect(app(LearnerAccess::class)->active($participant, $claimed['grantId']))->toBeNull();
         $disputes->decide($org, $reviewer, $dispute->id, $dispute->binding, 'dismiss');
         expect(app(LearnerAccess::class)->active($participant, $claimed['grantId']))->not->toBeNull();
         expect(DB::table('learning_grants')->count())->toBe(1);

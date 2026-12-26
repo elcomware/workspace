@@ -2,6 +2,7 @@
 
 namespace Modules\Portal\Http\Controllers;
 
+use App\Contracts\Learning\ClientLearningAccessChanges;
 use App\Contracts\Learning\ClientLearningAccessRecords;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -34,6 +35,7 @@ final class ClientAccountController
         }
         $records = $register->read($organization, trim((string) ($data['search'] ?? '')), $data['source'] ?? 'all', (int) ($data['page'] ?? 1), isset($data['client']) ? (int) $data['client'] : null);
         $selected = $records['selected'];
+        $canChangeLearning = $canViewLearning && app()->bound(ClientLearningAccessChanges::class) && $selected !== null && (int) $selected['id'] !== (int) $request->user()->id;
 
         return Inertia::render('portal/client-accounts', [
             'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
@@ -41,10 +43,30 @@ final class ClientAccountController
             'detail' => $detail,
             'canViewProjects' => $canViewProjects,
             'canViewLearning' => $canViewLearning,
+            'learningOperations' => [
+                'suspend' => $canChangeLearning && Gate::allows('suspendClientLearning', $organization),
+                'resume' => $canChangeLearning && Gate::allows('resumeClientLearning', $organization),
+                'revoke' => $canChangeLearning && Gate::allows('revokeClientLearning', $organization),
+            ],
             'learningAccess' => $detail === 'learning' && $selected !== null ? app(ClientLearningAccessRecords::class)->read($organization, (int) $selected['id'], (bool) $selected['emailVerified'], (int) ($data['detail_page'] ?? 1)) : null,
             'canRevokeProjects' => $canViewProjects && Gate::allows('revokeClientProjects', $organization),
             'projectAccess' => $detail === 'projects' && $selected !== null ? $projects->read($organization, (int) $selected['id'], (bool) $selected['emailVerified'], (int) ($data['detail_page'] ?? 1)) : null,
         ]);
+    }
+
+    public function changeLearning(Request $request, Organization $organization, int $client, int $grant): RedirectResponse
+    {
+        Gate::authorize('viewClientAccounts', $organization);
+        Gate::authorize('viewClientLearning', $organization);
+        $data = $request->validate(['decision' => ['required', 'in:suspend,resume,revoke'], 'expected_state' => ['required', 'in:active,suspended'], 'expected_revision' => ['required', 'integer', 'min:0'], 'reason' => ['required', 'string', 'max:500']]);
+        Gate::authorize($data['decision'].'ClientLearning', $organization);
+        abort_unless(app()->bound(ClientLearningAccessChanges::class), 404);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        app(ClientLearningAccessChanges::class)->changeForClient($organization, $actor, $client, $grant, $data['decision'], $data['expected_state'], (int) $data['expected_revision'], $data['reason']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Learning access updated.')]);
+
+        return back();
     }
 
     public function revokeProject(Request $request, Organization $organization, int $client, int $grant, RevokeClientProjectAccess $action): RedirectResponse
