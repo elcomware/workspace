@@ -6,6 +6,7 @@ use App\Contracts\Access\ReviewScopeDirectory;
 use App\Contracts\Access\ReviewScopeSnapshot;
 use App\Contracts\Access\ReviewTeamScope;
 use App\Contracts\Access\ReviewUnitScope;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 final class OrganizationReviewScopeDirectory implements ReviewScopeDirectory
@@ -32,7 +33,7 @@ final class OrganizationReviewScopeDirectory implements ReviewScopeDirectory
         $members = [];
         foreach (DB::table('team_members')
             ->where('organization_id', $organizationId)
-            ->where('starts', '<=', $date)
+            ->where('starts', '<', Carbon::parse($date)->addDay()->toDateString())
             ->where(fn ($query) => $query->whereNull('ends')->orWhere('ends', '>=', $date))
             ->select(['team_id', 'member_id'])->distinct()->orderBy('team_id')->orderBy('member_id')->get() as $row) {
             $members[(int) $row->team_id][] = (int) $row->member_id;

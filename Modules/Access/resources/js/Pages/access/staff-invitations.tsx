@@ -30,6 +30,8 @@ type Row = {
     id: number;
     email: string;
     role: string;
+    unit: string | null;
+    team: string | null;
     inviter: string;
     created: string;
     expires: string;
@@ -147,20 +149,37 @@ function RevokeDialog({
     );
 }
 
-function InviteWizard({ path, close }: { path: string; close: () => void }) {
+function InviteWizard({
+    path,
+    close,
+    canInviteTeam,
+}: {
+    path: string;
+    close: () => void;
+    canInviteTeam: boolean;
+}) {
     const { t } = useT(),
         format = useFormat();
     const [step, setStep] = useState(0);
     const [choice, setChoice] = useState<Choice | null>(null);
+    const [scope, setScope] = useState<'organization' | 'unit' | 'team'>(
+        'organization',
+    );
+    const [scopeChoice, setScopeChoice] = useState<Choice | null>(null);
     const [problem, setProblem] = useState('');
     const form = useForm({
         email: '',
         role_id: null as number | null,
+        unit_id: null as number | null,
+        team_id: null as number | null,
         expires_days: 7,
         send: true,
     });
     const steps = ['Identity', 'Role & access', 'Review'] as const;
-    const complete = step === 0 ? !!form.data.email.trim() : !!choice;
+    const complete =
+        step === 0
+            ? !!form.data.email.trim()
+            : !!choice && (scope === 'organization' || !!scopeChoice);
     const daysLabel = (days: number) =>
         t(days === 1 ? ':count day' : ':count days', {
             count: format.number(days),
@@ -179,7 +198,14 @@ function InviteWizard({ path, close }: { path: string; close: () => void }) {
             onError: (errors) => {
                 setProblem(Object.values(errors)[0] ?? '');
                 if (errors.email) setStep(0);
-                else if (errors.role_id || errors.expires_days) setStep(1);
+                else if (
+                    errors.role_id ||
+                    errors.expires_days ||
+                    errors.unit_id ||
+                    errors.team_id ||
+                    Object.hasOwn(errors, 'scope')
+                )
+                    setStep(1);
             },
         });
     }
@@ -250,7 +276,7 @@ function InviteWizard({ path, close }: { path: string; close: () => void }) {
                             <RemotePick
                                 path={path}
                                 kind="role"
-                                label={t('Organisation-wide role')}
+                                label={t('Role')}
                                 value={choice}
                                 onChange={(role) => {
                                     setChoice(role);
@@ -265,6 +291,73 @@ function InviteWizard({ path, close }: { path: string; close: () => void }) {
                                     'Only roles you are authorised to assign are available here.',
                                 )}
                             </p>
+                            <label>{t('Access scope')}</label>
+                            <Combobox
+                                label={t('Access scope')}
+                                value={scope}
+                                options={[
+                                    {
+                                        value: 'organization',
+                                        label: t('Organisation-wide'),
+                                    },
+                                    {
+                                        value: 'unit',
+                                        label: t('Business unit'),
+                                    },
+                                    ...(canInviteTeam
+                                        ? [{ value: 'team', label: t('Team') }]
+                                        : []),
+                                ]}
+                                onChange={(value) => {
+                                    if (
+                                        value !== 'organization' &&
+                                        value !== 'unit' &&
+                                        value !== 'team'
+                                    )
+                                        return;
+                                    setScope(value);
+                                    setScopeChoice(null);
+                                    form.setData((data) => ({
+                                        ...data,
+                                        unit_id: null,
+                                        team_id: null,
+                                    }));
+                                }}
+                            />
+                            {scope !== 'organization' && (
+                                <RemotePick
+                                    key={scope}
+                                    path={path}
+                                    kind={scope}
+                                    label={t(
+                                        scope === 'unit'
+                                            ? 'Business unit'
+                                            : 'Team',
+                                    )}
+                                    value={scopeChoice}
+                                    onChange={(target) => {
+                                        setScopeChoice(target);
+                                        form.setData((data) => ({
+                                            ...data,
+                                            unit_id:
+                                                scope === 'unit'
+                                                    ? (target?.value ?? null)
+                                                    : null,
+                                            team_id:
+                                                scope === 'team'
+                                                    ? (target?.value ?? null)
+                                                    : null,
+                                        }));
+                                    }}
+                                />
+                            )}
+                            {scope === 'team' && (
+                                <p>
+                                    {t(
+                                        'Accepting this invitation also joins the selected team.',
+                                    )}
+                                </p>
+                            )}
                             <label>{t('Link expires in')}</label>
                             <Combobox
                                 label={t('Link expires in')}
@@ -289,8 +382,20 @@ function InviteWizard({ path, close }: { path: string; close: () => void }) {
                             <dl className="access-invite-review">
                                 <dt>{t('Member email')}</dt>
                                 <dd>{form.data.email}</dd>
-                                <dt>{t('Organisation-wide role')}</dt>
+                                <dt>{t('Role')}</dt>
                                 <dd>{choice?.label}</dd>
+                                <dt>{t('Access scope')}</dt>
+                                <dd>
+                                    {scope === 'organization'
+                                        ? t('Organisation-wide')
+                                        : t(
+                                              scope === 'unit'
+                                                  ? 'Business unit'
+                                                  : 'Team',
+                                          ) +
+                                          ': ' +
+                                          scopeChoice?.label}
+                                </dd>
                                 <dt>{t('Link expires in')}</dt>
                                 <dd>{daysLabel(form.data.expires_days)}</dd>
                                 <dt>{t('Invitation delivery')}</dt>
@@ -339,11 +444,13 @@ export default function StaffInvitations({
     register,
     canRevoke,
     canCreate,
+    canInviteTeam,
 }: {
     organization: { slug: string; name: string };
     register: Register;
     canRevoke: boolean;
     canCreate: boolean;
+    canInviteTeam: boolean;
 }) {
     const { t } = useT(),
         format = useFormat();
@@ -591,6 +698,16 @@ export default function StaffInvitations({
                             <dl>
                                 <dt>{t('Role')}</dt>
                                 <dd>{selected.role}</dd>
+                                <dt>{t('Access scope')}</dt>
+                                <dd>
+                                    {selected.team
+                                        ? t('Team') + ': ' + selected.team
+                                        : selected.unit
+                                          ? t('Business unit') +
+                                            ': ' +
+                                            selected.unit
+                                          : t('Organisation-wide')}
+                                </dd>
                                 <dt>{t('Status')}</dt>
                                 <dd>{t(labels[selected.state])}</dd>
                                 <dt>{t('Invited by')}</dt>
@@ -640,6 +757,7 @@ export default function StaffInvitations({
             {creating && canCreate && (
                 <InviteWizard
                     path={path}
+                    canInviteTeam={canInviteTeam}
                     close={() => {
                         setCreating(false);
                         if (initialNew) visit({ invitation: null });

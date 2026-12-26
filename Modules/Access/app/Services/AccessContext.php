@@ -90,7 +90,7 @@ final class AccessContext implements AccessControl
                                 $membership->selectRaw('1')->from('team_members as tm')
                                     ->join('teams as t', fn ($join) => $join->on('t.organization_id', 'tm.organization_id')->on('t.id', 'tm.team_id'))
                                     ->whereColumn('tm.organization_id', 'g.organization_id')->whereColumn('tm.team_id', 'g.team_id')->whereColumn('tm.member_id', 'g.member_id')
-                                    ->where('tm.starts', '<=', $now->toDateString())
+                                    ->where('tm.starts', '<', $now->copy()->addDay()->toDateString())
                                     ->where(fn ($window) => $window->whereNull('tm.ends')->orWhere('tm.ends', '>=', $now->toDateString()));
                                 if ($unitId !== null) {
                                     $membership->where('t.unit_id', $unitId);
@@ -108,19 +108,20 @@ final class AccessContext implements AccessControl
     public function roleScope(Builder $query, string $alias, ?int $unitId, ?int $teamId): Builder
     {
         $today = now()->toDateString();
+        $tomorrow = now()->addDay()->toDateString();
 
-        return $query->where(function (Builder $scope) use ($alias, $unitId, $teamId, $today): void {
+        return $query->where(function (Builder $scope) use ($alias, $unitId, $teamId, $today, $tomorrow): void {
             $scope->where(fn (Builder $global) => $global->whereNull($alias.'.unit_id')->whereNull($alias.'.team_id'));
             if ($unitId !== null) {
                 $scope->orWhere(fn (Builder $unit) => $unit->where($alias.'.unit_id', $unitId)->whereNull($alias.'.team_id'));
             }
             if ($teamId !== null) {
                 $scope->orWhere(fn (Builder $team) => $team->where($alias.'.team_id', $teamId)->whereNull($alias.'.unit_id')
-                    ->whereExists(function (Builder $membership) use ($alias, $unitId, $today): void {
+                    ->whereExists(function (Builder $membership) use ($alias, $unitId, $today, $tomorrow): void {
                         $membership->selectRaw('1')->from('team_members as tm')
                             ->join('teams as scope_team', fn ($join) => $join->on('scope_team.id', 'tm.team_id')->on('scope_team.organization_id', 'tm.organization_id'))
                             ->whereColumn('tm.organization_id', $alias.'.organization_id')->whereColumn('tm.team_id', $alias.'.team_id')->whereColumn('tm.member_id', $alias.'.member_id')
-                            ->where('tm.starts', '<=', $today)->where(fn (Builder $window) => $window->whereNull('tm.ends')->orWhere('tm.ends', '>=', $today));
+                            ->where('tm.starts', '<', $tomorrow)->where(fn (Builder $window) => $window->whereNull('tm.ends')->orWhere('tm.ends', '>=', $today));
                         if ($unitId !== null) {
                             $membership->where('scope_team.unit_id', $unitId);
                         }
