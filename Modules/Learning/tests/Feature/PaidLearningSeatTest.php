@@ -5,6 +5,7 @@ use App\Contracts\Commerce\CheckoutBuyerWitness;
 use App\Contracts\Commerce\CheckoutConfigurationIdentity;
 use App\Contracts\Commerce\CheckoutContext;
 use App\Contracts\Finance\OrderSettlementAuthority;
+use App\Contracts\Learning\ClientLearningAccessRecords;
 use App\Contracts\Learning\TrainingCheckoutSeatAuthority;
 use App\Contracts\Learning\VerifiedTrainingCheckoutConsents;
 use App\Contracts\Sales\TrainingOrderAcceptance;
@@ -395,6 +396,8 @@ final class PaidLearningSeatTest extends TestCase
         expect($claimed['state'])->toBe('claimed')->and($claimed['grantId'])->toBeInt();
         expect($seats->claim($participant, $hold['reference'], $hold['token'])['grantId'])->toBe($claimed['grantId']);
         expect(app(LearnerAccess::class)->active($participant, $claimed['grantId']))->not->toBeNull();
+        $accessRecords = app(ClientLearningAccessRecords::class)->read($org, $participant->id, true, 1);
+        expect($accessRecords['rows'][0]['state'])->toBe('payment_check')->and($accessRecords['rows'][0]['grantId'])->toBe($claimed['grantId']);
         expect(app(LearnerAccess::class)->active($buyer, $claimed['grantId']))->toBeNull();
         $disputes = app(OrderDisputeCases::class);
         $dispute = $disputes->submit($org, $actor, $order->orderId, $reviewer->id, (string) Str::uuid(), 'dispute', 'source_discrepancy');

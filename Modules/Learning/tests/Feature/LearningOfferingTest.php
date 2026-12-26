@@ -1,5 +1,7 @@
 <?php
 
+use App\Contracts\Access\OrganizationProvisioning;
+use App\Contracts\Learning\ClientLearningAccessRecords;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
@@ -10,6 +12,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Access\Models\Permission;
+use Modules\Access\Models\Role;
 use Modules\Learning\Actions\ChangeLearningGrant;
 use Modules\Learning\Actions\CreateCurriculumNode;
 use Modules\Learning\Actions\CreateLearningOffering;
@@ -65,6 +69,52 @@ final class LearningOfferingTest extends TestCase
         $this->travel(11)->days();
         expect(app(LearnerAccess::class)->active($learner, $grant->id))->toBeNull();
         expect(DB::table('memberships')->where('user_id', $learner->id)->count())->toBe(0);
+    }
+
+    public function test_client_account_learning_access_is_separately_authorized_and_tenant_scoped(): void
+    {
+        $this->withoutVite();
+        Notification::fake();
+        [$org, $manager, $release] = $this->fixture('client-learning-access');
+        $offering = app(CreateLearningOffering::class)->handle($org, $manager, $release->id, $release->root_node_id, 'en', 'self_paced', null, null, null);
+        app(OpenLearningOffering::class)->handle($org, $manager, $offering->id);
+        $learner = User::factory()->create();
+        $other = User::factory()->create();
+        $request = app(RequestLearningRegistration::class);
+        $registration = $request->handle($learner, $offering->public_key);
+        $request->handle($other, $offering->public_key);
+        $path = '/work/'.$org->slug.'/access/client-accounts';
+        $this->actingAs($manager->user)->get($path.'?client='.$learner->id.'&detail=learning')->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('canViewLearning', true)->has('learningAccess.rows', 1)
+                ->where('learningAccess.rows.0.title', 'course')->where('learningAccess.rows.0.state', 'requested'));
+        $grant = app(DecideLearningRegistration::class)->handle($org, $manager, $registration->id, 'approve', null);
+        $this->get($path.'?client='.$learner->id.'&detail=learning')->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('learningAccess.rows.0.state', 'active')->where('learningAccess.rows.0.grantId', $grant->id));
+        app(ChangeLearningGrant::class)->handle($org, $manager, $grant->id, 'suspend', 'Synthetic access pause');
+        $this->get($path.'?client='.$learner->id.'&detail=learning')->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('learningAccess.rows.0.state', 'suspended'));
+        app(ChangeLearningGrant::class)->handle($org, $manager, $grant->id, 'resume', 'Synthetic access restored');
+        $learner->forceFill(['email_verified_at' => null])->save();
+        $this->get($path.'?client='.$learner->id.'&detail=learning')->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('learningAccess.rows.0.state', 'unavailable'));
+        $learner->forceFill(['email_verified_at' => now()])->save();
+        app(ChangeLearningGrant::class)->handle($org, $manager, $grant->id, 'revoke', 'Synthetic access completed');
+        $this->get($path.'?client='.$learner->id.'&detail=learning')->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('learningAccess.rows.0.state', 'revoked')->missing('learningAccess.rows.0.reason')->missing('learningAccess.rows.0.grade'));
+        $foreign = User::factory()->create();
+        $this->get($path.'?client='.$foreign->id.'&detail=learning')->assertNotFound();
+        DB::enableQueryLog();
+        $rows = app(ClientLearningAccessRecords::class)->read($org, $learner->id, true, 1);
+        $queryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($rows['total'])->toBe(1)->and($queryCount)->toBeLessThanOrEqual(2);
+        $permission = Permission::query()->where('organization_id', $org->id)->where('code', 'access.client_accounts.view')->sole();
+        $role = Role::create(['organization_id' => $org->id, 'code' => 'client_learning_reader', 'title' => 'Client learning reader']);
+        $role->permissions()->attach([$permission->id => ['organization_id' => $org->id]]);
+        $reader = User::factory()->create();
+        app(OrganizationProvisioning::class)->addMember($org, $reader, $reader->name, 'client_learning_reader', $manager);
+        $this->actingAs($reader)->get($path)->assertOk()->assertInertia(fn (Assert $p) => $p->where('canViewLearning', false)->where('learningAccess', null));
+        $this->get($path.'?client='.$learner->id.'&detail=learning')->assertForbidden();
     }
 
     public function test_foreign_release_and_unpublished_locale_are_rejected(): void
