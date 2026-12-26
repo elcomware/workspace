@@ -1,0 +1,87 @@
+$ vendor/bin/pest --parallel --processes=2 --colors=never
+Tests:    24 skipped, 799 passed (18818 assertions)
+  Duration: 259.38s
+
+  Parallel: 2 processes
+
+$ npx tsc --noEmit
+TypeScript: exit 0
+
+$ vendor/bin/phpstan analyse --memory-limit=2G --no-progress
+Note: Using configuration file /app/phpstan.neon.
+
+ [OK] No errors
+
+$ vendor/bin/pint --test
+──────────────────────────────────────────────────────────────────── Laravel  
+    PASS   ........................................................ 1782 files
+
+$ npx vp check
+pass: All 1063 files are correctly formatted (1669ms, 3 threads)
+pass: Found no warnings or lint errors in 477 files (1.5s, 3 threads)
+
+$ php scripts/agent/xmod.php
+0 refs
+
+$ python3 scripts/agent/tokenize.py
+TOTAL {} dry run
+
+$ php artisan db:index-audit
+Missing foreign-key indexes: 0
+
+$ php artisan media:doctor
+Media Storage Doctor
+  Symlink (public/storage): OK
+  Total items: 138
+  Private storage: 20.77 MB
+  Public copies:   17.40 MB
+
++------------------------+----------------+----------------+-------+-----------+------------+-----------+
+| Space                  | Key            | Visibility     | Items | Originals | Renditions | Published |
++------------------------+----------------+----------------+-------+-----------+------------+-----------+
+| Brand & Guidelines     | brand          | public-capable | 86    | 11.34 MB  | 1.08 MB    | 69        |
+| Finance & Accounting   | finance        | private        | 1     | 588 B     | 0 B        | 0         |
+| Personnel & HR         | people         | private        | 1     | 597 B     | 0 B        | 0         |
+| Lomé Academy Platform  | project-lom-01 | private        | 3     | 2.9 KB    | 2.4 KB     | 0         |
+| Savannah Control Tower | project-sav-02 | private        | 3     | 2.9 KB    | 2.4 KB     | 0         |
+| Shared Workspace       | shared         | private        | 1     | 602 B     | 0 B        | 0         |
+| Website & CMS          | website        | public-capable | 43    | 6.97 MB   | 1.37 MB    | 43        |
++------------------------+----------------+----------------+-------+-----------+------------+-----------+
+
+  Missing files:       0
+  Orphan files:        0
+  Missing renditions:  0
+  Broken public links: 0
+  Bad folder paths:    0
+  Static files the library also holds: 0
+  Stale public copies:                 0
+  Public leaks (private spaces):       0
+  Originals off the private disk:      0
+  Originals outside the layout:        0
+  Unassigned required slots:           0
+  Duplicate files within a space:      0
+Media storage is healthy.
+
+$ full stop/start preservation comparisons
+db preserved across full stop/start
+media preserved across full stop/start
+mail preserved across full stop/start
+volumes preserved across full stop/start
+Original generated secrets and certificate preserved.
+Redis queue markers persisted; failed jobs: 0
+
+$ stopped service statuses
+workspace-local-review-edge-1	Exited (0) Less than a second ago
+workspace-local-review-ssr-1	Exited (0) Less than a second ago
+workspace-local-review-web-1	Exited (0) Less than a second ago
+workspace-local-review-scheduler-1	Exited (0) Less than a second ago
+workspace-local-review-mail-1	Exited (0) Less than a second ago
+workspace-local-review-worker-1	Exited (0) Less than a second ago
+workspace-local-review-postgres-1	Exited (0) Less than a second ago
+workspace-local-review-mailpit-1	Exited (0) Less than a second ago
+workspace-local-review-redis-1	Exited (0) Less than a second ago
+
+$ final report/evidence formatting and whole-repository vp check
+pass: Formatting completed for checked files (1.1s)
+pass: All 1065 files are correctly formatted (1406ms, 4 threads)
+pass: Found no warnings or lint errors in 477 files (1.0s, 4 threads)

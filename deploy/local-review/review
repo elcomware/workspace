@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# All builds and application processes are in Docker. Never point this at a remote engine.
+set -euo pipefail
+umask 077
+repo=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
+state="${XDG_STATE_HOME:-$HOME/.local/state}/elcomware/workspace-local-review"
+project=workspace-local-review
+command -v docker >/dev/null
+docker compose version >/dev/null
+endpoint=${DOCKER_HOST:-$(docker context inspect --format '{{.Endpoints.docker.Host}}')}
+[[ "$endpoint" == unix://* ]] || { echo 'Use a local Linux Docker engine, not a remote context.' >&2; exit 2; }
+docker info >/dev/null
+mkdir -p "$state"
+[[ -d "$state" && ! -L "$state" ]] || exit 2
+chmod 700 "$state"
+secret_file="$state/private.env"
+active="$state/active-sha"
+action=${1:-up}
+repair=false
+if [[ "$action" == repair ]]; then
+    repair=true
+    action=up
+    [[ -f "$active" ]] || { echo 'No previous review installation to repair.' >&2; exit 2; }
+fi
+if [[ "$action" == up ]]; then
+    [[ $# -le 2 && ${2:-} == '' || $# == 2 && ${2:-} == --demo ]] || { echo 'Usage: review up [--demo]' >&2; exit 2; }
+    source_sha=$(git -C "$repo" rev-parse HEAD)
+    [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+    if [[ -f "$active" && $(cat "$active") != "$source_sha" ]]; then
+        previous_sha=$(cat "$active")
+        [[ "$repair" == true && "$previous_sha" =~ ^[0-9a-f]{40}$ ]] || {
+            echo 'A different revision is installed. Use repair only for local profile fixes.' >&2
+            exit 2
+        }
+        git -C "$repo" merge-base --is-ancestor "$previous_sha" "$source_sha"
+        git -C "$repo" diff --quiet "$previous_sha" "$source_sha" -- . ':(exclude)deploy/local-review/**' ':(exclude).agent/board/reports/LOCAL-PRODUCTION-REVIEW.md' || {
+            echo 'Application source changed; this repair cannot be used as a database upgrade.' >&2
+            exit 2
+        }
+        for service in web ssr worker mail scheduler edge commerce-worker; do
+            if [[ -n $(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=$service") ]]; then
+                echo 'Stop the existing local review stack before repairing it.' >&2
+                exit 2
+            fi
+        done
+        [[ -f "$secret_file" ]] || { echo 'Restore the original local review secrets before repair.' >&2; exit 2; }
+    fi
+    if [[ ! -e "$secret_file" ]]; then
+        # Never regenerate credentials if this Compose project's persistent data already exists.
+        if docker volume ls --filter "label=com.docker.compose.project=$project" -q | grep -q .; then
+            echo 'Existing review volumes without their original secret file; restore the secret file first.' >&2
+            exit 2
+        fi
+        command -v openssl >/dev/null
+        temporary=$(mktemp "$state/private.XXXXXX")
+        {
+            printf 'REVIEW_APP_KEY=base64:%s\n' "$(openssl rand -base64 32)"
+            printf 'REVIEW_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+            printf 'REVIEW_MIGRATION_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+            printf 'REVIEW_REDIS_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+        } > "$temporary"
+        mv "$temporary" "$secret_file"
+    fi
+else
+    [[ -f "$active" ]] || { echo 'Review stack has not been set up.' >&2; exit 2; }
+    source_sha=$(cat "$active")
+    [[ "$source_sha" =~ ^[0-9a-f]{40}$ ]]
+fi
+[[ -f "$secret_file" && ! -L "$secret_file" ]] || exit 2
+chmod 600 "$secret_file"
+export REVIEW_SOURCE_SHA="$source_sha"
+export REVIEW_BUILD_CONTEXT="$state/source-$source_sha"
+# Shell environment cannot override the locally generated secrets.
+unset REVIEW_APP_KEY REVIEW_DB_PASSWORD REVIEW_MIGRATION_PASSWORD REVIEW_REDIS_PASSWORD
+if [[ "$action" == up && ! -e "$REVIEW_BUILD_CONTEXT" ]]; then
+    staging=$(mktemp -d "$state/archive.XXXXXX")
+    git -C "$repo" -c tar.umask=0022 archive "$source_sha" | tar --same-permissions -x -C "$staging"
+    test -f "$staging/deploy/local-review/compose.yaml"
+    test ! -e "$staging/.env"
+    mv "$staging" "$REVIEW_BUILD_CONTEXT"
+fi
+[[ -f "$REVIEW_BUILD_CONTEXT/deploy/local-review/compose.yaml" ]] || exit 2
+compose() {
+    docker compose --project-name "$project" --env-file "$secret_file" -f "$REVIEW_BUILD_CONTEXT/deploy/local-review/compose.yaml" "$@"
+}
+# Check only the required connection shape, never dump cached environment or secrets.
+commerce_ready() {
+    compose exec -T web php -r '
+        require "vendor/autoload.php";
+        $app = require "bootstrap/app.php";
+        $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $queue = config("queue.connections.commerce_checkout_database");
+        if (config("database.default") !== "pgsql" || config("queue.default") !== "redis"
+            || config("integrations-paydunya.enabled") !== false || config("workspace.commerce_order_review") !== false
+            || config("finance-hosted-checkout.buyer_enabled", false) !== false
+            || config("finance-hosted-checkout.automatic_preparation_enabled", false) !== false
+            || config("finance-hosted-checkout.dispatch_enabled") !== false
+            || config("finance-hosted-checkout.confirmation_enabled") !== false
+            || config("finance-hosted-checkout.reconciliation_enabled", false) !== false
+            || config("finance-provider-capture.enabled") !== false
+            || config("finance-provider-capture.automatic_finalize", false) !== false
+            || config("finance-receivable.enabled", false) !== false
+            || config("finance-refund-review.enabled", false) !== false
+            || config("workspace.commerce_guest_verification") !== false
+            || config("workspace.commerce_guest_registration") !== false
+            || config("commerce-delivery.enabled") !== false
+            || config("workspace.commerce_generation_dispatch") !== false
+            || config("commerce-generation-results.enabled", false) !== false
+            || !is_array($queue) || ($queue["driver"] ?? null) !== "database"
+            || !array_key_exists("connection", $queue) || $queue["connection"] !== null
+            || ($queue["table"] ?? null) !== "jobs" || ($queue["queue"] ?? null) !== "commerce-checkout"
+            || ($queue["retry_after"] ?? null) !== 120 || ($queue["after_commit"] ?? null) !== false) {
+            fwrite(STDERR, "The installed local review lacks the approved disabled transactional commerce queue.\n");
+            exit(2);
+        }
+        echo "Local disabled commerce queue contract confirmed.\n";
+    '
+}
+case "$action" in
+    up)
+        compose config --quiet
+        printf '%s\n' "$source_sha" > "$active"
+        compose build web edge
+        compose up -d --wait --wait-timeout 300 postgres redis mailpit
+        compose exec -T postgres sh /docker-entrypoint-initdb.d/01-review.sh
+        compose run --rm --no-deps certs
+        compose run --rm --no-deps migrate
+        if [[ ${2:-} == --demo ]]; then
+            compose run --rm --no-deps demo
+        fi
+        compose up -d --no-build --wait --wait-timeout 300 web ssr worker mail scheduler edge
+        compose ps
+        printf '\nOpen https://localhost:8443 (local self-signed certificate)\nMailpit: http://localhost:18025\n'
+        ;;
+    stop) compose --profile commerce stop ;;
+    status) compose --profile commerce ps --all ;;
+    commerce)
+        [[ $# == 1 ]] || { echo 'Usage: review commerce' >&2; exit 2; }
+        commerce_ready
+        compose --profile commerce up -d --no-build --wait --wait-timeout 180 commerce-worker
+        ;;
+    commerce-restart)
+        [[ $# == 1 ]] || { echo 'Usage: review commerce-restart' >&2; exit 2; }
+        commerce_ready
+        compose --profile commerce restart commerce-worker
+        ;;
+    commerce-stop)
+        [[ $# == 1 ]] || { echo 'Usage: review commerce-stop' >&2; exit 2; }
+        compose --profile commerce stop commerce-worker
+        ;;
+    logs) compose --profile commerce logs --tail=50 "${@:2}" ;;
+    tools) compose --profile tools up -d --no-build adminer ;;
+    cert) compose cp edge:/run/tls/fullchain.pem "${2:-$state/localhost.crt}" ;;
+    *) echo 'Usage: review up [--demo] | repair [--demo] | status | stop | commerce | commerce-restart | commerce-stop | logs [service] | tools | cert [path]' >&2; exit 2 ;;
+esac

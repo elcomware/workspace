@@ -1,0 +1,365 @@
+name: workspace-local-review
+x-runtime: &runtime
+    image: workspace-local-review-runtime:${REVIEW_SOURCE_SHA:?use the review launcher}
+    working_dir: /app
+    user: '10001:10001'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 120s
+    environment: &app-env
+        APP_NAME: Elcomware
+        APP_ENV: production
+        APP_DEBUG: 'false'
+        APP_URL: https://localhost:8443
+        APP_KEY: ${REVIEW_APP_KEY:?use the review launcher}
+        DB_CONNECTION: pgsql
+        DB_HOST: postgres
+        DB_PORT: '5432'
+        DB_DATABASE: workspace_local_review
+        DB_USERNAME: review_app
+        DB_PASSWORD: ${REVIEW_DB_PASSWORD:?use the review launcher}
+        DB_SSLMODE: disable
+        CACHE_STORE: redis
+        CACHE_PREFIX: 'workspace-local-review:cache:'
+        QUEUE_CONNECTION: redis
+        REDIS_CLIENT: predis
+        REDIS_HOST: redis
+        REDIS_PASSWORD: ${REVIEW_REDIS_PASSWORD:?use the review launcher}
+        REDIS_PREFIX: 'workspace-local-review:redis:'
+        REDIS_QUEUE: default
+        REDIS_QUEUE_RETRY_AFTER: '90'
+        SESSION_DRIVER: database
+        SESSION_CONNECTION: pgsql
+        SESSION_ENCRYPT: 'true'
+        SESSION_SECURE_COOKIE: 'true'
+        SESSION_HTTP_ONLY: 'true'
+        SESSION_SAME_SITE: lax
+        SESSION_COOKIE: workspace_local_review
+        MAIL_MAILER: smtp
+        MAIL_HOST: mailpit
+        MAIL_PORT: '1025'
+        MAIL_FROM_ADDRESS: review@example.com
+        MAIL_FROM_NAME: Elcomware
+        LOG_CHANNEL: production-operations
+        BROADCAST_CONNECTION: 'null'
+        FILESYSTEM_DISK: local
+        INERTIA_SSR_ENABLED: 'true'
+        WORKSPACE_INGRESS_TOPOLOGY: direct
+        WORKSPACE_GOOGLE_CALENDAR_ENABLED: 'false'
+        WORKSPACE_HUBSPOT_COMPANY_PREVIEW_ENABLED: 'false'
+        GITHUB_CI_ENABLED: 'false'
+        # Ordinary laptop review cannot activate commerce or contact a payment provider.
+        WORKSPACE_COMMERCE_ORDER_REVIEW: 'false'
+        WORKSPACE_COMMERCE_GUEST_VERIFICATION: 'false'
+        WORKSPACE_COMMERCE_GUEST_REGISTRATION: 'false'
+        WORKSPACE_COMMERCE_DOWNLOADS: 'false'
+        WORKSPACE_COMMERCE_GENERATION_DISPATCH: 'false'
+        WORKSPACE_COMMERCE_GENERATION_RESULTS: 'false'
+        WORKSPACE_CHECKOUT_BUYER_ENABLED: 'false'
+        WORKSPACE_CHECKOUT_AUTOMATIC_PREPARATION_ENABLED: 'false'
+        WORKSPACE_CHECKOUT_DISPATCH_ENABLED: 'false'
+        WORKSPACE_CHECKOUT_CONFIRMATION_ENABLED: 'false'
+        WORKSPACE_CHECKOUT_RECONCILIATION_ENABLED: 'false'
+        WORKSPACE_PAYDUNYA_ENABLED: 'false'
+        FINANCE_REVIEWED_ORDER_RECEIVABLE_ENABLED: 'false'
+        FINANCE_PROVIDER_CAPTURE_ENABLED: 'false'
+        FINANCE_PROVIDER_CAPTURE_AUTO_FINALIZE_ENABLED: 'false'
+        FINANCE_MANUAL_REFUND_REVIEW_ENABLED: 'false'
+    tmpfs:
+        - /tmp:uid=10001,gid=10001,mode=0700
+        - /app/bootstrap/cache:uid=10001,gid=10001,mode=0700
+        - /app/storage/framework:uid=10001,gid=10001,mode=0700
+    volumes:
+        - private_media:/app/storage/app/private
+        - public_media:/app/storage/app/public
+        - logs:/app/storage/logs
+    networks: [data]
+services:
+    postgres:
+        image: postgres:18-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: workspace_local_review
+            POSTGRES_USER: review_migrator
+            POSTGRES_PASSWORD: ${REVIEW_MIGRATION_PASSWORD:?use the review launcher}
+            REVIEW_DB_PASSWORD: ${REVIEW_DB_PASSWORD:?use the review launcher}
+        volumes:
+            - db:/var/lib/postgresql
+            - ./postgres-init.sh:/docker-entrypoint-initdb.d/01-review.sh:ro
+        networks: [data]
+        mem_limit: 768m
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'pg_isready',
+                    '-h',
+                    '127.0.0.1',
+                    '-U',
+                    'review_migrator',
+                    '-d',
+                    'workspace_local_review',
+                ]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+    redis:
+        image: redis:8-alpine
+        command:
+            [
+                'redis-server',
+                '--appendonly',
+                'yes',
+                '--requirepass',
+                '${REVIEW_REDIS_PASSWORD:?use the review launcher}',
+            ]
+        environment:
+            REDISCLI_AUTH: ${REVIEW_REDIS_PASSWORD:?use the review launcher}
+        restart: unless-stopped
+        volumes: [redis:/data]
+        networks: [data]
+        mem_limit: 256m
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 5s
+            retries: 20
+    mailpit:
+        image: axllent/mailpit:latest
+        restart: unless-stopped
+        ports: ['127.0.0.1:18025:8025']
+        environment:
+            MP_DATABASE: /data/mailpit.db
+            MP_DISABLE_VERSION_CHECK: 'true'
+        volumes: [mailpit:/data]
+        networks: [data, management]
+        mem_limit: 128m
+    certs:
+        image: workspace-local-review-runtime:${REVIEW_SOURCE_SHA:?use the review launcher}
+        profiles: [setup]
+        user: '0:0'
+        entrypoint: ['/bin/sh', '-ec']
+        command:
+            - |
+                umask 077
+                if [ ! -s /certs/key.pem ] && [ ! -s /certs/fullchain.pem ]; then
+                  openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 365 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout /certs/key.pem -out /certs/fullchain.pem >/dev/null 2>&1
+                  chown 10002:10002 /certs/key.pem /certs/fullchain.pem
+                  chmod 600 /certs/key.pem
+                  chmod 644 /certs/fullchain.pem
+                fi
+                test -s /certs/key.pem && test -s /certs/fullchain.pem
+        environment: {}
+        cap_drop: []
+        read_only: false
+        restart: 'no'
+        network_mode: none
+        volumes: [certs:/certs]
+    migrate:
+        <<: *runtime
+        profiles: [setup]
+        restart: 'no'
+        environment:
+            <<: *app-env
+            DB_USERNAME: review_migrator
+            DB_PASSWORD: ${REVIEW_MIGRATION_PASSWORD:?use the review launcher}
+        depends_on:
+            postgres:
+                condition: service_healthy
+        command: ['php', 'artisan', 'migrate', '--force', '--no-interaction']
+    demo:
+        <<: *runtime
+        profiles: [setup]
+        restart: 'no'
+        environment:
+            <<: *app-env
+            APP_ENV: local
+            INERTIA_SSR_ENABLED: 'false'
+        command: ['php', '/app/deploy/local-review/seed-demo.php']
+    web:
+        <<: *runtime
+        build:
+            context: ${REVIEW_BUILD_CONTEXT:?use the review launcher}
+            dockerfile: deploy/local-review/Dockerfile
+            target: runtime
+            args:
+                SOURCE_SHA: ${REVIEW_SOURCE_SHA:?use the review launcher}
+        volumes:
+            - private_media:/app/storage/app/private
+            - public_media:/app/storage/app/public
+            - logs:/app/storage/logs
+            - fpm:/run/workspace-fpm
+        mem_limit: 768m
+        command: ['php-fpm', '-F', '-y', '/etc/workspace/php-fpm.conf']
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'php',
+                    '-r',
+                    'exit(@stream_socket_client("unix:///run/workspace-fpm/fpm.sock") ? 0 : 1);',
+                ]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+    worker:
+        <<: *runtime
+        mem_limit: 384m
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'redis',
+                '--queue=default',
+                '--tries=3',
+                '--timeout=60',
+                '--sleep=1',
+            ]
+    mail:
+        <<: *runtime
+        mem_limit: 256m
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'redis',
+                '--queue=mail',
+                '--tries=3',
+                '--timeout=60',
+                '--sleep=1',
+            ]
+    commerce-worker:
+        <<: *runtime
+        profiles: [commerce]
+        mem_limit: 384m
+        cpus: '0.20'
+        command:
+            [
+                'php',
+                'artisan',
+                'queue:work',
+                'commerce_checkout_database',
+                '--queue=commerce-checkout',
+                '--tries=1',
+                '--timeout=90',
+                '--sleep=1',
+                '--no-interaction',
+            ]
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'php',
+                    'artisan',
+                    'workspace:failed-jobs-count',
+                    '--no-interaction',
+                    '--quiet',
+                ]
+            interval: 60s
+            timeout: 10s
+            retries: 3
+    scheduler:
+        <<: *runtime
+        mem_limit: 192m
+        command: ['php', 'artisan', 'schedule:work', '--no-interaction']
+    ssr:
+        image: workspace-local-review-runtime:${REVIEW_SOURCE_SHA:?use the review launcher}
+        network_mode: service:web
+        depends_on:
+            web:
+                condition: service_healthy
+        user: '10001:10001'
+        working_dir: /app
+        read_only: true
+        cap_drop: [ALL]
+        security_opt: [no-new-privileges:true]
+        init: true
+        restart: unless-stopped
+        stop_signal: SIGTERM
+        entrypoint: ['node', '/app/deploy/production/bin/ssr-supervisor.mjs']
+        command: []
+        tmpfs: [/tmp]
+        mem_limit: 320m
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'node',
+                    '-e',
+                    'fetch("http://127.0.0.1:13714/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1));',
+                ]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+    edge:
+        image: workspace-local-review-edge:${REVIEW_SOURCE_SHA:?use the review launcher}
+        build:
+            context: ${REVIEW_BUILD_CONTEXT:?use the review launcher}
+            dockerfile: deploy/local-review/Dockerfile
+            target: edge
+            args:
+                SOURCE_SHA: ${REVIEW_SOURCE_SHA:?use the review launcher}
+        depends_on:
+            web:
+                condition: service_healthy
+            ssr:
+                condition: service_healthy
+        user: '10002:10002'
+        group_add: ['10001']
+        read_only: true
+        cap_drop: [ALL]
+        security_opt: [no-new-privileges:true]
+        restart: unless-stopped
+        ports: ['127.0.0.1:8443:8443']
+        tmpfs: [/tmp]
+        volumes:
+            - fpm:/run/workspace-fpm:ro
+            - public_media:/app/storage/app/public:ro
+            - certs:/run/tls:ro
+        networks: [edge]
+        mem_limit: 96m
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'curl',
+                    '--fail',
+                    '--silent',
+                    '--show-error',
+                    '--cacert',
+                    '/run/tls/fullchain.pem',
+                    '-o',
+                    '/dev/null',
+                    'https://localhost:8443/up',
+                ]
+            interval: 5s
+            timeout: 5s
+            retries: 20
+    adminer:
+        image: adminer:5
+        profiles: [tools]
+        restart: unless-stopped
+        environment:
+            ADMINER_DEFAULT_SERVER: postgres
+        ports: ['127.0.0.1:18080:8080']
+        networks: [data, management]
+        mem_limit: 128m
+networks:
+    data:
+        internal: true
+    edge: {}
+    management: {}
+volumes:
+    db: {}
+    redis: {}
+    private_media: {}
+    public_media: {}
+    logs: {}
+    fpm: {}
+    certs: {}
+    mailpit: {}

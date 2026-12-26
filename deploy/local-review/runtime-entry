@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+# Public directories are shared with nginx through group 10001; private disks retain 0700/0600.
+umask 027
+cd /app
+# This profile is for a dedicated localhost review database, never the OCI target.
+[ "${DB_DATABASE:-}" = workspace_local_review ] && [ "${DB_HOST:-}" = postgres ] && [ "${APP_URL:-}" = https://localhost:8443 ] || {
+    echo 'Not the dedicated local review profile.' >&2
+    exit 2
+}
+mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views
+php artisan config:cache --no-interaction
+php deploy/local-review/cache-config.php
+# Reconcile public files created before the profile used group-readable directories.
+find storage/app/public -type d -exec chmod 0750 {} +
+find storage/app/public -type f -exec chmod 0640 {} +
+php artisan route:cache --no-interaction
+php artisan view:cache --no-interaction
+exec "$@"
