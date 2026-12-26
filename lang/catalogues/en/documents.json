@@ -143,5 +143,5 @@
     "Write document": "Write document",
     "Writing with merge fields": "Writing with merge fields",
     "You can use saved letterheads. Only authorised staff can edit them.": "You can use saved letterheads. Only authorised staff can edit them.",
-    "You need document management permission to save drafts.": "You need document management permission to save drafts."
+    "You do not have permission to save this document.": "You do not have permission to save this document."
 }

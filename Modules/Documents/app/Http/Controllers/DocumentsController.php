@@ -19,11 +19,12 @@ use Modules\Documents\Actions\SaveLetterhead;
 use Modules\Documents\Actions\SaveStudioDraft;
 use Modules\Documents\Models\BrandProfile;
 use Modules\Documents\Models\Document;
+use Modules\Documents\Services\DocumentAuthority;
 use Modules\Documents\Services\DocumentsDashboardData;
 
 final class DocumentsController
 {
-    public function __construct(private readonly AccessControl $access) {}
+    public function __construct(private readonly AccessControl $access, private readonly DocumentAuthority $authority) {}
 
     public function index(Request $request, Organization $organization, DocumentsDashboardData $data): Response
     {
@@ -93,7 +94,7 @@ final class DocumentsController
 
     public function storeDocument(Request $request, Organization $organization, CreateDocument $action): RedirectResponse
     {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'documents.manage'), 403);
+        $actor = $this->authority->authorize($request, $organization, ['documents.entries.create']);
 
         $request->validate([
             'template_id' => ['nullable', 'integer', 'min:1'],
@@ -102,16 +103,18 @@ final class DocumentsController
             'body' => ['required', 'string', 'max:50000'],
         ]);
 
-        /** @var Membership $actor */
-        $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, [
+        $operations = ['documents.entries.create'];
+        if ($request->filled('template_id')) {
+            $operations[] = 'documents.templates.view';
+        }
+        $this->authority->run($organization, $actor, $operations, fn (Membership $actor) => $action->handle($organization, $actor, [
             'template_id' => $request->filled('template_id') ? $request->integer('template_id') : null,
             'project_id' => null,
             'account_id' => null,
             'kind' => $request->string('kind')->toString(),
             'title' => $request->string('title')->toString(),
             'content' => ['body' => $request->string('body')->toString()],
-        ]);
+        ]));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Document created.']);
 
@@ -120,7 +123,6 @@ final class DocumentsController
 
     public function storeVersion(Request $request, Organization $organization, Document $document, SaveDocumentVersion $action): RedirectResponse
     {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'documents.manage'), 403);
         abort_unless($document->organization_id === $organization->id, 404);
 
         $request->validate([
@@ -128,13 +130,21 @@ final class DocumentsController
             'status' => ['nullable', 'string', 'in:draft,review,final,archived'],
         ]);
 
-        /** @var Membership $actor */
-        $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, $document, [
-            'content' => ['body' => $request->string('body')->toString()],
-            'output_id' => null,
-            'status' => $request->filled('status') ? $request->string('status')->toString() : null,
-        ]);
+        $operations = ['documents.entries.update', ...$this->statusOperations($request->input('status'))];
+        $actor = $this->authority->authorize($request, $organization, $operations);
+        if ($document->owner_id !== $actor->id) {
+            $operations[] = 'documents.entries.view_all';
+        }
+        $this->authority->run($organization, $actor, $operations, function (Membership $actor) use ($organization, $document, $request, $action) {
+            $locked = Document::query()->where('organization_id', $organization->id)->whereKey($document->id)->lockForUpdate()->firstOrFail();
+            $this->lockTransition($organization, $actor, $locked, $request->input('status'));
+
+            return $action->handle($organization, $actor, $locked, [
+                'content' => ['body' => $request->string('body')->toString()],
+                'output_id' => null,
+                'status' => $request->filled('status') ? $request->string('status')->toString() : null,
+            ]);
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'New document revision saved.']);
 
@@ -143,10 +153,13 @@ final class DocumentsController
 
     public function saveDraft(Request $request, Organization $organization, SaveStudioDraft $action, ?Document $document = null): RedirectResponse
     {
-        $actor = $this->authorizeStudio($request, $organization);
+        $operations = [$document === null ? 'documents.entries.create' : 'documents.entries.update'];
+        $actor = $this->authority->authorize($request, $organization, $operations);
         if ($document !== null) {
             abort_unless($document->organization_id === $organization->id, 404);
-            abort_unless($document->owner_id === $actor->id || $this->seesAll($request, $organization), 403);
+            if ($document->owner_id !== $actor->id) {
+                $operations[] = 'documents.entries.view_all';
+            }
         }
 
         $data = $request->validate([
@@ -182,15 +195,25 @@ final class DocumentsController
 
         /** @var array<string, mixed> $draft */
         $draft = $data['draft'];
-        $version = $action->handle(
-            $organization,
-            $actor,
-            $document,
-            $draft,
-            (bool) $data['ready'],
-            isset($data['base_revision']) ? (int) $data['base_revision'] : null,
-            $document === null ? strtolower((string) $data['create_attempt']) : null,
-        );
+        if ($data['ready']) {
+            $operations[] = 'documents.entries.review';
+        }
+        $version = $this->authority->run($organization, $actor, $operations, function (Membership $actor) use ($organization, $document, $draft, $data, $action) {
+            $locked = $document === null ? null : Document::query()->where('organization_id', $organization->id)->whereKey($document->id)->lockForUpdate()->firstOrFail();
+            if ($locked !== null) {
+                $this->lockTransition($organization, $actor, $locked, $data['ready'] ? 'review' : 'draft');
+            }
+
+            return $action->handle(
+                $organization,
+                $actor,
+                $locked,
+                $draft,
+                (bool) $data['ready'],
+                isset($data['base_revision']) ? (int) $data['base_revision'] : null,
+                $document === null ? strtolower((string) $data['create_attempt']) : null,
+            );
+        });
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -206,7 +229,8 @@ final class DocumentsController
 
     public function archive(Request $request, Organization $organization, ArchiveDocuments $action): RedirectResponse
     {
-        $actor = $this->authorizeStudio($request, $organization);
+        $operations = ['documents.entries.archive'];
+        $actor = $this->authority->authorize($request, $organization, $operations);
         $seesAll = $this->seesAll($request, $organization);
 
         $data = $request->validate([
@@ -217,13 +241,16 @@ final class DocumentsController
 
         /** @var list<int> $ids */
         $ids = array_values(array_map('intval', $data['ids']));
-        $action->handle(
+        if ($seesAll) {
+            $operations[] = 'documents.entries.view_all';
+        }
+        $this->authority->run($organization, $actor, $operations, fn (Membership $actor) => $action->handle(
             $organization,
             $actor,
             $ids,
             (bool) $data['archive'],
             static fn (Document $doc): bool => $doc->owner_id === $actor->id || $seesAll,
-        );
+        ));
 
         Inertia::flash('toast', [
             'type' => 'success',
@@ -366,6 +393,30 @@ final class DocumentsController
         $clean = preg_replace('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', '', $raw);
 
         return trim(is_string($clean) ? $clean : '');
+    }
+
+    /** @return list<string> */
+    private function statusOperations(mixed $status): array
+    {
+        return match ($status) {
+            'review' => ['documents.entries.review'],
+            'final' => ['documents.entries.finalize'],
+            'archived' => ['documents.entries.archive'],
+            default => [],
+        };
+    }
+
+    private function lockTransition(Organization $organization, Membership $actor, Document $document, mixed $status): void
+    {
+        if ($status === null || $status === $document->status) {
+            return;
+        }
+        if ($document->status === 'archived') {
+            $this->access->lockGlobalPermission($organization, $actor, 'documents.entries.archive');
+        }
+        if ($document->status === 'final') {
+            $this->access->lockGlobalPermission($organization, $actor, 'documents.entries.finalize');
+        }
     }
 
     private function authorizeStudio(Request $request, Organization $organization): Membership

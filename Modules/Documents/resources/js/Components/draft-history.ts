@@ -56,7 +56,13 @@ export function canRestoreDraft(page: Page, state: ParkedDraft): boolean {
         !hasId(fresh.auth.user, state.scope.user) ||
         !hasId(fresh.organization, state.scope.organization) ||
         !hasId(fresh.me, state.scope.member) ||
-        fresh.canManage !== true
+        !fresh.entryOperations ||
+        typeof fresh.entryOperations !== 'object' ||
+        !(state.recordId
+            ? 'update' in fresh.entryOperations &&
+              fresh.entryOperations.update === true
+            : 'create' in fresh.entryOperations &&
+              fresh.entryOperations.create === true)
     )
         return false;
 
@@ -91,8 +97,10 @@ if (typeof window !== 'undefined') {
                 workspace.currentOrganization.id !==
                     parked.scope.organization) ||
             (workspace?.currentOrganization &&
-                !workspace.permissions.some((code) =>
-                    ['documents.manage', 'access.manage'].includes(code),
+                !workspace.capabilities?.includes(
+                    parked.recordId
+                        ? 'documents.entries.update'
+                        : 'documents.entries.create',
                 ))
         ) {
             clearParkedDraft();

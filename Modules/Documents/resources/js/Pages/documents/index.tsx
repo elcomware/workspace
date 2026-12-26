@@ -89,6 +89,14 @@ type Props = {
     records: DocumentRecord[];
     mergeGroups: MergeGroup[];
     canManage: boolean;
+    entryOperations: {
+        create: boolean;
+        update: boolean;
+        review: boolean;
+        finalize: boolean;
+        archive: boolean;
+        export: boolean;
+    };
     canViewBrands: boolean;
     canViewTemplates: boolean;
     incoming: Incoming | null;
@@ -648,10 +656,23 @@ export default function DocumentsIndex(props: Props) {
         records,
         mergeGroups,
         canManage,
+        entryOperations,
         canViewBrands,
         canViewTemplates,
         incoming: queryIncoming,
     } = props;
+    const {
+        create: canCreate,
+        update: canUpdate,
+        review: canReview,
+        finalize: canFinalize,
+        archive: canArchive,
+        export: canExport,
+    } = entryOperations;
+    const canEditRecord = (record: DocumentRecord) =>
+        canUpdate &&
+        (record.status !== 'Archived' || canArchive) &&
+        (record.status !== 'Approved' || canFinalize);
     const base = `/work/${organization.slug}/documents`;
     const authUser = auth.user.id;
     const defaults = useMemo(
@@ -679,7 +700,7 @@ export default function DocumentsIndex(props: Props) {
     };
 
     const [initialIncoming] = useState<Incoming | undefined>(() =>
-        canManage ? (queryIncoming ?? readSessionHandoff()) : undefined,
+        canCreate ? (queryIncoming ?? readSessionHandoff()) : undefined,
     );
 
     function create(t: Template, input?: Incoming): Draft {
@@ -719,7 +740,7 @@ export default function DocumentsIndex(props: Props) {
     const [initialDraft] = useState(() => create(starters[0], initialIncoming));
     const [draft, setDraft] = useState(initialDraft);
     const [historyCandidate, setHistoryCandidate] = useState(() =>
-        canManage
+        canCreate || canUpdate
             ? parkedDraft({
                   user: authUser,
                   organization: organization.id,
@@ -728,18 +749,22 @@ export default function DocumentsIndex(props: Props) {
             : null,
     );
     const [restoring, setRestoring] = useState(Boolean(historyCandidate));
-    const canAccessTab = (destination: (typeof tabs)[number]) =>
-        destination === 'Library' ||
-        (destination === 'Compose' && canManage) ||
-        (destination === 'Letterheads' && canViewBrands) ||
-        (destination === 'Templates' && canViewTemplates);
     const [selectedTab, setTab] = useState<(typeof tabs)[number]>(
-        canManage ? 'Compose' : 'Library',
+        canCreate ? 'Compose' : 'Library',
     );
-    const tab = canAccessTab(selectedTab) ? selectedTab : 'Library';
     const [section, setSection] = useState(initialIncoming ? 1 : 0);
     const [history, toggleHistory] = useState(false);
     const [recordId, selectRecord] = useState('');
+    const record = records.find((r) => r.id === recordId);
+    const canEditDraft = recordId
+        ? !!record && canEditRecord(record)
+        : canCreate;
+    const canAccessTab = (destination: (typeof tabs)[number]) =>
+        destination === 'Library' ||
+        (destination === 'Compose' && canEditDraft) ||
+        (destination === 'Letterheads' && canViewBrands) ||
+        (destination === 'Templates' && canViewTemplates);
+    const tab = canAccessTab(selectedTab) ? selectedTab : 'Library';
     const [readTemplateId, setReadTemplateId] = useState('');
     const readTemplate = templates.find((entry) => entry.id === readTemplateId);
     const createAttempt = useRef<string | null>(null);
@@ -779,7 +804,7 @@ export default function DocumentsIndex(props: Props) {
         let active = true;
         let cancel: (() => void) | undefined;
         router.reload({
-            only: ['auth', 'organization', 'me', 'canManage', 'records'],
+            only: ['auth', 'organization', 'me', 'entryOperations', 'records'],
             onCancelToken: (token) => {
                 cancel = token.cancel;
             },
@@ -839,7 +864,12 @@ export default function DocumentsIndex(props: Props) {
     }, [historyCandidate, initialDraft, initialIncoming, t, url]);
 
     useEffect(() => {
-        if ((!dirty && !templateDirty) || !canManage || restoring) return;
+        if (
+            (!dirty && !templateDirty) ||
+            (!canEditDraft && !canManage) ||
+            restoring
+        )
+            return;
 
         const removeGuard = router.on('before', ({ detail: { visit } }) => {
             if (visit.prefetch) return;
@@ -889,6 +919,7 @@ export default function DocumentsIndex(props: Props) {
         base,
         busy,
         canManage,
+        canEditDraft,
         checkDraftSave,
         dirty,
         draft,
@@ -904,7 +935,6 @@ export default function DocumentsIndex(props: Props) {
         url,
     ]);
 
-    const record = records.find((r) => r.id === recordId);
     const options = mergeGroups.flatMap((g) => g.rows);
     const linked = options.find((c) => c.key === source);
 
@@ -980,7 +1010,8 @@ export default function DocumentsIndex(props: Props) {
     );
 
     function replace(nextDraft: Draft, nextId = '', rev = 0, force = false) {
-        if (!canManage) {
+        const nextRecord = records.find((r) => r.id === nextId);
+        if (!(nextId ? !!nextRecord && canEditRecord(nextRecord) : canCreate)) {
             if (nextId) {
                 selectRecord(nextId);
                 setRevision(rev);
@@ -1077,10 +1108,8 @@ export default function DocumentsIndex(props: Props) {
 
     function save(ready: boolean) {
         if (busy || checkDraftSave) return;
-        if (!canManage) {
-            notify(
-                t('You need document management permission to save drafts.'),
-            );
+        if (!canEditDraft || (ready && !canReview)) {
+            notify(t('You do not have permission to save this document.'));
             return;
         }
         if (validation) {
@@ -1165,6 +1194,7 @@ export default function DocumentsIndex(props: Props) {
                 const nextRev = saved.revision;
                 createAttempt.current = null;
                 selectRecord(saved.id);
+                if (!canUpdate) setTab('Library');
                 setDraft(readyDraft);
                 mark(false);
                 setRevision(nextRev);
@@ -1203,7 +1233,7 @@ export default function DocumentsIndex(props: Props) {
     }
 
     function archive(rows: DocumentRecord[], shouldArchive = true) {
-        if (!rows.length) return;
+        if (!rows.length || !canArchive) return;
         router.post(
             `${base}/studio/archive`,
             {
@@ -1339,15 +1369,19 @@ export default function DocumentsIndex(props: Props) {
         else router.post(`${base}/studio/letterheads`, payload, options);
     }
 
-    async function output(action: 'print' | 'copy' | 'docx' | 'eml') {
-        if (validation) {
+    async function output(
+        action: 'print' | 'copy' | 'docx' | 'eml',
+        proof = readyDraft,
+    ) {
+        if (!canExport) return;
+        if (proof === readyDraft && validation) {
             notify(validation);
             return;
         }
         try {
             if (action === 'copy') {
                 await navigator.clipboard.writeText(
-                    plainText(formatter, readyDraft),
+                    plainText(formatter, proof),
                 );
                 notify(t('Text copied.'));
             } else if (action === 'print') {
@@ -1355,9 +1389,9 @@ export default function DocumentsIndex(props: Props) {
             } else {
                 await exportDraft(
                     formatter,
-                    readyDraft,
+                    proof,
                     action,
-                    formatLabel(t, readyDraft.kind),
+                    formatLabel(t, proof.kind),
                 );
                 notify(
                     action === 'eml'
@@ -1429,46 +1463,48 @@ export default function DocumentsIndex(props: Props) {
         </div>
     );
 
-    const exports = (
-        <div className="ds-actions">
-            <button
-                type="button"
-                aria-label={t('Print / PDF')}
-                className="suite-btn"
-                onClick={() => output('print')}
-            >
-                <Printer size={15} />
-                <span>{t('Print / PDF')}</span>
-            </button>
-            <button
-                type="button"
-                aria-label={t('Word')}
-                className="suite-btn"
-                onClick={() => output('docx')}
-            >
-                <Download size={15} />
-                <span>{t('Word')}</span>
-            </button>
-            <button
-                type="button"
-                aria-label={t('Email draft')}
-                className="suite-btn"
-                onClick={() => output('eml')}
-            >
-                <Mail size={15} />
-                <span>{t('Email draft')}</span>
-            </button>
-            <button
-                type="button"
-                aria-label={t('Copy')}
-                className="suite-btn"
-                onClick={() => output('copy')}
-            >
-                <Copy size={15} />
-                <span>{t('Copy')}</span>
-            </button>
-        </div>
-    );
+    const exportsFor = (proof: Draft) =>
+        canExport ? (
+            <div className="ds-actions">
+                <button
+                    type="button"
+                    aria-label={t('Print / PDF')}
+                    className="suite-btn"
+                    onClick={() => output('print', proof)}
+                >
+                    <Printer size={15} />
+                    <span>{t('Print / PDF')}</span>
+                </button>
+                <button
+                    type="button"
+                    aria-label={t('Word')}
+                    className="suite-btn"
+                    onClick={() => output('docx', proof)}
+                >
+                    <Download size={15} />
+                    <span>{t('Word')}</span>
+                </button>
+                <button
+                    type="button"
+                    aria-label={t('Email draft')}
+                    className="suite-btn"
+                    onClick={() => output('eml', proof)}
+                >
+                    <Mail size={15} />
+                    <span>{t('Email draft')}</span>
+                </button>
+                <button
+                    type="button"
+                    aria-label={t('Copy')}
+                    className="suite-btn"
+                    onClick={() => output('copy', proof)}
+                >
+                    <Copy size={15} />
+                    <span>{t('Copy')}</span>
+                </button>
+            </div>
+        ) : null;
+    const exports = exportsFor(readyDraft);
 
     const custom = storedBrands.some((x) => x.id === brand.id);
     const currentBrand =
@@ -1495,7 +1531,7 @@ export default function DocumentsIndex(props: Props) {
         >
             <div className="ds-studio-head">
                 <div className="ds-nav">
-                    {canManage ? (
+                    {canCreate ? (
                         <button
                             type="button"
                             className="suite-btn ds-blank"
@@ -1512,9 +1548,12 @@ export default function DocumentsIndex(props: Props) {
                             <Plus size={16} />
                             <span>{t('New document')}</span>
                         </button>
-                    ) : (
+                    ) : !canUpdate &&
+                      !canArchive &&
+                      !canExport &&
+                      !canManage ? (
                         <span className="ds-state">{t('View only')}</span>
-                    )}
+                    ) : null}
                     {tab === 'Compose' && (
                         <div className="ds-draft-status">
                             <span className="ds-state">
@@ -1555,7 +1594,7 @@ export default function DocumentsIndex(props: Props) {
                                         <span>{t('Versions')}</span>
                                     </button>
                                 )}
-                                {record && (
+                                {record && canCreate && (
                                     <button
                                         type="button"
                                         aria-label={t('Make a copy')}
@@ -1577,25 +1616,29 @@ export default function DocumentsIndex(props: Props) {
                                     aria-label={t('Save draft')}
                                     className="suite-btn"
                                     disabled={
-                                        busy || !canManage || checkDraftSave
+                                        busy || !canEditDraft || checkDraftSave
                                     }
                                     onClick={() => save(false)}
                                 >
                                     <Save size={15} />
                                     <span>{t('Save draft')}</span>
                                 </button>
-                                <button
-                                    type="button"
-                                    aria-label={t('Mark ready')}
-                                    className="suite-btn primary"
-                                    disabled={
-                                        busy || !canManage || checkDraftSave
-                                    }
-                                    onClick={() => save(true)}
-                                >
-                                    <Check size={15} />
-                                    <span>{t('Mark ready')}</span>
-                                </button>
+                                {canReview && (
+                                    <button
+                                        type="button"
+                                        aria-label={t('Mark ready')}
+                                        className="suite-btn primary"
+                                        disabled={
+                                            busy ||
+                                            !canEditDraft ||
+                                            checkDraftSave
+                                        }
+                                        onClick={() => save(true)}
+                                    >
+                                        <Check size={15} />
+                                        <span>{t('Mark ready')}</span>
+                                    </button>
+                                )}
                             </div>
                         </div>
                     </>
@@ -2059,13 +2102,16 @@ export default function DocumentsIndex(props: Props) {
                     </div>
                 </>
             )}
-            {tab === 'Library' && !canManage && record && (
+            {tab === 'Library' && !canEditDraft && record && (
                 <section className="suite-card ds-controls">
                     <div className="suite-head">
                         <button
                             type="button"
                             className="suite-btn"
-                            onClick={() => selectRecord('')}
+                            onClick={() => {
+                                selectRecord('');
+                                setTab('Library');
+                            }}
                         >
                             {t('Back to library')}
                         </button>
@@ -2095,14 +2141,23 @@ export default function DocumentsIndex(props: Props) {
                                 ) ?? latest(record)
                             ).draft,
                         )}
+                        tools={exportsFor(
+                            hydrateDraft(
+                                (
+                                    record.revisions.find(
+                                        (v) => v.number === revision,
+                                    ) ?? latest(record)
+                                ).draft,
+                            ),
+                        )}
                     />
                 </section>
             )}
-            {tab === 'Library' && (canManage || !record) && (
+            {tab === 'Library' && (canEditDraft || !record) && (
                 <div className="suite-card">
                     <DataTable<DocumentRecord>
                         rows={records}
-                        allowExport={canManage}
+                        allowExport={canExport}
                         title={t('Saved correspondence')}
                         empty={t(
                             'Save your first draft to keep a version here.',
@@ -2215,7 +2270,7 @@ export default function DocumentsIndex(props: Props) {
                                         latest(r).number,
                                     ),
                             },
-                            ...(canManage
+                            ...(canCreate
                                 ? [
                                       {
                                           icon: actionIcons.duplicate,
@@ -2231,7 +2286,7 @@ export default function DocumentsIndex(props: Props) {
                                       },
                                   ]
                                 : []),
-                            ...(canManage
+                            ...(canArchive
                                 ? [
                                       {
                                           icon:
@@ -2252,7 +2307,7 @@ export default function DocumentsIndex(props: Props) {
                                 : []),
                         ]}
                         bulk={
-                            canManage
+                            canArchive
                                 ? [
                                       {
                                           icon: actionIcons.archive,
@@ -2275,7 +2330,7 @@ export default function DocumentsIndex(props: Props) {
                     <div className="suite-card ds-controls">
                         <div className="suite-head">
                             <h3>{t('Team stationery')}</h3>
-                            {canManage && (
+                            {canEditDraft && (
                                 <button
                                     type="button"
                                     className="suite-btn"
@@ -2655,7 +2710,7 @@ export default function DocumentsIndex(props: Props) {
                                                 type="button"
                                                 className="suite-btn"
                                                 onClick={() =>
-                                                    canManage
+                                                    canCreate
                                                         ? replace(create(entry))
                                                         : setReadTemplateId(
                                                               entry.id,
@@ -2663,7 +2718,7 @@ export default function DocumentsIndex(props: Props) {
                                                 }
                                             >
                                                 {t(
-                                                    canManage
+                                                    canCreate
                                                         ? 'Use template'
                                                         : 'Preview',
                                                 )}
@@ -2697,7 +2752,7 @@ export default function DocumentsIndex(props: Props) {
                                 );
                             })}
                         </div>
-                        {!canManage && readTemplate && (
+                        {!canCreate && readTemplate && (
                             <Paper d={create(readTemplate)} />
                         )}
                     </>

@@ -143,5 +143,5 @@
     "Write document": "Rédiger le document",
     "Writing with merge fields": "Rédaction avec des champs de fusion",
     "You can use saved letterheads. Only authorised staff can edit them.": "Vous pouvez utiliser les en-têtes enregistrés. Seule l’équipe autorisée peut les modifier.",
-    "You need document management permission to save drafts.": "Vous devez pouvoir gérer les documents pour enregistrer des brouillons."
+    "You do not have permission to save this document.": "Vous ne pouvez pas enregistrer ce document."
 }
