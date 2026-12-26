@@ -256,6 +256,14 @@ final class IntegratedAutomaticBuyerAcceptanceTest extends TestCase
             app(DecideLearningRegistration::class)->handle($org, $actor, $registration->id, 'approve', null);
             app(ScheduleLearningSession::class)->save($org, $actor, $offering->id, null, 0, ['en' => 'Practice session', 'fr' => 'Séance pratique'], now()->addDay()->toDateString(), '09:00', '10:00', 'Africa/Lome', 'online', null, 'https://example.test/synthetic-session');
             $this->get('/portal')->assertOk()->assertInertia(fn (Assert $page) => $page->where('highlights.project.summary.name', 'Website review')->where('highlights.latestOrder.reference', $order->reference)->where('highlights.latestOrder.downloadAvailable', true)->where('highlights.learning.title', 'Digital learning')->where('highlights.nextSession.title', 'Practice session')->missing('highlights.nextSession.joinUrl')->where('highlights.support.title', 'Template assistance'));
+            // Revoking one project must not end the same identity's separately owned purchase or course.
+            $this->actingAs(User::query()->findOrFail($actor->user_id))
+                ->post('/work/'.$org->slug.'/access/client-accounts/'.$buyer->id.'/projects/'.$portalGrant->id.'/revoke', ['reason' => 'Synthetic completed project'])
+                ->assertRedirect();
+            $this->actingAs($buyer)->get('/portal/'.$org->slug.'/projects/'.$project->id)->assertForbidden();
+            $this->get('/portal')->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('highlights.project', null)->where('highlights.latestOrder.reference', $order->reference)
+                ->where('highlights.latestOrder.downloadAvailable', true)->where('highlights.learning.title', 'Digital learning'));
             $this->actingAs(User::factory()->create())->get('/portal')->assertOk()->assertInertia(fn (Assert $page) => $page->where('highlights.project', null)->where('highlights.latestOrder', null)->where('highlights.learning', null)->where('highlights.nextSession', null)->where('highlights.support', null));
             $this->actingAs($buyer);
 

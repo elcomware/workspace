@@ -53,6 +53,11 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'access.client_projects.view');
     }
 
+    public function revokeClientProjects(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.client_projects.revoke');
+    }
+
     public function viewStaffSecurity(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'access.staff_security.view');
