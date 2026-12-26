@@ -14,9 +14,9 @@ final class RevokePortalAccess
 {
     public function __construct(private readonly AuditTrail $audit) {}
 
-    public function handle(Organization $organization, Membership $actor, PortalAccess $access): PortalAccess
+    public function handle(Organization $organization, Membership $actor, PortalAccess $access, ?string $reason = null): PortalAccess
     {
-        return DB::transaction(function () use ($organization, $actor, $access): PortalAccess {
+        return DB::transaction(function () use ($organization, $actor, $access, $reason): PortalAccess {
             User::query()->lockForUpdate()->findOrFail($access->user_id);
             $locked = PortalAccess::query()
                 ->where('organization_id', $organization->id)
@@ -32,7 +32,7 @@ final class RevokePortalAccess
             $this->audit->record($organization, $actor, 'portal.access.revoked', 'portal_access', $locked->id, [
                 'project_id' => $locked->project_id,
                 'user_id' => $locked->user_id,
-            ]);
+            ] + ($reason === null ? [] : ['reason' => $reason]));
 
             return $locked;
         });

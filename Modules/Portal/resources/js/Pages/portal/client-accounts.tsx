@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import {
     ChevronLeft,
     ChevronRight,
@@ -9,11 +9,15 @@ import {
     GraduationCap,
     ShieldCheck,
     Mail,
+    X,
+    ShieldOff,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
 import { Combobox } from '@/components/design-system/Controls';
+import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
+import InputError from '@/components/input-error';
 import { TabList } from '@/components/design-system/TabList';
 import { HelpTip } from '@/components/design-system/HelpTip';
 import { PersonAvatar } from '@/components/design-system/PersonAvatar';
@@ -79,17 +83,117 @@ const sources = [
     },
 ] as const;
 
+function RevokeProjectDialog({
+    path,
+    client,
+    project,
+    close,
+}: {
+    path: string;
+    client: Row;
+    project: ProjectAccess['rows'][number];
+    close: () => void;
+}) {
+    const { t } = useT();
+    const form = useForm({ reason: '' });
+    return (
+        <NativeModalFrame
+            className="access-role-modal"
+            aria-labelledby="revoke-client-project-title"
+            onRequestClose={() => !form.processing && close()}
+        >
+            <header className="access-role-modal-head">
+                <h2 id="revoke-client-project-title" className="ew-modal-title">
+                    <ShieldOff size={19} />
+                    {t('Revoke project access')}
+                </h2>
+                <Button
+                    variant="icon"
+                    aria-label={t('Close')}
+                    disabled={form.processing}
+                    onClick={close}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.post(
+                        path +
+                            '/' +
+                            client.id +
+                            '/projects/' +
+                            project.id +
+                            '/revoke',
+                        { preserveScroll: true, onSuccess: close },
+                    );
+                }}
+            >
+                <div className="access-role-modal-fields">
+                    <div className="access-role-title-label">
+                        <PersonAvatar
+                            id={client.id}
+                            name={client.name}
+                            size={36}
+                        />
+                        <div>
+                            <strong>{client.name}</strong>
+                            <p>{project.name}</p>
+                        </div>
+                    </div>
+                    <p>
+                        {t(
+                            'Only this project access will end. Other projects, orders and learning access stay unchanged.',
+                        )}
+                    </p>
+                    <label htmlFor="client-project-revoke-reason">
+                        {t('Reason')}
+                    </label>
+                    <textarea
+                        id="client-project-revoke-reason"
+                        rows={3}
+                        maxLength={500}
+                        required
+                        data-dialog-initial-focus
+                        value={form.data.reason}
+                        onChange={(event) =>
+                            form.setData('reason', event.target.value)
+                        }
+                    />
+                    <InputError message={form.errors.reason} />
+                </div>
+                <footer className="access-role-modal-foot">
+                    <Button disabled={form.processing} onClick={close}>
+                        {t('Cancel')}
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={!form.data.reason.trim()}
+                        loading={form.processing}
+                    >
+                        {t('Revoke project access')}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
+
 export default function ClientAccounts({
     organization,
     register,
     detail,
     canViewProjects,
+    canRevokeProjects,
     projectAccess,
 }: {
     organization: { slug: string; name: string };
     register: Register;
     detail: Detail;
     canViewProjects: boolean;
+    canRevokeProjects: boolean;
     projectAccess: ProjectAccess | null;
 }) {
     const { t } = useT(),
@@ -97,6 +201,9 @@ export default function ClientAccounts({
     const [search, setSearch] = useState(register.search);
     const path = '/work/' + organization.slug + '/access/client-accounts';
     const selected = register.selected;
+    const [revoking, setRevoking] = useState<
+        ProjectAccess['rows'][number] | null
+    >(null);
     function visit(
         query: Partial<{
             search: string;
@@ -107,6 +214,7 @@ export default function ClientAccounts({
             detail_page: number;
         }>,
     ) {
+        setRevoking(null);
         router.get(
             path,
             {
@@ -418,6 +526,22 @@ export default function ClientAccounts({
                                                                     )}
                                                                 </small>
                                                             )}
+                                                            {canRevokeProjects &&
+                                                                project.state ===
+                                                                    'available' && (
+                                                                    <Button
+                                                                        size="sm"
+                                                                        onClick={() =>
+                                                                            setRevoking(
+                                                                                project,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        {t(
+                                                                            'Revoke project access',
+                                                                        )}
+                                                                    </Button>
+                                                                )}
                                                             {project.canApprove && (
                                                                 <small>
                                                                     {t(
@@ -537,6 +661,15 @@ export default function ClientAccounts({
                     )}
                 </div>
             </div>
+            {selected && revoking && canRevokeProjects && (
+                <RevokeProjectDialog
+                    key={revoking.id}
+                    path={path}
+                    client={selected}
+                    project={revoking}
+                    close={() => setRevoking(null)}
+                />
+            )}
         </>
     );
 }
