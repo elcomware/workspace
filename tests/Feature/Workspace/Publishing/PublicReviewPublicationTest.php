@@ -6,6 +6,7 @@ use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Publishing\Actions\PublishPageVersion;
 use Modules\Publishing\Actions\SaveCmsEntry;
 use Modules\Publishing\Models\Locale;
+use Modules\Publishing\Models\Page;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Models\SiteLocale;
@@ -105,4 +106,32 @@ it('keeps the story publication authoritative in both languages including withdr
         $this->get('/'.$locale.'/about/')->assertOk()->assertInertia(fn ($page) => $page->where('editorialState.story', 'unavailable')->has('entries', 0))->assertSee('noindex');
         $this->get('/sitemap.xml')->assertOk()->assertDontSee('/'.$locale.'/about/</loc>', false);
     }
+});
+
+it('publishes service promotion copy per language without exposing draft edits', function (): void {
+    config(['app.public_site_organization' => 'elcomware-studio', 'inertia.ssr.enabled' => false]);
+    $this->withoutVite();
+    $owner = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($owner, 'Elcomware', 'elcomware-studio', 'XOF');
+    $member = Membership::query()->where('organization_id', $org->id)->sole();
+    $this->artisan('workspace:prepare-public-site', ['membership' => $member->id, '--apply-setup' => true])->assertSuccessful();
+    $site = Site::query()->where('organization_id', $org->id)->sole();
+    $this->artisan('workspace:import-public-review-drafts', [
+        'membership' => $member->id, 'site' => $site->id, '--apply-drafts' => true,
+        '--manifest-sha' => '2770f54d6f56df70958b8dbce37d918e78ce81bc5c23d525ba44a85a1566257c',
+    ])->assertSuccessful();
+    $service = Page::query()->where('organization_id', $org->id)->whereHas('routes', fn ($q) => $q->where('path', '/services/identity'))->sole();
+    $copy = [
+        'en' => ['title' => 'Identity', 'summary' => 'Brand systems', 'body' => '', 'promotionAction' => 'Explore our work', 'promotionHeadline' => 'Authored heading', 'promotionDescription' => 'Authored introduction', 'promotionExample' => 'Example heading', 'promotionCaption' => 'Reviewed example'],
+        'fr' => ['title' => 'Identité', 'summary' => 'Identité de marque', 'body' => '', 'promotionAction' => 'Découvrir', 'promotionHeadline' => 'Titre validé', 'promotionDescription' => 'Résumé validé', 'promotionExample' => '', 'promotionCaption' => ''],
+        'image' => 'identity', 'service' => 'identity', 'icon' => 'palette',
+    ];
+    $endpoint = '/work/'.$org->slug.'/publishing/entries/'.$service->id;
+    $this->actingAs($owner)->put($endpoint, ['content' => $copy, 'action' => 'publish'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->getJson('/api/public')->assertOk()->assertJsonPath('entries.0.published.en.promotionHeadline', 'Authored heading')->assertJsonPath('entries.0.published.fr.promotionAction', 'Découvrir')->assertJsonPath('entries.0.published.fr.promotionExample', '');
+    $copy['en']['promotionHeadline'] = 'Unpublished change';
+    $this->put($endpoint, ['content' => $copy, 'action' => 'draft'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->getJson('/api/public')->assertOk()->assertJsonPath('entries.0.published.en.promotionHeadline', 'Authored heading')->assertJsonMissing(['promotionHeadline' => 'Unpublished change']);
+    $this->put($endpoint, ['content' => $copy, 'action' => 'publish'])->assertRedirect()->assertSessionHasNoErrors();
+    $this->getJson('/api/public')->assertOk()->assertJsonPath('entries.0.published.en.promotionHeadline', 'Unpublished change');
 });

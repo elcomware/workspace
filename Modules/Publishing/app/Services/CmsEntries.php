@@ -31,6 +31,8 @@ final class CmsEntries
 
     public const CATEGORIES = ['identity', 'website', 'technology', 'environment'];
 
+    public const PROMOTION_FIELDS = ['promotionAction' => 80, 'promotionHeadline' => 160, 'promotionDescription' => 160, 'promotionExample' => 160, 'promotionCaption' => 500];
+
     public const HERO_STYLES = ['film', 'cover', 'gallery', 'split'];
 
     /** The seeded public homepage is a "landing" page at the site root. */
@@ -167,16 +169,24 @@ final class CmsEntries
         return $content;
     }
 
-    /** @return array{title: string, summary: string, body: string} */
+    /** @return array<string, string> */
     private static function copy(?PageVersion $version): array
     {
         $body = $version?->fields['body'] ?? '';
 
-        return [
+        $copy = [
             'title' => $version === null || $version->title === self::UNTITLED ? '' : $version->title,
             'summary' => $version !== null ? ($version->description ?? '') : '',
             'body' => is_string($body) ? $body : '',
         ];
+        foreach (self::PROMOTION_FIELDS as $field => $limit) {
+            $value = $version?->fields[$field] ?? null;
+            if (is_string($value)) {
+                $copy[$field] = $value;
+            }
+        }
+
+        return $copy;
     }
 
     /** Stored title of a language whose copy is still empty (the column is required). */
@@ -190,7 +200,7 @@ final class CmsEntries
      */
     public static function fields(array $content, string $lang): array
     {
-        return array_filter([
+        $fields = array_filter([
             'body' => (string) ($content[$lang]['body'] ?? ''),
             'cover' => $content['cover'] ?? null, 'og' => $content['og'] ?? null, 'image' => $content['image'] ?? 'studio',
             'icon' => $content['icon'] ?? 'layers',
@@ -199,5 +209,12 @@ final class CmsEntries
             'heroStyle' => $content['heroStyle'] ?? null,
             'heroShade' => isset($content['heroShade']) ? (int) $content['heroShade'] : null,
         ], fn (mixed $value): bool => $value !== null);
+        foreach (self::PROMOTION_FIELDS as $field => $limit) {
+            if (array_key_exists($field, $content[$lang])) {
+                $fields[$field] = trim((string) ($content[$lang][$field] ?? ''));
+            }
+        }
+
+        return $fields;
     }
 }

@@ -1348,6 +1348,64 @@ function Editor({
                                     />
                                 </label>
                             </div>
+                            {kind === 'service' && (
+                                <fieldset className="cms-scope-fields">
+                                    <legend>
+                                        {t('Homepage service presentation')}
+                                    </legend>
+                                    {(
+                                        [
+                                            [
+                                                'promotionHeadline',
+                                                'Slideshow heading',
+                                                160,
+                                            ],
+                                            [
+                                                'promotionAction',
+                                                'Service link label',
+                                                80,
+                                            ],
+                                            [
+                                                'promotionDescription',
+                                                'Service link description',
+                                                160,
+                                            ],
+                                            [
+                                                'promotionExample',
+                                                'Example heading',
+                                                160,
+                                            ],
+                                            [
+                                                'promotionCaption',
+                                                'Example caption',
+                                                500,
+                                            ],
+                                        ] as const
+                                    ).map(([field, label, limit]) => (
+                                        <label key={field}>
+                                            {t(label)}
+                                            <textarea
+                                                name={field}
+                                                aria-label={t(label)}
+                                                lang={lang}
+                                                rows={
+                                                    field === 'promotionCaption'
+                                                        ? 3
+                                                        : 1
+                                                }
+                                                maxLength={limit}
+                                                value={copy[field] ?? ''}
+                                                onChange={(event) =>
+                                                    edit(
+                                                        field,
+                                                        event.target.value,
+                                                    )
+                                                }
+                                            />
+                                        </label>
+                                    ))}
+                                </fieldset>
+                            )}
                             {tabbed ? (
                                 <RichEditor
                                     key={lang}

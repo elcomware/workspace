@@ -66,6 +66,7 @@ final class CmsEntryController
             'content' => ['required', 'array'],
             ...$copy('en'),
             ...$copy('fr'),
+            ...collect(CmsEntries::LANGS)->flatMap(fn (string $lang): array => collect(CmsEntries::PROMOTION_FIELDS)->mapWithKeys(fn (int $limit, string $field): array => ["content.$lang.$field" => ['sometimes', 'nullable', 'string', 'max:'.$limit]])->all())->all(),
             'content.cover.id' => 'nullable|integer|min:1', 'content.og.id' => 'nullable|integer|min:1', 'content.image' => ['required', Rule::in(CmsEntries::IMAGES)],
             'content.service' => ['required', Rule::in(CmsEntries::SERVICES)],
             'content.icon' => ['nullable', 'string', 'max:40'],
