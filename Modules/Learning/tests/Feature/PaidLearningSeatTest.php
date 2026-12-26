@@ -123,6 +123,7 @@ final class PaidLearningSeatTest extends TestCase
         $consents = app(TrainingCheckoutConsents::class);
         $acceptance = app(TrainingOrderAcceptance::class);
         $this->actingAs($buyer);
+        expect(app(PaidLearningSeats::class)->remainingSeats($offering))->toBe($offering->capacity);
         $preview = $consents->begin($buyer, $offering->public_key, $participant->email);
         expect($preview)->not->toBeNull();
         if ($preview === null) {
@@ -140,6 +141,7 @@ final class PaidLearningSeatTest extends TestCase
             ->and($reservation->state)->toBe('held')
             ->and(DB::table('learning_paid_seats')->where('order_id', $reservation->order->orderId)->count())->toBe(1)
             ->and(DB::table('learning_grants')->count())->toBe(0);
+        expect(app(PaidLearningSeats::class)->remainingSeats($offering))->toBe($offering->capacity - 1);
         $proof = DB::transaction(fn () => app(BuyerOrderAccess::class)->lockForCheckout($buyer, $org->id, $reservation->order->orderId));
         expect($proof?->origin)->toBe('training')->and($proof?->proofKind)->toBe('training_intent');
         expect(DB::transaction(fn () => app(BuyerOrderAccess::class)->lockForCheckout($other, $org->id, $reservation->order->orderId)))->toBeNull();

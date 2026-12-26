@@ -7,6 +7,10 @@ import { useFormat } from '@/lib/format';
 import { Copy, ShoppingBag, TicketCheck, UserRoundCheck } from 'lucide-react';
 
 import { InstantTrainingPurchase } from './InstantTrainingPurchase';
+import type {
+    RegistrationCourse,
+    RegistrationBuyer,
+} from './TrainingRegistrationReview';
 
 export type PaidRegistration = {
     offerCode: string;
@@ -28,11 +32,15 @@ export function PaidLearningRegistration({
     paid,
     instantCheckout,
     buyerEmail,
+    buyer,
+    course,
 }: {
     offeringKey: string;
     paid: PaidRegistration;
     instantCheckout: boolean;
     buyerEmail: string;
+    buyer: RegistrationBuyer;
+    course: RegistrationCourse;
 }) {
     const { t } = useT(),
         f = useFormat();
@@ -155,6 +163,8 @@ export function PaidLearningRegistration({
                     <InstantTrainingPurchase
                         base={base}
                         buyerEmail={buyerEmail}
+                        buyer={buyer}
+                        course={course}
                     />
                 ) : tab === 'reserve' ? (
                     <form

@@ -146,3 +146,218 @@
     overflow-wrap: anywhere;
     white-space: pre-wrap;
 }
+
+.training-course-facts {
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    border-radius: var(--r-sm);
+    padding: 0.65rem;
+}
+.training-course-banner {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+}
+.training-course-banner h3 {
+    margin: 0 0 0.2rem;
+    font-size: var(--fs-lg);
+    overflow-wrap: anywhere;
+}
+.training-course-banner small {
+    color: var(--quiet);
+}
+.training-course-artwork {
+    flex: 0 0 4rem;
+    width: 4rem;
+    height: 3.4rem;
+}
+.training-course-facts dl {
+    display: grid;
+    margin: 0;
+    gap: 0;
+}
+.training-course-facts dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 0.45rem;
+    padding: 0.45rem 0;
+    border-top: 1px solid var(--rule);
+}
+.training-course-facts dt {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--quiet);
+}
+.training-course-facts dt svg {
+    flex-shrink: 0;
+    color: var(--accent);
+}
+.training-course-facts dd {
+    margin: 0;
+    text-align: end;
+    font-weight: 550;
+    overflow-wrap: anywhere;
+}
+html .training-review-modal.ew-native-dialog:modal {
+    width: min(880px, calc(100vw - 2rem));
+    max-width: calc(100% - 2rem);
+    max-height: min(85dvh, 56rem);
+    padding: 0.75rem;
+    overflow: auto;
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    box-shadow:
+        var(--cut-frame),
+        0 20px 60px #0005;
+}
+.training-review-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.55rem;
+}
+.training-review-heading > span {
+    display: grid;
+    place-items: center;
+    width: 2.6rem;
+    height: 2.6rem;
+    background: var(--chip);
+    color: var(--accent);
+    border-radius: var(--r-sm);
+    flex-shrink: 0;
+}
+.training-review-heading > div {
+    flex: 1;
+    min-width: 0;
+}
+.training-review-heading h2,
+.training-review-heading p {
+    margin: 0;
+}
+.training-review-heading h2 {
+    font-size: var(--fs-xl);
+}
+.training-review-heading p {
+    font-size: var(--fs-sm);
+    color: var(--quiet);
+}
+.training-review-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0;
+    margin: 0.6rem 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+    background: var(--field);
+}
+.training-review-steps li {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.4rem 0.2rem;
+    font-size: var(--fs-sm);
+}
+.training-review-steps li + li {
+    border-inline-start: 1px solid var(--rule);
+}
+.training-review-steps li svg {
+    color: var(--success);
+    flex-shrink: 0;
+}
+.training-review-steps li[aria-current='step'] {
+    background: var(--chip);
+    font-weight: 650;
+}
+.training-review-steps li[aria-current='step'] span {
+    display: grid;
+    place-items: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--surface);
+}
+.training-review-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 0.6rem;
+    align-items: start;
+}
+.training-review-right {
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
+}
+.training-review-participant,
+.training-review-summary {
+    display: grid;
+    gap: 0.45rem;
+    min-width: 0;
+    border: 1px solid var(--rule);
+    background: var(--field);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    padding: 0.6rem;
+}
+.training-review-participant h3,
+.training-review-summary h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0;
+    font-size: var(--fs-md);
+}
+.training-review-participant > div > strong,
+.training-review-participant > div > small,
+.training-verified span > * {
+    display: block;
+    overflow-wrap: anywhere;
+}
+.training-review-participant small {
+    color: var(--quiet);
+}
+.training-review-participant p,
+.training-review-summary p {
+    margin: 0;
+}
+.training-verified {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+    background: var(--chip);
+    color: var(--success);
+    padding: 0.35rem;
+    border-radius: var(--r-sm);
+}
+.training-review-summary button {
+    min-height: var(--control-h-sm);
+}
+@media (max-width: 640px) {
+    .training-review-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    html .training-review-modal.ew-native-dialog:modal {
+        padding: 0.55rem;
+        max-height: 85dvh;
+    }
+    .training-review-steps li {
+        font-size: var(--fs-xs);
+        gap: 0.2rem;
+    }
+    .training-review-heading h2 {
+        font-size: var(--fs-lg);
+    }
+}

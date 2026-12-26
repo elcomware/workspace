@@ -28,7 +28,7 @@ final readonly class LearningRegistrationController
         abort_if($offering === null, 404);
         $seller = config('workspace.training_checkout_enabled') === true ? PublicCommerce::seller() : null;
         $offering['instantCheckout'] = $seller !== null && $checkout->available($seller, $user, $key);
-        $response = Inertia::render('portal/learning-registration', ['offering' => $offering, 'projects' => $landing->projects($user->id), 'commerceOrdersUrl' => PublicCommerce::ordersUrl($user), 'buyerEmail' => $user->email])->toResponse($request);
+        $response = Inertia::render('portal/learning-registration', ['offering' => $offering, 'projects' => $landing->projects($user->id), 'commerceOrdersUrl' => PublicCommerce::ordersUrl($user), 'buyerEmail' => $user->email, 'buyerName' => $user->name, 'buyerVerifiedAt' => $user->email_verified_at?->toIso8601String()])->toResponse($request);
         $response->headers->add(['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex', 'Referrer-Policy' => 'no-referrer']);
 
         return $response;

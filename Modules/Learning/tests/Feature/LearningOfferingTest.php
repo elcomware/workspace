@@ -83,7 +83,7 @@ final class LearningOfferingTest extends TestCase
         app(OpenLearningOffering::class)->handle($org, $manager, $offering->id);
         $url = '/portal/learning/register/'.$offering->public_key;
         $learner = User::factory()->create();
-        $this->actingAs($learner)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-registration')->where('offering.title', 'course')->where('offering.registrationState', null));
+        $this->actingAs($learner)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-registration')->where('offering.title', 'course')->where('offering.registrationState', null)->where('offering.remainingSeats', null)->where('offering.lessonCount', $offering->lesson_count)->where('buyerName', $learner->name)->has('buyerVerifiedAt'));
         $this->post($url)->assertRedirect();
         $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('offering.registrationState', 'requested'));
         $other = User::factory()->create();
