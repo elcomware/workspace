@@ -18,7 +18,7 @@ import './invitation.css';
 
 type Props = {
     token: string;
-    status: 'valid' | 'invalid' | 'expired' | 'accepted';
+    status: 'valid' | 'invalid' | 'expired' | 'accepted' | 'revoked';
     invitation: {
         organization_name: string;
         role_title: string;
@@ -47,7 +47,9 @@ export default function Invitation({
             ? t('Invitation expired')
             : status === 'accepted'
               ? t('Invitation already accepted')
-              : t('Invitation unavailable');
+              : status === 'revoked'
+                ? t('Invitation revoked')
+                : t('Invitation unavailable');
 
     function accept(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();

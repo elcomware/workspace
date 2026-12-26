@@ -41,6 +41,10 @@ final class AcceptInvitation
                 throw ValidationException::withMessages(['token' => __('This invitation has already been accepted.')]);
             }
 
+            if ($invitation->revoked_at !== null) {
+                throw ValidationException::withMessages(['token' => __('This invitation has been revoked.')]);
+            }
+
             if ($invitation->expires_at->isPast()) {
                 throw ValidationException::withMessages(['token' => __('This invitation has expired.')]);
             }

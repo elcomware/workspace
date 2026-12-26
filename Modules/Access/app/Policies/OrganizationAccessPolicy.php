@@ -98,6 +98,16 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'access.individual_grants.revoke');
     }
 
+    public function viewStaffInvitations(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.staff_invitations.view');
+    }
+
+    public function revokeStaffInvitations(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.staff_invitations.revoke');
+    }
+
     public function manageInvitations(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'invitations.manage');

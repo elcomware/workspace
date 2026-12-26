@@ -30,6 +30,7 @@ import {
     ListChecks,
     ListTree,
     Megaphone,
+    Mail,
     Network,
     Newspaper,
     NotebookPen,
@@ -79,6 +80,7 @@ function buildSections(
     canViewRoles: boolean,
     canViewRoleAssignments: boolean,
     canViewStaffAccounts: boolean,
+    canViewStaffInvitations: boolean,
     canManageTeamAccess: boolean,
     url: string,
 ): NavSection[] {
@@ -669,7 +671,8 @@ function buildSections(
         ...(canViewIndividualGrants ||
         canViewRoles ||
         canViewRoleAssignments ||
-        canViewStaffAccounts
+        canViewStaffAccounts ||
+        canViewStaffInvitations
             ? [
                   {
                       name: t('Access'),
@@ -683,6 +686,16 @@ function buildSections(
                                         label: t('Team accounts'),
                                         href: work('access/staff-accounts'),
                                         icon: UsersRound,
+                                    },
+                                ]
+                              : []),
+                          ...(canViewStaffInvitations
+                              ? [
+                                    {
+                                        key: 'access-staff-invitations',
+                                        label: t('Staff invitations'),
+                                        href: work('access/staff-invitations'),
+                                        icon: Mail,
                                     },
                                 ]
                               : []),
@@ -811,6 +824,7 @@ export function staffNavigation(
         workspace.navigation?.canViewRoles ?? false,
         workspace.navigation?.canViewRoleAssignments ?? false,
         workspace.navigation?.canViewStaffAccounts ?? false,
+        workspace.navigation?.canViewStaffInvitations ?? false,
         workspace.navigation?.canManageTeamAccess ?? false,
         url,
     ).filter((section) => section.links.length > 0);

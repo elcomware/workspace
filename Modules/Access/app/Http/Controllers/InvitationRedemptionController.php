@@ -28,6 +28,7 @@ final class InvitationRedemptionController
 
         $status = match (true) {
             $invitation->accepted_at !== null => 'accepted',
+            $invitation->revoked_at !== null => 'revoked',
             $invitation->expires_at->isPast() => 'expired',
             default => 'valid',
         };

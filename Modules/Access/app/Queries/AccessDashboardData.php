@@ -176,14 +176,14 @@ final class AccessDashboardData
                 ->where('organization_id', $organization->id)
                 ->with('role:id,title')
                 ->orderByDesc('id')
-                ->get(['id', 'email', 'role_id', 'expires_at', 'accepted_at', 'created_at'])
+                ->get(['id', 'email', 'role_id', 'expires_at', 'accepted_at', 'revoked_at', 'created_at'])
                 ->map(fn (Invitation $inv): array => [
                     'id' => $inv->id,
                     'email' => $inv->email,
                     'role_title' => $inv->role->title,
                     'expires_at' => $inv->expires_at->toISOString(),
                     'accepted_at' => $inv->accepted_at?->toISOString(),
-                    'expired' => $inv->accepted_at === null && $inv->expires_at->isPast(),
+                    'expired' => $inv->accepted_at === null && ($inv->revoked_at !== null || $inv->expires_at->isPast()),
                 ])
                 ->all()
             : [];
