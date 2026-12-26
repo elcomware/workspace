@@ -2,6 +2,7 @@
 
 use App\Models\Membership;
 use App\Models\User;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
 use Modules\Publishing\Actions\SaveMenuBuilder;
@@ -13,6 +14,7 @@ use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Models\SiteLocale;
+use Modules\Publishing\Services\MenuTree;
 
 function publicMenuNode(string $id, string $en, string $fr, string $href, array $children = [], string $childKey = 'columns', bool $hidden = false): array
 {
@@ -86,4 +88,43 @@ it('does not expose invalid or unpublished linked targets or published menus for
     $fr = Locale::query()->where('organization_id', $org->id)->where('tag', 'fr')->sole();
     SiteLocale::query()->where('site_id', $site->id)->where('locale_id', $fr->id)->update(['enabled' => false]);
     $this->get('/fr/about')->assertInertia(fn (AssertableInertia $p) => $p->where('menus.header', [])->where('menus.footer', [])->where('menus.cta.hidden', true));
+});
+
+it('keeps independent utility and rail placements published, ordered, localized and intentionally empty', function () {
+    $owner = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($owner, 'Elcomware', 'elcomware-studio', 'XOF');
+    $member = Membership::query()->where('organization_id', $org->id)->sole();
+    $this->artisan('workspace:prepare-public-site', ['membership' => $member->id, '--apply-setup' => true])->assertSuccessful();
+    $site = Site::query()->where('organization_id', $org->id)->sole();
+    $menu = [
+        'header' => [publicMenuNode('head-contact', 'Contact', 'Contact', '/contact/')],
+        'footer' => [], 'tagline' => [], 'cta' => publicMenuNode('cta', 'Contact', 'Contact', '/contact/'),
+    ];
+    $save = app(SaveMenuBuilder::class);
+    $save->publish($org, $member, $site, $menu);
+    $this->get('/en/about')->assertInertia(fn (AssertableInertia $p) => $p->missing('menus.utility')->missing('menus.rail'));
+    $menu['utility'] = [
+        publicMenuNode('utility-pricing', 'Compare plans', 'Comparer les offres', '/pricing/'),
+        publicMenuNode('utility-contact', 'Write to us', 'Écrivez-nous', '/contact/'),
+        publicMenuNode('hidden-utility', 'Hidden utility', 'Lien masqué', '/careers/', hidden: true),
+    ];
+    $menu['rail'] = [publicMenuNode('rail-services', 'Find a service', 'Trouver un service', '/services/')];
+    $save->saveDraft($org, $member, $site, $menu);
+    $this->get('/en/about')->assertInertia(fn (AssertableInertia $p) => $p->missing('menus.utility')->missing('menus.rail'));
+    $save->publish($org, $member, $site, $menu);
+    $this->get('/en/about')->assertInertia(fn (AssertableInertia $p) => $p->has('menus.utility', 2)->where('menus.utility.0.en', 'Compare plans')->where('menus.utility.0.href', '/en/pricing/')->where('menus.utility.1.en', 'Write to us')->where('menus.rail.0.en', 'Find a service')->missing('menus.rail.0.columns'));
+    $this->get('/fr/about')->assertInertia(fn (AssertableInertia $p) => $p->where('menus.utility.0.fr', 'Comparer les offres')->where('menus.rail.0.href', '/fr/services/'));
+    $this->assertCount(3, app(MenuTree::class)->published($site, $org->slug)['utility']);
+    $oldEditor = $menu;
+    unset($oldEditor['utility'], $oldEditor['rail']);
+    $save->publish($org, $member, $site, $oldEditor);
+    $this->get('/en/about')->assertInertia(fn (AssertableInertia $p) => $p->has('menus.utility', 2)->has('menus.rail', 1));
+    $invalid = $menu;
+    $invalid['utility'][0]['columns'] = [publicMenuNode('not-flat', 'Nested', 'Imbriqué', '/about/')];
+    expect(fn () => $save->publish($org, $member, $site, $invalid))->toThrow(ValidationException::class);
+    $this->get('/en/about')->assertInertia(fn (AssertableInertia $p) => $p->has('menus.utility', 2));
+    $menu['utility'] = [];
+    $menu['rail'] = [];
+    $save->publish($org, $member, $site, $menu);
+    $this->get('/en/about')->assertInertia(fn (AssertableInertia $p) => $p->where('menus.utility', [])->where('menus.rail', [])->has('menus.header', 1));
 });
