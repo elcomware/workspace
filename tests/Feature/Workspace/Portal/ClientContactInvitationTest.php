@@ -71,6 +71,14 @@ class ClientContactInvitationTest extends TestCase
 
         $client = User::query()->where('email', 'new-portal-contact@example.org')->firstOrFail();
         $invite = PortalInvitation::query()->where('project_id', $project->id)->firstOrFail();
+        $registerPath = '/work/'.$org->slug.'/access/client-invitations';
+        $this->get($registerPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/client-invitations')->where('register.rows.0.id', $invite->id)
+            ->where('register.rows.0.state', 'pending')->where('register.rows.0.project', 'Invited Project')->where('workspace.navigation.canViewClientInvitations', true)
+            ->missing('register.rows.0.token_hash')->missing('register.rows.0.token')->missing('register.rows.0.link'));
+        $viewer = User::factory()->create();
+        app(OrganizationProvisioning::class)->addMember($org, $viewer, $viewer->name, 'people_officer', $actor);
+        $this->actingAs($viewer)->get($registerPath)->assertForbidden();
+        $this->actingAs($owner);
         $mail = Notification::sent($client, ClientContactInvitation::class)->sole();
         $link = $mail->toMail($client)->actionUrl;
         $this->assertIsString($link);
@@ -107,6 +115,7 @@ class ClientContactInvitationTest extends TestCase
         $this->assertDatabaseMissing('memberships', ['user_id' => $client->id]);
         $this->assertNotNull($invite->refresh()->accepted_at);
         $this->assertFalse($mail->shouldSend($client->refresh(), 'mail'));
+        $this->actingAs($owner)->get($registerPath.'?state=accepted')->assertOk()->assertInertia(fn (Assert $page) => $page->has('register.rows', 1)->where('register.rows.0.state', 'accepted'));
 
         $grant = PortalAccess::query()->where('project_id', $project->id)->where('user_id', $client->id)->sole();
         $this->actingAs($owner)->post($base.'/invitations', $body)->assertSessionHasErrors('contact_id');
@@ -122,6 +131,7 @@ class ClientContactInvitationTest extends TestCase
         $this->assertNotNull($superseded->refresh()->revoked_at);
         $this->assertFalse($supersededMail->shouldSend($client, 'mail'));
         $expired->update(['expires_at' => now()->subSecond()]);
+        $this->get($registerPath.'?state=expired')->assertOk()->assertInertia(fn (Assert $page) => $page->has('register.rows', 1)->where('register.rows.0.state', 'expired'));
         $this->assertFalse($expiredMail->shouldSend($client, 'mail'));
         $this->actingAs($client)->get($expiredMail->toMail($client)->actionUrl)->assertRedirect('/portal/invitation');
         $this->post('/portal/invitation', ['invitation_id' => $expired->id])->assertNotFound();
@@ -130,6 +140,10 @@ class ClientContactInvitationTest extends TestCase
         $revoked = PortalInvitation::query()->latest('id')->firstOrFail();
         $revokedMail = Notification::sent($client, ClientContactInvitation::class)->last();
         $this->post($base.'/invitations/'.$revoked->id.'/revoke')->assertRedirect();
+        $this->get($registerPath.'?state=revoked')->assertOk()->assertInertia(fn (Assert $page) => $page->has('register.rows', 3)->where('register.rows.0.state', 'revoked')->where('register.stats.revoked', 3));
+        $this->get($registerPath.'?state=expired')->assertOk()->assertInertia(fn (Assert $page) => $page->has('register.rows', 0));
+        $this->get($registerPath.'?search=not-a-contact')->assertOk()->assertInertia(fn (Assert $page) => $page->has('register.rows', 0)->where('register.selected', null));
+        $this->get($registerPath.'?invitation=999999')->assertNotFound();
         $this->assertFalse($revokedMail->shouldSend($client, 'mail'));
         $this->actingAs($client)->get($revokedMail->toMail($client)->actionUrl)->assertRedirect('/portal/invitation');
         $this->post('/portal/invitation', ['invitation_id' => $revoked->id])->assertNotFound();

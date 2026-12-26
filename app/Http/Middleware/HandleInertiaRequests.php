@@ -77,6 +77,7 @@ class HandleInertiaRequests extends Middleware
         $canViewRoles = false;
         $canViewStaffAccounts = false;
         $canViewClientAccounts = false;
+        $canViewClientInvitations = false;
         $canViewStaffInvitations = false;
         $canViewRoleAssignments = false;
         $canManageTeamAccess = false;
@@ -143,6 +144,7 @@ class HandleInertiaRequests extends Middleware
             $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
             $canViewRoleAssignments = Route::has('access.assignments.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.role_assignments.view');
             $canViewStaffInvitations = Route::has('access.staff-invitations.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.staff_invitations.view');
+            $canViewClientInvitations = Route::has('access.client-invitations.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.client_invitations.view');
             $canViewClientAccounts = Route::has('access.client-accounts.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.client_accounts.view');
             $canViewStaffAccounts = Route::has('access.staff-accounts.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.staff_accounts.view');
             $canViewRoles = Route::has('access.roles.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.roles.view');
@@ -204,6 +206,7 @@ class HandleInertiaRequests extends Middleware
                     'canViewRoles' => $canViewRoles,
                     'canViewStaffAccounts' => $canViewStaffAccounts,
                     'canViewClientAccounts' => $canViewClientAccounts,
+                    'canViewClientInvitations' => $canViewClientInvitations,
                     'canViewStaffInvitations' => $canViewStaffInvitations,
                     'canViewRoleAssignments' => $canViewRoleAssignments,
                     'canManageTeamAccess' => $canManageTeamAccess,
