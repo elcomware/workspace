@@ -28,6 +28,8 @@ import '@styles/design-system/access-register.css';
 type Source = 'projects' | 'purchases' | 'learning';
 type Filter = 'all' | Source;
 type Detail = 'account' | 'projects' | 'learning';
+type LearningOperation = 'suspend' | 'resume' | 'revoke';
+type LearningOperations = Record<LearningOperation, boolean>;
 type LearningAccess = {
     rows: {
         id: number;
@@ -36,6 +38,8 @@ type LearningAccess = {
         locale: string;
         state: string;
         grantId: number | null;
+        grantState: string | null;
+        grantRevision: number;
         startsAt: string | null;
         endsAt: string | null;
     }[];
@@ -108,6 +112,160 @@ const sources = [
         icon: GraduationCap,
     },
 ] as const;
+
+const learningOperationLabels: Record<LearningOperation, string> = {
+    suspend: 'Suspend course access',
+    resume: 'Resume course access',
+    revoke: 'Revoke course access',
+};
+function courseOperations(
+    record: LearningAccess['rows'][number],
+    permissions: LearningOperations,
+): LearningOperation[] {
+    if (record.grantId === null) return [];
+    const openWindow =
+        record.endsAt === null || Date.parse(record.endsAt) > Date.now();
+    return [
+        ...(permissions.suspend && record.grantState === 'active' && openWindow
+            ? ['suspend' as const]
+            : []),
+        ...(permissions.resume &&
+        record.grantState === 'suspended' &&
+        openWindow
+            ? ['resume' as const]
+            : []),
+        ...(permissions.revoke &&
+        (record.grantState === 'active' || record.grantState === 'suspended')
+            ? ['revoke' as const]
+            : []),
+    ];
+}
+function ChangeLearningDialog({
+    path,
+    client,
+    record,
+    operations,
+    close,
+}: {
+    path: string;
+    client: Row;
+    record: LearningAccess['rows'][number];
+    operations: LearningOperation[];
+    close: () => void;
+}) {
+    const { t } = useT();
+    const form = useForm({
+        decision: operations[0],
+        expected_state: record.grantState,
+        expected_revision: record.grantRevision,
+        reason: '',
+    });
+    return (
+        <NativeModalFrame
+            className="access-role-modal"
+            aria-labelledby="change-client-learning-title"
+            onRequestClose={() => !form.processing && close()}
+        >
+            <header className="access-role-modal-head">
+                <h2
+                    id="change-client-learning-title"
+                    className="ew-modal-title"
+                >
+                    <GraduationCap size={19} />
+                    {t('Manage course access')}
+                </h2>
+                <Button
+                    variant="icon"
+                    aria-label={t('Close')}
+                    disabled={form.processing}
+                    onClick={close}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.post(
+                        path + '/' + client.id + '/learning/' + record.grantId,
+                        { preserveScroll: true, onSuccess: close },
+                    );
+                }}
+            >
+                <div className="access-role-modal-fields">
+                    <div className="access-role-title-label">
+                        <PersonAvatar
+                            id={client.id}
+                            name={client.name}
+                            size={36}
+                        />
+                        <div>
+                            <strong>{client.name}</strong>
+                            <p>{record.title}</p>
+                        </div>
+                    </div>
+                    <p>
+                        {t(
+                            'Only this course access changes. Other courses, projects and purchases stay unchanged. Payment checks still apply.',
+                        )}
+                    </p>
+                    <Combobox
+                        label={t('Access change')}
+                        value={form.data.decision}
+                        options={operations.map((operation) => ({
+                            value: operation,
+                            label: t(learningOperationLabels[operation]),
+                        }))}
+                        onChange={(value) => {
+                            if (operations.includes(value as LearningOperation))
+                                form.setData(
+                                    'decision',
+                                    value as LearningOperation,
+                                );
+                        }}
+                    />
+                    <label htmlFor="client-learning-change-reason">
+                        {t('Reason')}
+                    </label>
+                    <textarea
+                        id="client-learning-change-reason"
+                        rows={3}
+                        maxLength={500}
+                        required
+                        data-dialog-initial-focus
+                        value={form.data.reason}
+                        onChange={(event) =>
+                            form.setData('reason', event.target.value)
+                        }
+                    />
+                    <InputError
+                        message={
+                            form.errors.reason ??
+                            (form.errors as Record<string, string | undefined>)
+                                .grant ??
+                            form.errors.expected_revision
+                        }
+                    />
+                </div>
+                <footer className="access-role-modal-foot">
+                    <Button disabled={form.processing} onClick={close}>
+                        {t('Cancel')}
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={
+                            !form.data.reason.trim() || !form.data.decision
+                        }
+                        loading={form.processing}
+                    >
+                        {t(learningOperationLabels[form.data.decision])}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
 
 function RevokeProjectDialog({
     path,
@@ -216,6 +374,7 @@ export default function ClientAccounts({
     projectAccess,
     canViewLearning,
     learningAccess,
+    learningOperations,
 }: {
     organization: { slug: string; name: string };
     register: Register;
@@ -225,6 +384,7 @@ export default function ClientAccounts({
     projectAccess: ProjectAccess | null;
     canViewLearning: boolean;
     learningAccess: LearningAccess | null;
+    learningOperations: LearningOperations;
 }) {
     const { t } = useT(),
         format = useFormat();
@@ -233,6 +393,9 @@ export default function ClientAccounts({
     const selected = register.selected;
     const [revoking, setRevoking] = useState<
         ProjectAccess['rows'][number] | null
+    >(null);
+    const [managingLearning, setManagingLearning] = useState<
+        LearningAccess['rows'][number] | null
     >(null);
     function visit(
         query: Partial<{
@@ -245,6 +408,7 @@ export default function ClientAccounts({
         }>,
     ) {
         setRevoking(null);
+        setManagingLearning(null);
         router.get(
             path,
             {
@@ -714,6 +878,23 @@ export default function ClientAccounts({
                                                                     )}
                                                                 </small>
                                                             )}
+                                                            {courseOperations(
+                                                                record,
+                                                                learningOperations,
+                                                            ).length > 0 && (
+                                                                <Button
+                                                                    size="sm"
+                                                                    onClick={() =>
+                                                                        setManagingLearning(
+                                                                            record,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    {t(
+                                                                        'Manage course access',
+                                                                    )}
+                                                                </Button>
+                                                            )}
                                                         </span>
                                                     </div>
                                                 ),
@@ -826,6 +1007,22 @@ export default function ClientAccounts({
                     )}
                 </div>
             </div>
+            {selected &&
+                managingLearning &&
+                courseOperations(managingLearning, learningOperations).length >
+                    0 && (
+                    <ChangeLearningDialog
+                        key={managingLearning.id}
+                        path={path}
+                        client={selected}
+                        record={managingLearning}
+                        operations={courseOperations(
+                            managingLearning,
+                            learningOperations,
+                        )}
+                        close={() => setManagingLearning(null)}
+                    />
+                )}
             {selected && revoking && canRevokeProjects && (
                 <RevokeProjectDialog
                     key={revoking.id}

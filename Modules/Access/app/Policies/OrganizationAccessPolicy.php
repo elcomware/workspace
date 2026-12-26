@@ -63,6 +63,21 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'access.client_learning.view');
     }
 
+    public function suspendClientLearning(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.client_learning.suspend');
+    }
+
+    public function resumeClientLearning(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.client_learning.resume');
+    }
+
+    public function revokeClientLearning(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.client_learning.revoke');
+    }
+
     public function viewStaffSecurity(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'access.staff_security.view');

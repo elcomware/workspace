@@ -16,8 +16,9 @@ final class ClientLearningAccessRegister implements ClientLearningAccessRecords
             ->leftJoin('learning_grants as g', fn ($join) => $join->on('r.organization_id', 'g.organization_id')->on('r.id', 'g.registration_id')->on('r.user_id', 'g.user_id')->on('r.offering_id', 'g.offering_id')->on('o.release_id', 'g.release_id'))
             ->leftJoin('learning_paid_policies as p', fn ($join) => $join->on('o.organization_id', 'p.organization_id')->on('o.id', 'p.offering_id'))
             ->where('r.organization_id', $organization->id)->where('r.user_id', $clientId)
-            ->orderByDesc('r.id')
-            ->paginate(20, ['r.id', 'r.state as registration_state', 'o.title', 'o.mode', 'o.locale', 'g.id as grant_id', 'g.state as grant_state', 'g.starts_at', 'g.ends_at', 'p.id as paid_policy_id'], page: $page);
+            ->select(['r.id', 'r.state as registration_state', 'o.title', 'o.mode', 'o.locale', 'g.id as grant_id', 'g.state as grant_state', 'g.starts_at', 'g.ends_at', 'p.id as paid_policy_id'])
+            ->selectSub(DB::table('learning_grant_events as events')->selectRaw('COUNT(*)')->whereColumn('events.organization_id', 'g.organization_id')->whereColumn('events.grant_id', 'g.id'), 'grant_revision')
+            ->orderByDesc('r.id')->paginate(20, page: $page);
         $now = now();
         $rows = [];
         foreach ($result->items() as $row) {
@@ -33,7 +34,7 @@ final class ClientLearningAccessRegister implements ClientLearningAccessRecords
                 default => 'active',
             };
             $rows[] = ['id' => (int) $row->id, 'title' => $row->title, 'mode' => $row->mode, 'locale' => $row->locale,
-                'state' => $state, 'grantId' => $row->grant_id === null ? null : (int) $row->grant_id,
+                'state' => $state, 'grantState' => $row->grant_state, 'grantRevision' => (int) $row->grant_revision, 'grantId' => $row->grant_id === null ? null : (int) $row->grant_id,
                 'startsAt' => $starts?->toIso8601String(), 'endsAt' => $ends?->toIso8601String()];
         }
 
