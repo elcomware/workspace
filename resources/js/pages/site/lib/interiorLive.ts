@@ -275,20 +275,11 @@ export function initInterior(root: HTMLElement, entries: Entry[]) {
           : () => {};
     const article = root.querySelector<HTMLElement>('[data-detail]');
     const intro = article?.querySelector<HTMLElement>('header.paired');
-    const list = root.querySelector<HTMLElement>('[data-list]');
     const packList = article?.querySelector<HTMLElement>('[data-packages]');
     const sample = packList
         ?.querySelector<HTMLElement>('[data-package]')
         ?.cloneNode(true) as HTMLElement | undefined;
     const showNewOffer = packList ? bindOffers(packList) : undefined;
-    const template = list
-        ?.querySelector<HTMLAnchorElement>('[data-entry]')
-        ?.cloneNode(true) as HTMLAnchorElement | undefined;
-    const originals = new Map(
-        [...root.querySelectorAll<HTMLAnchorElement>('[data-entry]')].map(
-            (el) => [el.dataset.entry!, el],
-        ),
-    );
     const back = root.querySelector<HTMLAnchorElement>('[data-return-work]');
     const filter = new URLSearchParams(location.search).get('service');
     if (back && filter && filter === back.dataset.returnWork)
@@ -301,60 +292,6 @@ export function initInterior(root: HTMLElement, entries: Entry[]) {
         Object.hasOwn(routes, item.id)
             ? routes[item.id]
             : home + '#item-' + encodeURIComponent(item.id);
-
-    function refreshIndex(items: Live[]) {
-        if (!list || !template) return;
-        const matching = items.filter(
-            (item) => item.kind === list.dataset.list,
-        );
-        if (list.dataset.list === 'article')
-            matching.sort(
-                (a, b) =>
-                    (Date.parse(b.updated) || 0) - (Date.parse(a.updated) || 0),
-            );
-        const cards = new Map(
-            [...list.querySelectorAll<HTMLAnchorElement>('[data-entry]')].map(
-                (el) => [el.dataset.entry!, el],
-            ),
-        );
-        const keep = new Set(matching.map((item) => item.id));
-        cards.forEach((el, id) => {
-            if (!keep.has(id)) el.remove();
-        });
-        let position = list.querySelector('[data-entry], [data-empty]');
-        for (const item of matching) {
-            const { id, kind, published } = item;
-            const copy = published[lang];
-            const card =
-                cards.get(id) ??
-                originals.get(id) ??
-                (template.cloneNode(true) as HTMLAnchorElement);
-            card.dataset.entry = id;
-            card.setAttribute('href', link(item));
-            card.querySelector('h2')!.textContent = copy.title;
-            card.querySelector('h2 + p')!.textContent = copy.summary;
-            applyIcon(card, published.icon);
-            const label = card.querySelector('[data-label-topic]');
-            if (kind === 'work') {
-                card.dataset.project = id;
-                card.dataset.service =
-                    published.category ??
-                    (id === 'library' ? 'website' : published.service);
-                if (label)
-                    label.textContent =
-                        topics[card.dataset.service as keyof typeof topics];
-            } else if (kind === 'article') {
-                if (label) label.textContent = topics[published.service];
-                stamp(card, item.updated);
-                card.dataset.article = id;
-                card.dataset.body = copy.body;
-            }
-            photo(card, id, published);
-            if (card !== position) list.insertBefore(card, position);
-            position = card.nextElementSibling;
-        }
-        apply();
-    }
 
     function refreshDetail(items: Live[]) {
         if (!article || !intro) return;
@@ -532,7 +469,6 @@ export function initInterior(root: HTMLElement, entries: Entry[]) {
     }
 
     function render(items: Live[]) {
-        refreshIndex(items);
         refreshDetail(items);
         const story = root.querySelector<HTMLElement>('[data-story]');
         if (story) {
