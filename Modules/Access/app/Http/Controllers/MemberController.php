@@ -4,6 +4,7 @@ namespace Modules\Access\Http\Controllers;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -12,34 +13,59 @@ use Inertia\Response;
 use Modules\Access\Actions\ChangeMemberRole;
 use Modules\Access\Actions\UpdateMemberProfile;
 use Modules\Access\Actions\UpdateMemberStatus;
+use Modules\Access\Queries\AccessHistory;
 use Modules\Access\Queries\StaffAccountsDirectory;
+use Modules\Access\Services\StaffMembershipAuthority;
 
 final class MemberController
 {
-    public function index(Request $request, Organization $organization, StaffAccountsDirectory $directory): Response
+    public function index(Request $request, Organization $organization, StaffAccountsDirectory $directory, StaffMembershipAuthority $authority): Response
     {
         Gate::authorize('viewStaffAccounts', $organization);
         $data = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'status' => ['nullable', 'in:all,active,invited,suspended'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000'], 'member' => ['nullable', 'integer', 'min:1']]);
 
+        $register = $directory->read($organization, trim((string) ($data['search'] ?? '')), $data['status'] ?? 'all', (int) ($data['page'] ?? 1), isset($data['member']) ? (int) $data['member'] : null, Gate::allows('viewRoleAssignments', $organization), Gate::allows('viewIndividualGrants', $organization));
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        if ($register['selected'] !== null) {
+            $selected = &$register['selected'];
+            $suspend = $selected['status'] === 'active' && Gate::allows('suspendStaffAccount', $organization);
+            $reactivate = $selected['status'] === 'suspended' && $selected['emailVerified'] && Gate::allows('reactivateStaffAccount', $organization);
+            $allowed = ($suspend || $reactivate) && $authority->canChange($organization, $actor, $selected['id']);
+            $selected['canSuspend'] = $allowed && $suspend;
+            $selected['canReactivate'] = $allowed && $reactivate;
+        }
+
         return Inertia::render('access/staff-accounts', [
             'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
-            'register' => $directory->read($organization, trim((string) ($data['search'] ?? '')), $data['status'] ?? 'all', (int) ($data['page'] ?? 1), isset($data['member']) ? (int) $data['member'] : null, Gate::allows('viewRoleAssignments', $organization), Gate::allows('viewIndividualGrants', $organization)),
+            'register' => $register,
+            'canViewAudit' => Gate::allows('viewAudit', $organization),
         ]);
+    }
+
+    public function history(Request $request, Organization $organization, int $member, AccessHistory $history): JsonResponse
+    {
+        Gate::authorize('viewStaffAccounts', $organization);
+        Gate::authorize('viewAudit', $organization);
+        Membership::query()->where('organization_id', $organization->id)->whereKey($member)->firstOrFail(['id']);
+        $data = $request->validate(['page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
+
+        return response()->json($history->read($organization, 'membership', $member, (int) ($data['page'] ?? 1)))->header('Cache-Control', 'private, no-store');
     }
 
     public function updateStatus(Request $request, Organization $organization, Membership $membership, UpdateMemberStatus $action): RedirectResponse
     {
-        Gate::authorize('manageMembers', $organization);
-
+        Gate::authorize('viewStaffAccounts', $organization);
         $data = $request->validate([
-            'status' => ['required', 'in:active,suspended,invited'],
+            'status' => ['required', 'in:active,suspended'],
+            'expected_status' => ['required', 'in:active,suspended'],
+            'reason' => ['required', 'string', 'max:500'],
         ]);
-
+        Gate::authorize($data['status'] === 'suspended' ? 'suspendStaffAccount' : 'reactivateStaffAccount', $organization);
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, $membership, $data['status']);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Member status updated.']);
+        $action->handle($organization, $actor, $membership, $data['status'], $data['expected_status'], $data['reason']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Member status updated.')]);
 
         return back();
     }

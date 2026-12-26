@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     ChevronLeft,
     ChevronRight,
@@ -10,8 +10,13 @@ import {
     UserCheck,
     MailPlus,
     UserRoundX,
+    History,
+    X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
+import InputError from '@/components/input-error';
+import { AccessEventHistory } from '@Modules/Access/resources/js/Components/AccessEventHistory';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
 import { Combobox } from '@/components/design-system/Controls';
@@ -39,6 +44,8 @@ type Scoped = {
     ends: string | null;
 };
 type Detail = Row & {
+    canSuspend: boolean;
+    canReactivate: boolean;
     teams: { id: number; name: string; unit: string | null }[];
     roleAssignments: (Scoped & { role: string })[] | null;
     individualGrants: (Scoped & { code: string; revoked: boolean })[] | null;
@@ -69,19 +76,141 @@ const scopeLabels = {
     team: 'Specific team',
 } as const;
 
+function MembershipStatusDialog({
+    base,
+    member,
+    status,
+    close,
+}: {
+    base: string;
+    member: Detail;
+    status: 'active' | 'suspended';
+    close: () => void;
+}) {
+    const { t } = useT();
+    const form = useForm({
+        status,
+        expected_status: member.status,
+        reason: '',
+    });
+    const suspending = status === 'suspended';
+    return (
+        <NativeModalFrame
+            className="access-role-modal"
+            aria-labelledby="member-status-title"
+            onRequestClose={() => !form.processing && close()}
+        >
+            <header className="access-role-modal-head">
+                <h2 id="member-status-title" className="ew-modal-title">
+                    {suspending ? (
+                        <UserRoundX size={19} />
+                    ) : (
+                        <UserCheck size={19} />
+                    )}{' '}
+                    {t(
+                        suspending
+                            ? 'Suspend membership'
+                            : 'Reactivate membership',
+                    )}
+                </h2>
+                <Button
+                    variant="icon"
+                    aria-label={t('Close')}
+                    disabled={form.processing}
+                    onClick={close}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.patch(base + '/members/' + member.id + '/status', {
+                        preserveScroll: true,
+                        onSuccess: close,
+                    });
+                }}
+            >
+                <div className="access-role-modal-fields">
+                    <div className="access-role-title-label">
+                        <PersonAvatar
+                            id={member.id}
+                            name={member.name}
+                            size={36}
+                        />
+                        <div>
+                            <strong>{member.name}</strong>
+                            <p>{member.email}</p>
+                        </div>
+                    </div>
+                    <p>
+                        {t(
+                            suspending
+                                ? 'This removes access to this organisation only. Roles, history and other organisation or client access are retained.'
+                                : 'This restores active membership and the existing valid grants in this organisation only.',
+                        )}
+                    </p>
+                    <label htmlFor="member-status-reason">{t('Reason')}</label>
+                    <textarea
+                        id="member-status-reason"
+                        name="reason"
+                        data-dialog-initial-focus
+                        value={form.data.reason}
+                        onChange={(e) => form.setData('reason', e.target.value)}
+                        maxLength={500}
+                        rows={3}
+                        required
+                    />
+                    <InputError
+                        message={
+                            form.errors.reason ??
+                            form.errors.expected_status ??
+                            form.errors.status
+                        }
+                    />
+                </div>
+                <footer className="access-role-modal-foot">
+                    <Button disabled={form.processing} onClick={close}>
+                        {t('Cancel')}
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant={suspending ? 'danger' : 'primary'}
+                        loading={form.processing}
+                        disabled={!form.data.reason.trim()}
+                    >
+                        {t(
+                            suspending
+                                ? 'Suspend membership'
+                                : 'Reactivate membership',
+                        )}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
+
 export default function StaffAccounts({
     organization,
     register,
+    canViewAudit,
 }: {
     organization: { slug: string; name: string };
     register: Register;
+    canViewAudit: boolean;
 }) {
     const { t } = useT(),
         format = useFormat();
     const base = '/work/' + organization.slug + '/access';
     const [search, setSearch] = useState(register.search);
-    const [tab, setTab] = useState<'account' | 'roles' | 'grants'>('account');
+    const [tab, setTab] = useState<'account' | 'roles' | 'grants' | 'history'>(
+        'account',
+    );
     const selected = register.selected;
+    const [statusChange, setStatusChange] = useState<
+        'active' | 'suspended' | null
+    >(null);
     const visit = (
         query: Partial<{
             search: string;
@@ -305,7 +434,7 @@ export default function StaffAccounts({
                         >
                             <TabList
                                 id="staff-account-inspector"
-                                className="access-role-inspector-tabs"
+                                className="access-role-inspector-tabs access-staff-inspector-tabs"
                                 label={t('Account details')}
                                 attached
                                 items={[
@@ -332,6 +461,15 @@ export default function StaffAccounts({
                                               },
                                           ]
                                         : []),
+                                    ...(canViewAudit
+                                        ? [
+                                              {
+                                                  id: 'history' as const,
+                                                  label: t('History'),
+                                                  icon: History,
+                                              },
+                                          ]
+                                        : []),
                                 ]}
                                 value={tab}
                                 onChange={setTab}
@@ -354,6 +492,32 @@ export default function StaffAccounts({
                                         <dt>{t('Joined')}</dt>
                                         <dd>{format.date(selected.joined)}</dd>
                                     </dl>
+                                    {(selected.canSuspend ||
+                                        selected.canReactivate) && (
+                                        <div className="access-staff-status-actions">
+                                            <Button
+                                                size="sm"
+                                                onClick={() =>
+                                                    setStatusChange(
+                                                        selected.canSuspend
+                                                            ? 'suspended'
+                                                            : 'active',
+                                                    )
+                                                }
+                                            >
+                                                {selected.canSuspend ? (
+                                                    <UserRoundX size={16} />
+                                                ) : (
+                                                    <UserCheck size={16} />
+                                                )}{' '}
+                                                {t(
+                                                    selected.canSuspend
+                                                        ? 'Suspend membership'
+                                                        : 'Reactivate membership',
+                                                )}
+                                            </Button>
+                                        </div>
+                                    )}
                                     <Panel
                                         title={t('Current team memberships')}
                                     >
@@ -506,11 +670,30 @@ export default function StaffAccounts({
                                         </p>
                                     )}
                                 </div>
+                            ) : tab === 'history' && canViewAudit ? (
+                                <AccessEventHistory
+                                    key={selected.id + ':' + selected.status}
+                                    path={
+                                        base +
+                                        '/staff-accounts/' +
+                                        selected.id +
+                                        '/history'
+                                    }
+                                />
                             ) : null}
                         </Panel>
                     )}
                 </div>
             </div>
+            {statusChange && selected && (
+                <MembershipStatusDialog
+                    key={selected.id + ':' + statusChange}
+                    base={base}
+                    member={selected}
+                    status={statusChange}
+                    close={() => setStatusChange(null)}
+                />
+            )}
         </>
     );
 }
