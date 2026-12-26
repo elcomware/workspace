@@ -46,6 +46,8 @@ type Scoped = {
 type Detail = Row & {
     canSuspend: boolean;
     canReactivate: boolean;
+    canViewSecurity: boolean;
+    canRequestReset: boolean;
     teams: { id: number; name: string; unit: string | null }[];
     roleAssignments: (Scoped & { role: string })[] | null;
     individualGrants: (Scoped & { code: string; revoked: boolean })[] | null;
@@ -191,6 +193,98 @@ function MembershipStatusDialog({
     );
 }
 
+function PasswordResetDialog({
+    base,
+    member,
+    close,
+}: {
+    base: string;
+    member: Detail;
+    close: () => void;
+}) {
+    const { t } = useT();
+    const form = useForm({ reason: '' });
+    return (
+        <NativeModalFrame
+            className="access-role-modal"
+            aria-labelledby="staff-reset-title"
+            onRequestClose={() => !form.processing && close()}
+        >
+            <header className="access-role-modal-head">
+                <h2 id="staff-reset-title" className="ew-modal-title">
+                    <KeyRound size={19} />
+                    {t('Send reset instructions')}
+                </h2>
+                <Button
+                    variant="icon"
+                    aria-label={t('Close')}
+                    disabled={form.processing}
+                    onClick={close}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.post(
+                        base +
+                            '/staff-accounts/' +
+                            member.id +
+                            '/password-reset',
+                        { preserveScroll: true, onSuccess: close },
+                    );
+                }}
+            >
+                <div className="access-role-modal-fields">
+                    <div className="access-role-title-label">
+                        <PersonAvatar
+                            id={member.id}
+                            name={member.name}
+                            size={36}
+                        />
+                        <div>
+                            <strong>{member.name}</strong>
+                            <p>{member.email}</p>
+                        </div>
+                    </div>
+                    <p>
+                        {t(
+                            'The member receives a private link and chooses their own password. Their workspace access stays unchanged.',
+                        )}
+                    </p>
+                    <label htmlFor="staff-reset-reason">{t('Reason')}</label>
+                    <textarea
+                        id="staff-reset-reason"
+                        rows={3}
+                        maxLength={500}
+                        required
+                        data-dialog-initial-focus
+                        value={form.data.reason}
+                        onChange={(event) =>
+                            form.setData('reason', event.target.value)
+                        }
+                    />
+                    <InputError message={form.errors.reason} />
+                </div>
+                <footer className="access-role-modal-foot">
+                    <Button disabled={form.processing} onClick={close}>
+                        {t('Cancel')}
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={!form.data.reason.trim()}
+                        loading={form.processing}
+                    >
+                        {t('Send reset instructions')}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
+
 export default function StaffAccounts({
     organization,
     register,
@@ -206,10 +300,11 @@ export default function StaffAccounts({
         format = useFormat();
     const base = '/work/' + organization.slug + '/access';
     const [search, setSearch] = useState(register.search);
-    const [tab, setTab] = useState<'account' | 'roles' | 'grants' | 'history'>(
-        'account',
-    );
+    const [tab, setTab] = useState<
+        'account' | 'roles' | 'grants' | 'security' | 'history'
+    >('account');
     const selected = register.selected;
+    const [resetRequested, setResetRequested] = useState(false);
     const [statusChange, setStatusChange] = useState<
         'active' | 'suspended' | null
     >(null);
@@ -222,6 +317,7 @@ export default function StaffAccounts({
         }>,
     ) => {
         setTab('account');
+        setResetRequested(false);
         router.get(
             base + '/staff-accounts',
             {
@@ -474,6 +570,15 @@ export default function StaffAccounts({
                                               },
                                           ]
                                         : []),
+                                    ...(selected.canViewSecurity
+                                        ? [
+                                              {
+                                                  id: 'security' as const,
+                                                  label: t('Security'),
+                                                  icon: ShieldCheck,
+                                              },
+                                          ]
+                                        : []),
                                     ...(canViewAudit
                                         ? [
                                               {
@@ -683,6 +788,40 @@ export default function StaffAccounts({
                                         </p>
                                     )}
                                 </div>
+                            ) : tab === 'security' &&
+                              selected.canViewSecurity ? (
+                                <div className="access-role-inspector-body">
+                                    <dl>
+                                        <dt>{t('Email verification')}</dt>
+                                        <dd>
+                                            {t(
+                                                selected.emailVerified
+                                                    ? 'Verified'
+                                                    : 'Not verified',
+                                            )}
+                                        </dd>
+                                        <dt>{t('Workspace membership')}</dt>
+                                        <dd>{t(labels[selected.status])}</dd>
+                                    </dl>
+                                    <Panel title={t('Password recovery')}>
+                                        <p className="access-role-note">
+                                            {t(
+                                                'Send a private reset link. Only the account owner can choose a new password.',
+                                            )}
+                                        </p>
+                                        {selected.canRequestReset && (
+                                            <Button
+                                                size="sm"
+                                                onClick={() =>
+                                                    setResetRequested(true)
+                                                }
+                                            >
+                                                <KeyRound size={16} />
+                                                {t('Send reset instructions')}
+                                            </Button>
+                                        )}
+                                    </Panel>
+                                </div>
                             ) : tab === 'history' && canViewAudit ? (
                                 <AccessEventHistory
                                     key={selected.id + ':' + selected.status}
@@ -698,6 +837,14 @@ export default function StaffAccounts({
                     )}
                 </div>
             </div>
+            {selected && resetRequested && selected.canRequestReset && (
+                <PasswordResetDialog
+                    key={selected.id}
+                    base={base}
+                    member={selected}
+                    close={() => setResetRequested(false)}
+                />
+            )}
             {statusChange && selected && (
                 <MembershipStatusDialog
                     key={selected.id + ':' + statusChange}

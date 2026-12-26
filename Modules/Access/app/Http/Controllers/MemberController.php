@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Access\Actions\ChangeMemberRole;
+use Modules\Access\Actions\RequestStaffPasswordReset;
 use Modules\Access\Actions\UpdateMemberProfile;
 use Modules\Access\Actions\UpdateMemberStatus;
 use Modules\Access\Queries\AccessHistory;
@@ -34,6 +35,8 @@ final class MemberController
             $allowed = ($suspend || $reactivate) && $authority->canChange($organization, $actor, $selected['id']);
             $selected['canSuspend'] = $allowed && $suspend;
             $selected['canReactivate'] = $allowed && $reactivate;
+            $selected['canViewSecurity'] = Gate::allows('viewStaffSecurity', $organization);
+            $selected['canRequestReset'] = $selected['canViewSecurity'] && $selected['status'] === 'active' && $selected['emailVerified'] && Gate::allows('requestStaffPasswordReset', $organization) && $authority->canChange($organization, $actor, $selected['id']);
         }
 
         return Inertia::render('access/staff-accounts', [
@@ -42,6 +45,20 @@ final class MemberController
             'canViewAudit' => Gate::allows('viewAudit', $organization),
             'canInviteStaff' => Gate::allows('viewStaffInvitations', $organization) && Gate::allows('createStaffInvitations', $organization),
         ]);
+    }
+
+    public function passwordReset(Request $request, Organization $organization, int $member, RequestStaffPasswordReset $action): RedirectResponse
+    {
+        Gate::authorize('viewStaffAccounts', $organization);
+        Gate::authorize('viewStaffSecurity', $organization);
+        Gate::authorize('requestStaffPasswordReset', $organization);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        $action->handle($organization, $actor, $member, $data['reason']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Password reset email requested.')]);
+
+        return back();
     }
 
     public function history(Request $request, Organization $organization, int $member, AccessHistory $history): JsonResponse

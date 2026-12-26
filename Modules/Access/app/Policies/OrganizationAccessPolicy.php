@@ -43,6 +43,16 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'access.staff_accounts.view');
     }
 
+    public function viewStaffSecurity(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.staff_security.view');
+    }
+
+    public function requestStaffPasswordReset(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.staff_security.request_reset');
+    }
+
     public function suspendStaffAccount(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'access.staff_accounts.suspend');
