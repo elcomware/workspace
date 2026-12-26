@@ -62,7 +62,7 @@ final class HubSpotCompanyPreview
     {
         $user = User::query()->find($userId);
         abort_unless($user instanceof User && $this->access->hasPermission($user, $organization, 'integrations.manage')
-            && $this->access->hasPermission($user, $organization, 'sales.manage'), 403);
+            && $this->access->hasPermission($user, $organization, 'sales.accounts.view'), 403);
         abort_unless($this->oauth->companyPreviewEnabled(), 409);
         $connection = HubSpotConnection::query()->where('organization_id', $organization->id)->first();
         abort_unless($connection instanceof HubSpotConnection && $connection->generation === $generation && $connection->company_read

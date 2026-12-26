@@ -177,7 +177,7 @@ it('requires independent order operations and projects exact navigation and read
     [$org, $actor, $account, $offer, $policy, $code] = salesOrderFixture('sales-resource-order');
     $order = app(RequestOrder::class)->handle($org, $actor, $account->id, $code, 'XOF', $policy, (string) Str::uuid());
     $permissions = Permission::query()->where('organization_id', $org->id)
-        ->whereIn('code', ['sales.orders.view', 'sales.orders.manage', 'sales.orders.confirm', 'sales.orders.export', 'sales.manage'])->get()->keyBy('code');
+        ->whereIn('code', ['sales.orders.view', 'sales.orders.manage', 'sales.orders.confirm', 'sales.orders.export', 'access.client_accounts.view'])->get()->keyBy('code');
     $role = Role::create(['organization_id' => $org->id, 'code' => 'order_reader', 'title' => 'Order reader']);
     $role->permissions()->attach([$permissions['sales.orders.view']->id => ['organization_id' => $org->id]]);
     $reader = User::factory()->create();
@@ -200,7 +200,7 @@ it('requires independent order operations and projects exact navigation and read
     $this->patchJson($path.'/'.$order->id.'/accept', ['revision' => 2])->assertForbidden();
     $role->permissions()->attach([$permissions['sales.orders.export']->id => ['organization_id' => $org->id]]);
     $this->get($path)->assertInertia(fn (AssertableInertia $p) => $p->where('orderOperations.export', true));
-    $role->permissions()->sync([$permissions['sales.manage']->id => ['organization_id' => $org->id]]);
+    $role->permissions()->sync([$permissions['access.client_accounts.view']->id => ['organization_id' => $org->id]]);
     $this->get($path)->assertForbidden();
     $this->getJson($path.'/options')->assertForbidden();
 });

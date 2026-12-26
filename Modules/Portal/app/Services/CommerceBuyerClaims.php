@@ -25,7 +25,7 @@ final class CommerceBuyerClaims
     public function prepare(Organization $organization, Membership $actor, int $orderId, int $contactId, mixed $buyerContactReviewed): PreparedBuyerClaim
     {
         return DB::transaction(function () use ($organization, $actor, $orderId, $contactId, $buyerContactReviewed): PreparedBuyerClaim {
-            $issuer = $this->lockIssuer($organization, $actor);
+            $issuer = $this->lockIssuer($organization, $actor, 'issue');
             $this->lockSeller($organization);
             if ($buyerContactReviewed !== true || $this->hasBinding($organization->id, $orderId)) {
                 throw self::unavailable();
@@ -67,7 +67,7 @@ final class CommerceBuyerClaims
             $issuer = Membership::query()->where('organization_id', $organization->id)->find($observed->issued_by);
             abort_unless($issuer instanceof Membership, 404);
             try {
-                $issuer = $this->lockIssuer($organization, $issuer);
+                $issuer = $this->lockIssuer($organization, $issuer, 'issue');
             } catch (AuthorizationException) {
                 abort(404);
             }
@@ -90,7 +90,7 @@ final class CommerceBuyerClaims
     public function revokeClaim(Organization $organization, Membership $actor, int $orderId, int $claimId): void
     {
         DB::transaction(function () use ($organization, $actor, $orderId, $claimId): void {
-            $issuer = $this->lockIssuer($organization, $actor);
+            $issuer = $this->lockIssuer($organization, $actor, 'revoke');
             $this->lockSeller($organization);
             $claim = $this->claim($organization, $orderId, $claimId, true);
             if ($claim->redeemed_at !== null) {
@@ -105,7 +105,7 @@ final class CommerceBuyerClaims
     public function revokeBinding(Organization $organization, Membership $actor, int $orderId, int $bindingId): void
     {
         DB::transaction(function () use ($organization, $actor, $orderId, $bindingId): void {
-            $issuer = $this->lockIssuer($organization, $actor);
+            $issuer = $this->lockIssuer($organization, $actor, 'revoke_binding');
             $this->lockSeller($organization);
             $binding = CommerceBuyerBinding::query()->where('organization_id', $organization->id)->where('order_id', $orderId)->lockForUpdate()->findOrFail($bindingId);
             if ($binding->revoked_at === null) {
@@ -126,9 +126,14 @@ final class CommerceBuyerClaims
         return CommerceBuyerClaim::query()->where('organization_id', $organization->id)->where('order_id', $orderId)->when($lock, fn ($query) => $query->lockForUpdate())->findOrFail($claimId);
     }
 
-    private function lockIssuer(Organization $organization, Membership $actor): Membership
+    private function lockIssuer(Organization $organization, Membership $actor, string $operation): Membership
     {
-        return $this->access->lockGlobalPermission($organization, $actor, 'sales.manage');
+        $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.orders.view');
+        if ($operation === 'issue') {
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.contacts.view');
+        }
+
+        return $this->access->lockGlobalPermission($organization, $actor, 'access.client_purchase_claims.'.$operation);
     }
 
     private function lockSeller(Organization $organization): void

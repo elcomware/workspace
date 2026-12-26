@@ -46,7 +46,7 @@ final class MarketingDashboardData
 
         $permissions = $this->access->effectivePermissionCodes($membership);
         $canManage = in_array('marketing.manage', $permissions, true) || in_array('access.manage', $permissions, true);
-        $hasSignedResultsPermission = in_array('access.manage', $permissions, true) || in_array('sales.manage', $permissions, true) || in_array('finance.manage', $permissions, true);
+        $hasSignedResultsPermission = in_array('access.manage', $permissions, true) || $this->access->allowsPermissionCodes($permissions, 'sales.proposals.view') || in_array('finance.manage', $permissions, true);
         $canSeeSignedResults = $attributionAvailable && $hasSignedResultsPermission;
         $canSeeLinkedProjects = $canManage && $hasSignedResultsPermission
             && (in_array('delivery.manage', $permissions, true) || in_array('access.manage', $permissions, true));

@@ -17,7 +17,7 @@ it('delegates separate account and contact creation and account short-code editi
     $org = $provision->bootstrap($owner, 'Directory operations', 'directory-operations');
     $actor = Membership::where('organization_id', $org->id)->sole();
     $account = Account::create(['organization_id' => $org->id, 'name' => 'Synthetic client', 'kind' => 'client', 'status' => 'active']);
-    $permissions = Permission::where('organization_id', $org->id)->whereIn('code', ['sales.contacts.view', 'sales.contacts.create', 'sales.accounts.view', 'sales.accounts.create', 'sales.accounts.update', 'sales.manage'])->get()->keyBy('code');
+    $permissions = Permission::where('organization_id', $org->id)->whereIn('code', ['sales.contacts.view', 'sales.contacts.create', 'sales.accounts.view', 'sales.accounts.create', 'sales.accounts.update', 'access.client_accounts.view'])->get()->keyBy('code');
     expect($permissions)->toHaveCount(6);
     $role = Role::create(['organization_id' => $org->id, 'code' => 'directory_operator', 'title' => 'Directory operator']);
     $member = User::factory()->create();
@@ -30,7 +30,7 @@ it('delegates separate account and contact creation and account short-code editi
     $contactInput = ['name' => 'Delegated contact', 'account_id' => $account->id, 'email' => 'delegated-contact@example.test'];
     Enquiry::create(['organization_id' => $org->id, 'sender' => 'Synthetic restricted enquiry', 'email' => 'restricted-enquiry@example.test', 'channel' => 'email', 'status' => 'new', 'received_at' => now(), 'needs' => 'Private sales brief']);
     $this->actingAs($member);
-    $assign(['sales.manage']);
+    $assign(['access.client_accounts.view']);
     $this->post($base.'/accounts', $accountInput)->assertForbidden();
     $this->post($base.'/contacts', $contactInput)->assertForbidden();
     $this->patchJson($base.'/accounts/'.$account->id.'/short-code', ['short_code' => 'NEW'])->assertForbidden();

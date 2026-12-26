@@ -116,6 +116,7 @@ const resourceLabels: Record<string, string> = {
     'access.client_security': 'Client security',
     'access.client_projects': 'Project access records',
     'access.client_learning': 'Learning access records',
+    'access.client_purchase_claims': 'Buyer claims',
     'access.client_purchases': 'Digital purchase access',
     'access.client_invitations': 'Client invitations',
 };
@@ -188,6 +189,7 @@ const resourceIcons: Record<string, LucideIcon> = {
     'access.client_security': Lock,
     'access.client_projects': FolderKanban,
     'access.client_learning': GraduationCap,
+    'access.client_purchase_claims': ShoppingBag,
     'access.client_purchases': ShoppingBag,
     'access.client_invitations': Mail,
 };

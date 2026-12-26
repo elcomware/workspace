@@ -10,7 +10,7 @@ use Illuminate\Container\Attributes\Bind;
  *
  * `summary()` returns open / won enquiries and proposals awaiting a client
  * decision. As a priority source it contributes enquiry follow-ups and draft
- * or shared proposals to members holding `sales.manage`.
+ * or shared proposals to members holding the respective Sales resource read permission.
  * Implemented by the Sales module.
  */
 #[Bind(NullPipelineSummary::class)]

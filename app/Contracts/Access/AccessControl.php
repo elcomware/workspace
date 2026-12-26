@@ -9,7 +9,7 @@ use Illuminate\Container\Attributes\Bind;
 
 /**
  * Who may do what in an organisation: the active membership of a user and the
- * permission codes their current role assignments grant ("sales.manage", …),
+ * permission codes their current role assignments grant ("sales.orders.view", …),
  * optionally narrowed to a business unit. Every module authorises through it.
  * Implemented by the Access module.
  */

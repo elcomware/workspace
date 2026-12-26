@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\Access\LegalEntities;
+use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Commerce\BuyerOrderAccess;
 use App\Contracts\Sales\AcceptedOrders;
 use App\Contracts\Sales\NullAcceptedOrders;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Access\Models\Permission;
+use Modules\Access\Models\Role;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SaveOfferEntry;
 use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
@@ -171,6 +174,29 @@ it('refuses a pending claim when the issuing staff authority is no longer curren
     $actor->forceFill(['status' => 'inactive'])->save();
     expect(fn () => $claims->accept($org, $buyer, $order->id, $proof->id, hash('sha256', $proof->token())))->toThrow(HttpException::class);
     expect(CommerceBuyerBinding::count())->toBe(0);
+});
+
+it('delegates buyer claim preparation and revocation independently', function () {
+    [$org, $owner, , $contact, $order] = commerceBuyerFixture('buyer-claim-resource');
+    $role = Role::create(['organization_id' => $org->id, 'code' => 'buyer_claim_operator', 'title' => 'Buyer claim operator']);
+    $user = User::factory()->create();
+    $actor = app(OrganizationProvisioning::class)->addMember($org, $user, $user->name, $role->code, $owner);
+    $assign = function (array $codes) use ($org, $role): void {
+        $role->permissions()->sync(Permission::where('organization_id', $org->id)->whereIn('code', $codes)->pluck('id')->mapWithKeys(fn ($id) => [$id => ['organization_id' => $org->id]])->all());
+    };
+    $claims = app(CommerceBuyerClaims::class);
+    $assign(['sales.orders.view', 'sales.contacts.view']);
+    expect(fn () => $claims->prepare($org, $actor, $order->id, $contact->id, true))->toThrow(AuthorizationException::class);
+    $assign(['sales.orders.view', 'sales.contacts.view', 'access.client_purchase_claims.issue']);
+    $proof = $claims->prepare($org, $actor, $order->id, $contact->id, true);
+    expect(fn () => $claims->revokeClaim($org, $actor, $order->id, $proof->id))->toThrow(AuthorizationException::class);
+    $buyer = User::where('email', $contact->email)->sole();
+    $buyer->forceFill(['email_verified_at' => now()])->save();
+    $binding = $claims->accept($org, $buyer, $order->id, $proof->id, hash('sha256', $proof->token()));
+    expect(fn () => $claims->revokeBinding($org, $actor, $order->id, $binding->bindingId))->toThrow(AuthorizationException::class);
+    $assign(['sales.orders.view', 'access.client_purchase_claims.revoke_binding']);
+    $claims->revokeBinding($org, $actor, $order->id, $binding->bindingId);
+    expect(app(BuyerOrderAccess::class)->find($buyer, $org->id, $order->id))->toBeNull();
 });
 
 /** @return array{Organization,Membership,Account,Contact,SalesOrder} */
