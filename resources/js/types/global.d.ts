@@ -21,6 +21,7 @@ export type WorkspaceContext = {
         canViewRoles?: boolean;
         canViewStaffAccounts?: boolean;
         canViewClientAccounts?: boolean;
+        canViewClientInvitations?: boolean;
         canViewStaffInvitations?: boolean;
         canViewRoleAssignments?: boolean;
         canManageTeamAccess?: boolean;

@@ -235,3 +235,25 @@ await test('client account navigation is independent of staff account and invita
         ),
     );
 });
+
+await test('client invitation navigation is independently permission gated', () => {
+    const model = make({
+        ...context,
+        navigation: { ...context.navigation, canViewClientInvitations: true },
+    });
+    const links = model.sections.flatMap((section) => section.links);
+    assert.ok(
+        links.some(
+            (link) =>
+                link.key === 'access-client-invitations' &&
+                link.href === '/work/qa/access/client-invitations',
+        ),
+    );
+    assert.ok(
+        !links.some(
+            (link) =>
+                link.key === 'access-client-accounts' ||
+                link.key === 'access-staff-invitations',
+        ),
+    );
+});

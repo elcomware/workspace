@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Portal\Http\Controllers\ClientAccountController;
 use Modules\Portal\Http\Controllers\ClientAssessmentController;
 use Modules\Portal\Http\Controllers\ClientDocumentController;
+use Modules\Portal\Http\Controllers\ClientInvitationRegisterController;
 use Modules\Portal\Http\Controllers\ClientLearningController;
 use Modules\Portal\Http\Controllers\CommerceCheckoutController;
 use Modules\Portal\Http\Controllers\CommerceDownloadsController;
@@ -21,6 +22,8 @@ Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization
 Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization:slug}/access/client-accounts/{client}/learning/{grant}', [ClientAccountController::class, 'changeLearning'])->whereNumber(['client', 'grant'])->middleware('throttle:10,1')->name('access.client-accounts.learning.change');
 
 Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization:slug}/access/client-accounts/{client}/purchases/{grant}', [ClientAccountController::class, 'changePurchase'])->whereNumber(['client', 'grant'])->middleware('throttle:10,1')->name('access.client-accounts.purchases.change');
+
+Route::middleware(['auth', 'verified', 'org.member'])->get('/work/{organization:slug}/access/client-invitations', [ClientInvitationRegisterController::class, 'index'])->name('access.client-invitations.index');
 
 // Staff portal access management
 Route::middleware(['auth', 'verified', 'org.member'])
