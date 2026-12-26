@@ -17,6 +17,10 @@ final class RevokeRoleAssignment
             abort(404);
         }
 
+        if ($assignment->ends !== null && $assignment->ends->lte(now())) {
+            return $assignment;
+        }
+
         $endAt = now()->lt($assignment->starts) ? $assignment->starts : now();
         $assignment->update(['ends' => $endAt]);
 

@@ -9,6 +9,7 @@ use App\Contracts\Access\AuditTrail;
 use App\Contracts\Access\LegalEntities;
 use App\Contracts\Access\MemberDirectory;
 use App\Contracts\Access\MembershipRoles;
+use App\Contracts\Access\MembershipScopes;
 use App\Contracts\Access\OrganizationContactDetails;
 use App\Contracts\Access\OrganizationLocations;
 use App\Contracts\Access\OrganizationProvisioning;
@@ -39,6 +40,7 @@ use Modules\Access\Services\Contracts\OrganizationUnitDirectory;
 use Modules\Access\Services\Contracts\ProcurementApprovalDirectory;
 use Modules\Access\Services\Contracts\ProfileMemberDirectory;
 use Modules\Access\Services\MembershipRoleDirectory;
+use Modules\Access\Services\MembershipScopeDirectory;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class AccessServiceProvider extends ModuleServiceProvider
@@ -70,6 +72,7 @@ class AccessServiceProvider extends ModuleServiceProvider
     public array $bindings = [
         PendingApprovals::class => ApprovalQueue::class,
         MembershipRoles::class => MembershipRoleDirectory::class,
+        MembershipScopes::class => MembershipScopeDirectory::class,
         AccessControl::class => AccessContext::class,
         AuditTrail::class => AuditLogger::class,
         Approvals::class => ApprovalDirectory::class,

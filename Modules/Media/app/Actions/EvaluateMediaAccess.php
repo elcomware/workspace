@@ -2,14 +2,16 @@
 
 namespace Modules\Media\Actions;
 
+use App\Contracts\Access\MembershipScopes;
 use App\Models\Membership;
-use Illuminate\Support\Facades\DB;
 use Modules\Media\Models\MediaFolder;
 use Modules\Media\Models\MediaGrant;
 use Modules\Media\Models\MediaItem;
 
 final class EvaluateMediaAccess
 {
+    public function __construct(private readonly MembershipScopes $scopes) {}
+
     /**
      * Policy order per docs/Media.md:
      * 1. Reject non-active membership or cross-org access.
@@ -30,28 +32,7 @@ final class EvaluateMediaAccess
         }
 
         $now = now();
-        $roleIds = DB::table('role_assignments')
-            ->where('organization_id', $membership->organization_id)
-            ->where('member_id', $membership->id)
-            ->where('starts', '<=', $now)
-            ->where(static function ($q) use ($now): void {
-                $q->whereNull('ends')->orWhere('ends', '>', $now);
-            })
-            ->pluck('role_id')
-            ->all();
-
-        $teamIds = DB::table('team_members')
-            ->where('organization_id', $membership->organization_id)
-            ->where('member_id', $membership->id)
-            ->pluck('team_id')
-            ->all();
-
-        $unitIds = DB::table('role_assignments')
-            ->where('organization_id', $membership->organization_id)
-            ->where('member_id', $membership->id)
-            ->whereNotNull('unit_id')
-            ->pluck('unit_id')
-            ->all();
+        ['roleIds' => $roleIds, 'teamIds' => $teamIds, 'unitIds' => $unitIds] = $this->scopes->forMember($membership);
 
         $folderChain = [];
         $reachesLibrary = true;

@@ -533,7 +533,13 @@ function TeamAccess({
                         filter: true,
                         render: (m) =>
                             Number(m.id) === myMembershipId ||
-                            !capabilities.manageMembers ? (
+                            !capabilities.replaceRoles ||
+                            m.status !== 'active' ||
+                            (roleOf(Number(m.id)) &&
+                                !roles.find(
+                                    (r) =>
+                                        r.id === roleOf(Number(m.id))?.role_id,
+                                )?.assignable) ? (
                                 m.role
                             ) : (
                                 <select
@@ -554,11 +560,13 @@ function TeamAccess({
                                             {t('No role')}
                                         </option>
                                     )}
-                                    {roles.map((r) => (
-                                        <option key={r.id} value={r.id}>
-                                            {r.title}
-                                        </option>
-                                    ))}
+                                    {roles
+                                        .filter((r) => r.assignable)
+                                        .map((r) => (
+                                            <option key={r.id} value={r.id}>
+                                                {r.title}
+                                            </option>
+                                        ))}
                                 </select>
                             ),
                     },

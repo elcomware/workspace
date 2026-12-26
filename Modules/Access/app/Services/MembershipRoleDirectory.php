@@ -15,7 +15,7 @@ final class MembershipRoleDirectory implements MembershipRoles
             ->where('memberships.organization_id', $organizationId)
             ->where('memberships.user_id', $userId)
             ->where('memberships.status', 'active')
-            ->where('role_assignments.starts', '<=', now())
+            ->whereNull('role_assignments.team_id')->where('role_assignments.starts', '<=', now())
             ->where(fn ($q) => $q->whereNull('role_assignments.ends')->orWhere('role_assignments.ends', '>', now()))
             ->orderBy('role_assignments.id')
             ->value('roles.title');
@@ -41,7 +41,7 @@ final class MembershipRoleDirectory implements MembershipRoles
             ->where('role_assignments.organization_id', $organizationId)
             ->where('memberships.status', 'active')
             ->whereIn('role_assignments.member_id', $memberIds)
-            ->where('role_assignments.starts', '<=', $now)
+            ->whereNull('role_assignments.team_id')->where('role_assignments.starts', '<=', $now)
             ->where(fn ($q) => $q->whereNull('role_assignments.ends')->orWhere('role_assignments.ends', '>', $now))
             ->orderBy('role_assignments.id')
             ->get(['role_assignments.member_id', 'roles.title']);
@@ -60,7 +60,7 @@ final class MembershipRoleDirectory implements MembershipRoles
     public function primaryRoleIds(int $organizationId, array $memberIds): array
     {
         $roles = [];
-        $assignments = RoleAssignment::query()->where('organization_id', $organizationId)->whereIn('member_id', $memberIds)->whereHas('membership', fn ($query) => $query->where('status', 'active'))->where('starts', '<=', now())->where(fn ($q) => $q->whereNull('ends')->orWhere('ends', '>', now()))->orderBy('id')->get();
+        $assignments = RoleAssignment::query()->where('organization_id', $organizationId)->whereIn('member_id', $memberIds)->whereHas('membership', fn ($query) => $query->where('status', 'active'))->whereNull('team_id')->where('starts', '<=', now())->where(fn ($q) => $q->whereNull('ends')->orWhere('ends', '>', now()))->orderBy('id')->get();
         foreach ($assignments as $assignment) {
             $roles[$assignment->member_id] ??= $assignment->role_id;
         }

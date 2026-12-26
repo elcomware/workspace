@@ -58,6 +58,16 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'access.role_assignments.view');
     }
 
+    public function createRoleAssignments(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.role_assignments.create');
+    }
+
+    public function revokeRoleAssignments(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.role_assignments.revoke');
+    }
+
     public function viewIndividualGrants(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'access.individual_grants.view');

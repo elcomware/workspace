@@ -56,6 +56,7 @@ type RoleDetail = RoleRow & {
         id: number;
         name: string;
         unit: string | null;
+        team: string | null;
         starts: string;
         ends: string | null;
     }>;
@@ -1028,7 +1029,8 @@ export default function Roles({
                                                             {member.name}
                                                         </strong>
                                                         <small>
-                                                            {member.unit ??
+                                                            {member.team ??
+                                                                member.unit ??
                                                                 t(
                                                                     'Organisation',
                                                                 )}{' '}

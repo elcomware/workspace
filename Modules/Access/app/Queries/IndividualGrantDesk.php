@@ -57,7 +57,7 @@ final readonly class IndividualGrantDesk
                 ->join('permissions as p', fn ($join) => $join->on('p.organization_id', 'rp.organization_id')->on('p.id', 'rp.permission_id'))
                 ->where('ra.organization_id', $organization->id)->where('ra.member_id', $record->member_id)
                 ->where('ra.starts', '<=', $now)->where(fn ($q) => $q->whereNull('ra.ends')->orWhere('ra.ends', '>', $now))
-                ->where(fn ($q) => $q->whereNull('ra.unit_id')->when(($record->unit_id ?? $record->team_unit_id) !== null, fn ($q) => $q->orWhere('ra.unit_id', $record->unit_id ?? $record->team_unit_id)))
+                ->tap(fn ($q) => $this->access->roleScope($q, 'ra', $record->unit_id ?? $record->team_unit_id, $record->team_id))
                 ->whereIn('p.code', $candidates)->distinct()->orderBy('r.title')->limit(30)->pluck('r.title')->all();
             $subject = Membership::query()->where('organization_id', $organization->id)->whereKey($record->member_id)->first();
             $verified = $subject !== null && $subject->status === 'active' && User::query()->whereKey($subject->user_id)->whereNotNull('email_verified_at')->exists();
