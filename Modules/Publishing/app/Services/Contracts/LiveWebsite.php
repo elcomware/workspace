@@ -17,10 +17,13 @@ use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Models\SiteLocale;
 use Modules\Publishing\Services\CmsEntries;
+use Modules\Publishing\Services\PublicImageProjection;
 use Modules\Publishing\Support\PageBuilderBlocks;
 
 final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
 {
+    public function __construct(private readonly PublicImageProjection $images) {}
+
     private const SEO_ENABLED_SQL = 'exists (select 1 from site_locales where site_locales.site_id = page_routes.site_id and site_locales.locale_id = page_routes.locale_id and site_locales.organization_id = page_routes.organization_id and site_locales.enabled) as seo_enabled';
 
     public function forSite(int $organizationId): array
@@ -34,9 +37,10 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
         $menus = Menu::where('site_id', $siteId)->select('id');
         $items = MenuItem::where('organization_id', $organizationId)->whereIn('menu_id', $menus)
             ->whereNotNull('icon_media')->where('hidden', false)->get(['key', 'icon_media']);
+        $publishedImages = $this->images->resolve($organizationId, array_values($items->map(fn (MenuItem $item) => $item->getAttribute('icon_media'))->all()));
         foreach ($items as $item) {
-            $media = $item->getAttribute('icon_media');
-            if ($item->key && is_array($media) && is_string($media['public_url'] ?? null)) {
+            $media = $this->images->reference($item->getAttribute('icon_media'), $publishedImages);
+            if ($item->key && $media !== null) {
                 $icons[$item->key] = $media['public_url'];
             }
         }
@@ -78,10 +82,21 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
         }
 
         $index = PublicEditorialRoute::index($result);
+        $references = [];
+        foreach ($result as $entry) {
+            $references[] = $entry->published['cover'] ?? null;
+            $references[] = $entry->published['og'] ?? null;
+        }
+        $publishedImages = $this->images->resolve($organizationId, $references);
 
-        return array_map(static fn (PublishedEntry $entry): PublishedEntry => new PublishedEntry(
-            $entry->id, $entry->kind, $entry->updated, $entry->published, paths: PublicEditorialRoute::availablePaths($entry, $index),
-        ), $result);
+        return array_map(function (PublishedEntry $entry) use ($index, $publishedImages): PublishedEntry {
+            $content = $entry->published;
+            foreach (['cover', 'og'] as $field) {
+                $content[$field] = $this->images->reference($content[$field] ?? null, $publishedImages);
+            }
+
+            return new PublishedEntry($entry->id, $entry->kind, $entry->updated, $content, paths: PublicEditorialRoute::availablePaths($entry, $index));
+        }, $result);
     }
 
     public function sitemapPages(int $organizationId): array
@@ -240,6 +255,19 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
             }
             $blocks[] = $section;
         }
+
+        $references = [];
+        foreach ($blocks as $section) {
+            if (is_array($section['media'] ?? null)) {
+                array_push($references, ...$section['media']);
+            }
+        }
+        $publishedImages = $this->images->resolve($organizationId, $references);
+        foreach ($blocks as &$section) {
+            $media = is_array($section['media'] ?? null) ? $section['media'] : [];
+            $section['media'] = array_values(array_filter(array_map(fn ($item) => $this->images->reference($item, $publishedImages), $media)));
+        }
+        unset($section);
 
         $publishedLanguages = [];
         foreach ($home ? [] : ['en', 'fr'] as $language) {
