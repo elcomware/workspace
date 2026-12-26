@@ -9,15 +9,31 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use Inertia\Response;
 use Modules\Access\Actions\CreateRole;
 use Modules\Access\Actions\GrantRoleAssignment;
 use Modules\Access\Actions\RevokeRoleAssignment;
 use Modules\Access\Actions\SyncRolePermissions;
 use Modules\Access\Models\Role;
 use Modules\Access\Models\RoleAssignment;
+use Modules\Access\Queries\RoleDirectory;
 
 final class RoleController
 {
+    public function index(Request $request, Organization $organization, RoleDirectory $directory): Response
+    {
+        Gate::authorize('viewRoles', $organization);
+        $data = $request->validate(['role' => ['nullable', 'integer', 'min:1'], 'search' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
+        $canViewAssignments = Gate::allows('viewRoleAssignments', $organization);
+
+        return Inertia::render('access/roles', [
+            'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
+            'register' => $directory->forOrganization($organization, isset($data['role']) ? (int) $data['role'] : null, trim((string) ($data['search'] ?? '')), (int) ($data['page'] ?? 1), $canViewAssignments),
+            'canViewAssignments' => $canViewAssignments,
+            'canManageLegacyRoles' => Gate::allows('manageRoles', $organization),
+        ]);
+    }
+
     public function store(Request $request, Organization $organization, CreateRole $action): RedirectResponse
     {
         Gate::authorize('manageRoles', $organization);

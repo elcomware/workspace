@@ -78,13 +78,17 @@ final class AccessDashboardData
             ])
             ->all();
 
-        $permissions = Permission::query()
+        $canReadLegacyRoles = $can('roles.manage') || $can('invitations.manage');
+        $canReadLegacyAssignments = $can('roles.manage') || $can('members.manage');
+        $canReadMemberContacts = $canReadLegacyAssignments || $can('invitations.manage');
+
+        $permissions = $canReadLegacyRoles ? Permission::query()
             ->where('organization_id', $organization->id)
             ->orderBy('code')
             ->get(['id', 'code', 'description'])
-            ->all();
+            ->all() : [];
 
-        $roles = Role::query()
+        $roles = $canReadLegacyRoles ? Role::query()
             ->where('organization_id', $organization->id)
             ->with('permissions:id,code')
             ->orderBy('title')
@@ -95,7 +99,7 @@ final class AccessDashboardData
                 'title' => $role->title,
                 'permission_ids' => $role->permissions->pluck('id')->all(),
             ])
-            ->all();
+            ->all() : [];
 
         $invitePermissionIds = array_map(
             static fn (Permission $permission): int => $permission->id,
@@ -106,7 +110,7 @@ final class AccessDashboardData
             static fn (array $role): bool => in_array('access.manage', $codes, true) || array_diff($role['permission_ids'], $invitePermissionIds) === [],
         ), 'id') : [];
 
-        $assignments = RoleAssignment::query()
+        $assignments = $canReadLegacyAssignments ? RoleAssignment::query()
             ->where('organization_id', $organization->id)
             ->with(['role:id,code,title', 'unit:id,code,name'])
             ->orderByDesc('id')
@@ -122,19 +126,19 @@ final class AccessDashboardData
                 'ends' => $a->ends?->toISOString(),
                 'active' => $a->starts->lte(now()) && ($a->ends === null || $a->ends->gte(now())),
             ])
-            ->all();
+            ->all() : [];
 
         $profiles = MemberProfile::query()
             ->where('organization_id', $organization->id)
-            ->get(['member_id', 'display_name', 'phone', 'bio', 'theme', 'notify'])
+            ->get(['member_id', 'display_name'])
             ->keyBy('member_id');
 
         $members = Membership::query()
             ->where('organization_id', $organization->id)
-            ->with('user:id,name,email')
+            ->with($canReadMemberContacts ? 'user:id,name,email' : 'user:id,name')
             ->orderBy('id')
             ->get(['id', 'user_id', 'status', 'created_at'])
-            ->map(function (Membership $m) use ($profiles): array {
+            ->map(function (Membership $m) use ($profiles, $canReadMemberContacts): array {
                 /** @var MemberProfile|null $profile */
                 $profile = $profiles->get($m->id);
 
@@ -142,7 +146,7 @@ final class AccessDashboardData
                     'id' => $m->id,
                     'user_id' => $m->user_id,
                     'name' => $profile instanceof MemberProfile ? $profile->display_name : $m->user->name,
-                    'email' => $m->user->email,
+                    'email' => $canReadMemberContacts ? $m->user->email : '',
                     'status' => $m->status,
                     'joined_at' => $m->created_at?->toISOString(),
                 ];
@@ -226,7 +230,7 @@ final class AccessDashboardData
             : [];
 
         /** @var MemberProfile|null $myProfile */
-        $myProfile = $profiles->get($membership->id);
+        $myProfile = MemberProfile::query()->where('organization_id', $organization->id)->where('member_id', $membership->id)->first(['member_id', 'display_name', 'phone', 'bio', 'theme', 'notify']);
 
         return [
             'organization' => [
@@ -255,7 +259,7 @@ final class AccessDashboardData
             'approvals' => $approvals,
             'auditEvents' => $auditEvents,
             'contact' => $this->contact->current($organization),
-            'memberRoles' => $this->memberRoles($organization),
+            'memberRoles' => $canReadLegacyAssignments ? $this->memberRoles($organization) : [],
             'unitDesk' => $this->unitDesk($organization, $membership, $units),
             'capabilities' => [
                 'manageOrganisation' => $can('access.manage'),
