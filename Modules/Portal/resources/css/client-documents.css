@@ -1,0 +1,191 @@
+.client-document-workspace {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    min-width: 0;
+}
+.client-document-heading {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.client-document-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+.client-document-filters form {
+    display: flex;
+    flex: 1;
+    max-width: 24rem;
+    min-width: 10rem;
+    gap: 0.3rem;
+    align-items: center;
+}
+.client-document-filters input {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    border: 1px solid var(--rule);
+    background: var(--field);
+    color: var(--ink);
+    box-shadow: var(--cut-well);
+    border-radius: var(--r-sm);
+    font: inherit;
+    padding: 0.4rem 0.5rem;
+}
+.client-document-grid {
+    display: grid;
+    grid-template-columns: minmax(17rem, 0.9fr) minmax(0, 1.55fr);
+    gap: 0.75rem;
+    align-items: start;
+    min-width: 0;
+}
+.client-document-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.client-document-list a {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+    padding: 0.6rem 0.35rem;
+    text-decoration: none;
+    color: var(--ink);
+    border: 1px solid transparent;
+    border-bottom-color: var(--rule);
+    border-radius: var(--r-sm);
+    min-width: 0;
+}
+.client-document-list a[data-active='true'] {
+    background: var(--chip);
+    border-color: var(--accent);
+    box-shadow: var(--cut-frame);
+}
+.client-document-list-title {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.client-document-list-title strong,
+.client-document-list-title small {
+    display: block;
+}
+.client-document-list small,
+.client-document-details small {
+    color: var(--quiet);
+}
+.client-document-kind {
+    display: grid;
+    place-items: center;
+    flex: 0 0 2rem;
+    width: 2rem;
+    height: 2rem;
+    color: #fff;
+    background: #326f87;
+    border-radius: var(--r-sm);
+}
+.client-document-kind.certificate {
+    background: #216e59;
+}
+.client-document-kind.completion,
+.client-document-kind.transcript {
+    background: #7259a3;
+}
+.client-document-kind.invoice {
+    background: #926812;
+}
+.client-document-pagination {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    padding-top: 0.55rem;
+    align-items: center;
+}
+.client-document-first {
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.client-document-details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    justify-content: space-between;
+    margin-bottom: 0.65rem;
+}
+.client-document-details > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.client-document-details > div small {
+    display: block;
+}
+.client-document-detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    align-items: center;
+}
+.client-document-paper {
+    margin: 0;
+    display: grid;
+    gap: 0.4rem;
+}
+.client-document-paper img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+    background: #f8f6f0;
+}
+.client-document-paper figcaption {
+    text-align: center;
+    color: var(--quiet);
+}
+.client-document-transcript {
+    display: block;
+    width: 100%;
+    height: min(68vh, 45rem);
+    min-height: 22rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    background: #f8f6f0;
+}
+.client-document-no-preview {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    text-align: center;
+    min-height: 16rem;
+    gap: 0.5rem;
+    padding: 1rem;
+    background: var(--chip);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-well);
+    overflow-wrap: anywhere;
+}
+.client-document-no-preview small {
+    display: flex;
+    gap: 0.3rem;
+    align-items: center;
+    color: var(--quiet);
+}
+@media (max-width: 850px) {
+    .client-document-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .client-document-list-panel {
+        min-width: 0;
+    }
+}

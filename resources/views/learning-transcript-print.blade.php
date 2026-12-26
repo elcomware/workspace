@@ -9,7 +9,7 @@
 </head>
 <body>
 <main>
-<button onclick="window.print()">{{ __('Print') }}</button>
+@unless($preview ?? false)<button onclick="window.print()">{{ __('Print') }}</button>@endunless
 <header>
 @if($transcript['brand'] !== null)
 <div class="brand"><img alt="" src="data:image/png;base64,{{ base64_encode(file_get_contents(base_path('Modules/Learning/resources/certificates/elcomware-mark.png'))) }}"><div><strong class="brand-name">{{ $transcript['brand']['name'] }}</strong><small>{{ $transcript['brand']['tagline'] }}</small></div></div>

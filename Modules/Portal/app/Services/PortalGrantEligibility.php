@@ -3,6 +3,7 @@
 namespace Modules\Portal\Services;
 
 use App\Contracts\Delivery\ClientProject;
+use App\Contracts\Delivery\ClientProjects;
 use App\Contracts\Sales\ClientContacts;
 use Illuminate\Support\Facades\DB;
 use Modules\Portal\Models\PortalAccess;
@@ -13,6 +14,33 @@ final class PortalGrantEligibility
     public const int MAX_PROJECTS = 128;
 
     public function __construct(private readonly ClientContacts $contacts) {}
+
+    /** @return array<int,list<array{ClientProject,PortalAccess}>> */
+    public function currentProjects(int $userId, ClientProjects $directory): array
+    {
+        $result = [];
+        $grants = PortalAccess::query()->where('user_id', $userId)->with('organization')->active()->orderByDesc('id')->limit(self::MAX_PROJECTS)->get();
+        foreach ($grants->groupBy('organization_id') as $orgId => $group) {
+            $allowed = $group->keyBy('project_id');
+            $accounts = $this->contactAccounts((int) $orgId, array_values($group->map(static fn (PortalAccess $grant): int => $grant->contact_id)->unique()->all()));
+            $projects = $directory->sharedProjects((int) $orgId, array_values($group->pluck('project_id')->all()));
+            $projectAccounts = [];
+            foreach ($projects as $project) {
+                if ($allowed->has($project->id)) {
+                    $projectAccounts[$project->id] = $project->accountId;
+                }
+            }
+            $verified = $this->verifiedProjects((int) $orgId, $projectAccounts);
+            foreach ($projects as $project) {
+                $grant = $allowed->get($project->id);
+                if ($grant instanceof PortalAccess && $this->allows($grant, $project, $accounts, $verified)) {
+                    $result[(int) $orgId][] = [$project, $grant];
+                }
+            }
+        }
+
+        return $result;
+    }
 
     /**
      * Current account evidence for the requested external projection only.

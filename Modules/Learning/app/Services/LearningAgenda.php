@@ -6,6 +6,7 @@ use App\Contracts\Calendar\CalendarWindow;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningSession;
 
 final readonly class LearningAgenda
@@ -46,6 +47,21 @@ final readonly class LearningAgenda
         usort($entries, fn ($a, $b) => [$a['date'], $a['kind'] === 'learning' ? $a['startUtc'] : $a['deadlineUtc'], $a['key']] <=> [$b['date'], $b['kind'] === 'learning' ? $b['startUtc'] : $b['deadlineUtc'], $b['key']]);
 
         return ['entries' => array_slice($entries, 0, 1000), 'truncated' => count($entries) > 1000];
+    }
+
+    /** @return array{id:int,title:string,startsAt:string,endsAt:string,href:string}|null */
+    public function nextForGrant(LearningGrant $grant, string $locale): ?array
+    {
+        $query = LearningSession::query()->where('organization_id', $grant->organization_id)->where('offering_id', $grant->offering_id)->where('state', 'scheduled')->where('starts_at', '>=', now())->where('starts_at', '>=', $grant->starts_at);
+        if ($grant->ends_at !== null) {
+            $query->where('starts_at', '<', $grant->ends_at);
+        }
+        $session = $query->orderBy('starts_at')->orderBy('id')->first();
+        if ($session === null) {
+            return null;
+        }
+
+        return ['id' => $session->id, 'title' => $session->titles[$locale] ?? array_values($session->titles)[0], 'startsAt' => $session->starts_at->toIso8601String(), 'endsAt' => $session->ends_at->toIso8601String(), 'href' => '/portal/learning/'.$grant->id.'/sessions/'.$session->id];
     }
 
     /** @return array<string,mixed>|null */

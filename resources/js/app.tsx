@@ -32,6 +32,8 @@ function shell(name: string) {
         name === 'portal/commerce-guest' ||
         name === 'portal/commerce-orders' ||
         name === 'portal/commerce-payment' ||
+        name === 'portal/commerce-receipt' ||
+        name === 'portal/documents' ||
         name === 'portal/commerce-downloads' ||
         name === 'portal/commerce-generations' ||
         name.startsWith('portal/learning-')

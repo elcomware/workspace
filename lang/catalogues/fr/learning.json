@@ -624,5 +624,11 @@
     "Manage certificate": "Gérer le certificat",
     "Certificate record": "Fiche du certificat",
     "Certificate register": "Registre des certificats",
-    "No certificate records found": "Aucun certificat trouvé"
+    "No certificate records found": "Aucun certificat trouvé",
+    "No upcoming learning sessions": "Aucune séance à venir",
+    "Attempt details": "Détails de la tentative",
+    "Question navigator": "Questions",
+    "Answered": "Répondu",
+    "Unanswered": "Sans réponse",
+    "No unsaved changes": "Aucune modification en attente"
 }

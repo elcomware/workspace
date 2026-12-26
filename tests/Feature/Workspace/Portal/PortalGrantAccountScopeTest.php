@@ -15,6 +15,7 @@ use Modules\Finance\Models\Invoice;
 use Modules\Portal\Actions\GrantPortalAccess;
 use Modules\Portal\Models\PortalInvitation;
 use Modules\Portal\Notifications\ClientContactInvitation;
+use Modules\Portal\Services\ClientDocumentProjectScopes;
 use Modules\Sales\Actions\CreateAccount;
 use Modules\Sales\Actions\CreateContact;
 use Tests\TestCase;
@@ -72,6 +73,7 @@ final class PortalGrantAccountScopeTest extends TestCase
         $this->get($preview.'?grant='.$newGrant->id)->assertOk()->assertInertia(fn (Assert $p) => $p->component('portal/no-preview'))->assertDontSee('NEW-CLIENT-INVOICE');
         $this->get($preview.'/branding/logo?grant='.$newGrant->id)->assertNotFound();
         $this->actingAs($newUser)->get($client.'?view=invoices')->assertForbidden()->assertDontSee('NEW-CLIENT-INVOICE');
+        expect(app(ClientDocumentProjectScopes::class)->forUser($oldUser))->toBe([])->and(app(ClientDocumentProjectScopes::class)->forUser($newUser))->toBe([]);
         $this->post($client.'/messages', ['body' => 'Disallowed current contact'])->assertForbidden();
         $this->get('/portal')->assertInertia(fn (Assert $p) => $p->has('projects', 0));
         $stillShared = app(CreateProject::class)->handle($org, $actor, [
