@@ -28,7 +28,7 @@ use Modules\Learning\Models\LearningRegistration;
 
 final readonly class PaidLearningSeats implements TrainingPaymentAcceptance, TrainingSeatReservations
 {
-    public function __construct(private AcceptedOrders $orders, private BuyerOrderAccess $buyers, private OrderSettlementAuthority $settlements, private OrderAccessHolds $holds, private AuditTrail $audit, private CurriculumAuthority $authority, private VerifiedTrainingCheckoutConsents $consents, private TrainingPaymentEvidence $trainingPayments) {}
+    public function __construct(private AcceptedOrders $orders, private BuyerOrderAccess $buyers, private OrderSettlementAuthority $settlements, private OrderAccessHolds $holds, private AuditTrail $audit, private CurriculumAuthority $authority, private VerifiedTrainingCheckoutConsents $consents, private TrainingPaymentEvidence $trainingPayments, private LearningRegistrationNotifier $notifications) {}
 
     /** @return array{reference:string,token:?string,expiresAt:?string,state:string}|null */
     public function reserve(User $buyer, string $offeringKey, int $orderId, #[\SensitiveParameter] string $participantEmail): ?array
@@ -251,6 +251,8 @@ final readonly class PaidLearningSeats implements TrainingPaymentAcceptance, Tra
         $grant = LearningGrant::query()->create(['organization_id' => $org->id, 'offering_id' => $offering->id, 'release_id' => $offering->release_id, 'registration_id' => $registration->id, 'user_id' => $participant->id, 'state' => 'active', 'starts_at' => $starts, 'ends_at' => $ends]);
         DB::table('learning_paid_seats')->where('id', $seatId)->update(['state' => 'claimed', 'participant_user_id' => $participant->id, 'grant_id' => $grant->id, 'settlement_digest' => $settlement->evidenceDigest, 'settlement_revision' => $settlement->revision, 'updated_at' => now()]);
         $this->audit->record($org, null, 'learning.paid_seat_claimed', 'learning_paid_seat', $seatId, ['grant_id' => $grant->id, 'order_id' => $order->orderId]);
+
+        $this->notifications->notify($registration);
 
         return ['state' => 'claimed', 'grantId' => $grant->id];
     }

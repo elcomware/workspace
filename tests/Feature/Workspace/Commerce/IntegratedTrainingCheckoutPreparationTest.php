@@ -27,6 +27,7 @@ use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -58,6 +59,7 @@ use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
+use Modules\Learning\Notifications\LearningRegistrationUpdate;
 use Modules\Learning\Services\LearnerAccess;
 use Modules\Learning\Services\PaidLearningSeats;
 use Modules\Learning\Services\TrainingCheckoutConsents;
@@ -152,6 +154,8 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
 
     private function trainingCapture(bool $late, bool $self = false, ?int $claimDelayDays = null): void
     {
+        Notification::fake();
+        config(['learning.registration_notifications_enabled' => true]);
         [$org, $buyer, $participant, $seat, $context, $reserved, , $offering] = $this->trainingPreparation($self);
         $order = $seat->order;
         $fake = Mockery::mock(HostedCheckout::class);
@@ -261,6 +265,10 @@ final class IntegratedTrainingCheckoutPreparationTest extends TestCase
         } elseif ($claimDelayDays !== null) {
             expect(DB::table('learning_paid_seats')->where('reference', $seat->seatReference)->value('state'))->toBe('review_required')
                 ->and(app(OrderSettlementAuthority::class)->find($org->id, $order->orderId)?->verifiedAmount)->toBe($order->total);
+        }
+        Notification::assertSentToTimes($participant, LearningRegistrationUpdate::class, $missed ? 0 : 1);
+        if ($participant->id !== $buyer->id) {
+            Notification::assertNotSentTo($buyer, LearningRegistrationUpdate::class);
         }
     }
 

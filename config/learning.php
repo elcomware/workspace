@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'registration_notifications_enabled' => env('WORKSPACE_LEARNING_REGISTRATION_NOTIFICATIONS', false),
     // Only the designated Elcomware organisation uses the built-in company
     // mark and tagline. Other organisations retain their own issuer name.
     'verification_base_url' => env('LEARNING_VERIFICATION_BASE_URL'),

@@ -11,10 +11,11 @@ use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Models\LearningRegistration;
 use Modules\Learning\Services\CurriculumAuthority;
+use Modules\Learning\Services\LearningRegistrationNotifier;
 
 final readonly class DecideLearningRegistration
 {
-    public function __construct(private CurriculumAuthority $authority, private AuditTrail $audit) {}
+    public function __construct(private CurriculumAuthority $authority, private AuditTrail $audit, private LearningRegistrationNotifier $notifications) {}
 
     public function handle(Organization $organization, Membership $actor, int $registrationId, string $decision, ?string $reason): ?LearningGrant
     {
@@ -48,6 +49,8 @@ final readonly class DecideLearningRegistration
             }
             $registration->update(['state' => $decision === 'approve' ? 'approved' : 'rejected', 'decided_by' => $actor->id, 'decided_at' => now(), 'reason' => $reason === null ? null : trim($reason)]);
             $this->audit->record($organization, $actor, 'learning.registration_decided', 'learning_registration', $registrationId, ['decision' => $decision, 'offering_id' => $offering->id]);
+
+            $this->notifications->notify($registration);
 
             return $grant;
         });
