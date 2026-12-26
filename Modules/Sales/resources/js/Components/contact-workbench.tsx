@@ -400,7 +400,7 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                         <ArrowLeft />
                         {t('Back to contacts')}
                     </Button>
-                    {c.canManage && profile?.account && (
+                    {c.salesAccess.contactsCreate && profile?.account && (
                         <Button
                             variant="primary"
                             onClick={() => chooseContact(profile.account)}
@@ -446,26 +446,26 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                                     {t('Find account')}
                                 </Button>
                             )}
+                            {c.salesAccess.accountsCreate && (
+                                <Button onClick={() => setCreate('account')}>
+                                    <Building2 />
+                                    {t('Add account')}
+                                </Button>
+                            )}
+                            {c.salesAccess.contactsCreate && (
+                                <Button
+                                    variant="primary"
+                                    onClick={() => chooseContact(null)}
+                                >
+                                    <UserRoundPlus />
+                                    {t('Add contact')}
+                                </Button>
+                            )}
                             {c.canManage && (
-                                <>
-                                    <Button
-                                        onClick={() => setCreate('account')}
-                                    >
-                                        <Building2 />
-                                        {t('Add account')}
-                                    </Button>
-                                    <Button
-                                        variant="primary"
-                                        onClick={() => chooseContact(null)}
-                                    >
-                                        <UserRoundPlus />
-                                        {t('Add contact')}
-                                    </Button>
-                                    <Button onClick={() => setImporting(true)}>
-                                        <Upload />
-                                        {t('Import prospects')}
-                                    </Button>
-                                </>
+                                <Button onClick={() => setImporting(true)}>
+                                    <Upload />
+                                    {t('Import prospects')}
+                                </Button>
                             )}
                         </div>
                     </div>

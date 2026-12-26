@@ -27,7 +27,10 @@ final class ClientShortCodeController
         abort_unless($actor instanceof User, 403);
         $user = User::query()->findOrFail($actor->id);
         $member = $this->access->activeMembership($user, $organization);
-        abort_unless($user->hasVerifiedEmail() && $member instanceof Membership && $this->access->hasPermission($user, $organization, 'sales.manage'), 403);
+        abort_unless($user->hasVerifiedEmail() && $member instanceof Membership, 403);
+        $codes = $this->access->effectivePermissionCodes($member);
+        abort_unless($this->access->allowsPermissionCodes($codes, 'sales.accounts.view')
+            && $this->access->allowsPermissionCodes($codes, 'sales.accounts.update'), 403);
 
         return $member;
     }
@@ -62,6 +65,8 @@ final class ClientShortCodeController
                 ProjectAllocationLock::acquire($organization->id);
                 $record = Account::query()->where('organization_id', $organization->id)->whereKey($account)->lockForUpdate()->firstOrFail();
                 $actor = $this->manager($request, $organization);
+                $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.accounts.view');
+                $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.accounts.update');
                 $old = $record->short_code;
                 $scopes = $this->numbers->usedProjectScopes($organization->id, $old === null ? [$code] : [$old, $code]);
                 $locked = $this->projects->accountsWithProjects($organization->id, [$record->id]) !== [] || in_array($old, $scopes, true);
