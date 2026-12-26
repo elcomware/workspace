@@ -16,7 +16,7 @@ final class InvitationRedemptionController
     public function show(Request $request, string $token): Response
     {
         $invitation = Invitation::query()
-            ->where('token_hash', hash('sha256', $token))
+            ->matchingToken(hash('sha256', $token))
             ->first();
 
         $user = $request->user();
@@ -37,7 +37,7 @@ final class InvitationRedemptionController
             return $this->unavailable($status);
         }
 
-        $invitation->loadMissing(['organization:id,name', 'role:id,title']);
+        $invitation->loadMissing(['organization:id,name', 'role:id,title', 'unit:id,name', 'team:id,name']);
 
         return Inertia::render('access/invitation', [
             'token' => $token,
@@ -45,6 +45,8 @@ final class InvitationRedemptionController
             'invitation' => [
                 'organization_name' => $invitation->organization->name,
                 'role_title' => $invitation->role->title,
+                'unit' => $invitation->unit?->name,
+                'team' => $invitation->team?->name,
                 'email' => $invitation->email,
                 'expires_at' => $invitation->expires_at->toISOString(),
             ],

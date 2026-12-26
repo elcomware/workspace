@@ -22,6 +22,8 @@ type Props = {
     invitation: {
         organization_name: string;
         role_title: string;
+        unit: string | null;
+        team: string | null;
         email: string;
         expires_at: string;
     } | null;
@@ -108,6 +110,18 @@ export default function Invitation({
                                     {t('Role')}
                                 </dt>
                                 <dd>{offer.role_title}</dd>
+                            </div>
+                            <div>
+                                <dt>{t('Access scope')}</dt>
+                                <dd>
+                                    {offer.team
+                                        ? t('Team') + ': ' + offer.team
+                                        : offer.unit
+                                          ? t('Business unit') +
+                                            ': ' +
+                                            offer.unit
+                                          : t('Organisation-wide')}
+                                </dd>
                             </div>
                             <div>
                                 <dt>

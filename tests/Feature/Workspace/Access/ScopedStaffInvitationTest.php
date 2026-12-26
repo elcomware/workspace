@@ -1,0 +1,71 @@
+<?php
+
+use App\Contracts\Access\OrganizationProvisioning;
+use App\Models\Membership;
+use App\Models\User;
+use Illuminate\Validation\ValidationException;
+use Modules\Access\Actions\AcceptInvitation;
+use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Access\Actions\CreateInvitation;
+use Modules\Access\Models\Permission;
+use Modules\Access\Models\Role;
+use Modules\Access\Models\RoleAssignment;
+use Modules\Access\Models\Team;
+use Modules\Access\Models\Unit;
+use Modules\Access\Services\AccessContext;
+
+it('accepts only the explicit invitation scope and cannot be redeemed as an organisation-wide legacy invitation', function (): void {
+    $this->withoutVite();
+    $owner = User::factory()->create();
+    $recipient = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($owner, 'Scoped invitation', 'scope-invitation', 'XOF');
+    $actor = Membership::query()->where('organization_id', $org->id)->sole();
+    $role = Role::query()->where('organization_id', $org->id)->where('code', 'member')->sole();
+    $unit = Unit::create(['organization_id' => $org->id, 'code' => 'SCOPE', 'name' => 'Scope unit']);
+    $create = app(CreateInvitation::class);
+    $result = $create->handle($org, $actor, ['email' => $recipient->email, 'role_id' => $role->id, 'unit_id' => $unit->id]);
+    $invitation = $result['invitation'];
+    expect($invitation->unit_id)->toBe($unit->id)->and($invitation->token_hash)->not->toBe(hash('sha256', $result['plainToken']));
+    $this->assertDatabaseMissing('memberships', ['organization_id' => $org->id, 'user_id' => $recipient->id]);
+    app(AcceptInvitation::class)->handle($recipient, $result['plainToken']);
+    $member = Membership::query()->where('organization_id', $org->id)->where('user_id', $recipient->id)->sole();
+    $assignment = RoleAssignment::query()->where('organization_id', $org->id)->where('member_id', $member->id)->sole();
+    expect($assignment->unit_id)->toBe($unit->id)->and($assignment->team_id)->toBeNull();
+    expect(app(AccessContext::class)->effectivePermissionCodes($member))->toBe([])->and(app(AccessContext::class)->effectivePermissionCodes($member, $unit->id))->toContain('approvals.request');
+    expect(fn () => app(AcceptInvitation::class)->handle($recipient, $result['plainToken']))->toThrow(ValidationException::class);
+});
+
+it('explicitly joins a selected team only after verified acceptance and requires independent team authority', function (): void {
+    $this->withoutVite();
+    $owner = User::factory()->create();
+    $recipient = User::factory()->create();
+    $officer = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($owner, 'Team invite', 'team-invite', 'XOF');
+    $actor = Membership::query()->where('organization_id', $org->id)->sole();
+    $role = Role::query()->where('organization_id', $org->id)->where('code', 'member')->sole();
+    $unit = Unit::create(['organization_id' => $org->id, 'code' => 'TEAM', 'name' => 'Team unit']);
+    $team = Team::create(['organization_id' => $org->id, 'unit_id' => $unit->id, 'name' => 'Selected team']);
+    $other = app(BootstrapOrganization::class)->handle(User::factory()->create(), 'Other invite', 'other-invite', 'XOF');
+    $foreign = Unit::create(['organization_id' => $other->id, 'code' => 'FOREIGN', 'name' => 'Foreign unit']);
+    $create = app(CreateInvitation::class);
+    $payload = ['email' => $recipient->email, 'role_id' => $role->id, 'team_id' => $team->id];
+    expect(fn () => $create->handle($org, $actor, [...$payload, 'email' => $owner->email]))->toThrow(ValidationException::class);
+    expect(fn () => $create->handle($org, $actor, [...$payload, 'unit_id' => $unit->id]))->toThrow(ValidationException::class);
+    expect(fn () => $create->handle($org, $actor, ['email' => $recipient->email, 'role_id' => $role->id, 'unit_id' => $foreign->id]))->toThrow(ValidationException::class);
+    $provisioning = app(OrganizationProvisioning::class);
+    $officerMember = $provisioning->addMember($org, $officer, $officer->name, 'people_officer', $actor);
+    $invite = $create->handle($org, $officerMember, $payload);
+    $this->assertDatabaseMissing('memberships', ['organization_id' => $org->id, 'user_id' => $recipient->id]);
+    $people = Role::query()->where('organization_id', $org->id)->where('code', 'people_officer')->sole();
+    $permission = Permission::query()->where('organization_id', $org->id)->where('code', 'teams.manage')->sole();
+    $people->permissions()->detach($permission->id);
+    expect(fn () => app(AcceptInvitation::class)->handle($recipient, $invite['plainToken']))->toThrow(ValidationException::class);
+    $this->assertDatabaseMissing('memberships', ['organization_id' => $org->id, 'user_id' => $recipient->id]);
+    $latest = $create->handle($org, $actor, $payload);
+    app(AcceptInvitation::class)->handle($recipient, $latest['plainToken']);
+    $membership = Membership::query()->where('organization_id', $org->id)->where('user_id', $recipient->id)->sole();
+    $this->assertDatabaseHas('team_members', ['organization_id' => $org->id, 'member_id' => $membership->id, 'team_id' => $team->id]);
+    $assignment = RoleAssignment::query()->where('organization_id', $org->id)->where('member_id', $membership->id)->sole();
+    expect($assignment->team_id)->toBe($team->id)->and($assignment->unit_id)->toBeNull();
+    expect(app(AccessContext::class)->effectivePermissionCodes($membership))->toBe([])->and(app(AccessContext::class)->effectivePermissionCodes($membership, $unit->id))->toBe([])->and(app(AccessContext::class)->effectivePermissionCodes($membership, $unit->id, $team->id))->toContain('approvals.request');
+});

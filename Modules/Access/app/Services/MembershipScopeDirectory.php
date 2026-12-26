@@ -19,7 +19,7 @@ final class MembershipScopeDirectory implements MembershipScopes
         $roles = (clone $current)->whereNull('unit_id')->whereNull('team_id')->distinct()->pluck('role_id');
         $units = (clone $current)->whereNotNull('unit_id')->whereNull('team_id')->distinct()->pluck('unit_id');
         $teams = DB::table('team_members')->where('organization_id', $member->organization_id)->where('member_id', $member->id)
-            ->where('starts', '<=', $now->toDateString())->where(fn ($q) => $q->whereNull('ends')->orWhere('ends', '>=', $now->toDateString()))
+            ->where('starts', '<', $now->copy()->addDay()->toDateString())->where(fn ($q) => $q->whereNull('ends')->orWhere('ends', '>=', $now->toDateString()))
             ->distinct()->pluck('team_id');
 
         return [

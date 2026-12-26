@@ -43,7 +43,7 @@ final readonly class GrantIndividualPermission
                 throw ValidationException::withMessages(['scope' => __('Choose one scope within this organisation.')]);
             }
             if ($team !== null && ! DB::table('team_members')->where('organization_id', $organization->id)->where('team_id', $team)->where('member_id', $target->id)
-                ->where('starts', '<=', now()->toDateString())->where(fn ($query) => $query->whereNull('ends')->orWhere('ends', '>=', now()->toDateString()))->exists()) {
+                ->where('starts', '<', now()->addDay()->toDateString())->where(fn ($query) => $query->whereNull('ends')->orWhere('ends', '>=', now()->toDateString()))->exists()) {
                 throw ValidationException::withMessages(['scope' => __('The member must currently belong to this team.')]);
             }
             $reason = trim($data['reason']);

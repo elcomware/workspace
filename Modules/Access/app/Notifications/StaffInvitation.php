@@ -44,11 +44,11 @@ final class StaffInvitation extends Notification implements ShouldBeEncrypted, S
 
         $invite = Invitation::query()->with('inviter')->whereKey($this->invitationId)
             ->where('email', Str::lower(trim($notifiable->email)))
-            ->where('token_hash', hash('sha256', $this->token))
+            ->matchingToken(hash('sha256', $this->token))
             ->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->first();
 
         return $invite !== null
-            && app(InvitationAuthority::class)->permits($invite->inviter, $invite->organization_id, $invite->role_id);
+            && app(InvitationAuthority::class)->permits($invite->inviter, $invite->organization_id, $invite->role_id, $invite->team_id);
     }
 
     public function toMail(object $notifiable): MailMessage

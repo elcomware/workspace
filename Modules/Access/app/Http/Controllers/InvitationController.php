@@ -30,6 +30,7 @@ final class InvitationController
             'register' => $directory->read($organization, trim((string) ($data['search'] ?? '')), $data['state'] ?? 'all', (int) ($data['page'] ?? 1), isset($data['invitation']) ? (int) $data['invitation'] : null),
             'canRevoke' => Gate::allows('revokeStaffInvitations', $organization),
             'canCreate' => Gate::allows('createStaffInvitations', $organization),
+            'canInviteTeam' => Gate::allows('manageTeams', $organization),
         ]);
     }
 
@@ -50,11 +51,20 @@ final class InvitationController
     {
         Gate::authorize('viewStaffInvitations', $organization);
         Gate::authorize('createStaffInvitations', $organization);
-        $data = $request->validate(['kind' => ['required', 'in:role'], 'search' => ['nullable', 'string', 'max:100']]);
+        $data = $request->validate(['kind' => ['required', 'in:role,unit,team'], 'search' => ['nullable', 'string', 'max:100']]);
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
 
-        return response()->json(['choices' => $authority->assignableChoices($organization->id, $actor, trim((string) ($data['search'] ?? '')))])->header('Cache-Control', 'private, no-store');
+        $search = trim((string) ($data['search'] ?? ''));
+        $kind = $data['kind'];
+        if ($kind === 'team') {
+            Gate::authorize('manageTeams', $organization);
+        }
+        $rows = $kind === 'role'
+            ? $authority->assignableChoices($organization->id, $actor, $search)
+            : DB::table($kind === 'team' ? 'teams' : 'units')->where('organization_id', $organization->id)->when($search !== '', fn ($q) => $q->whereLike('name', '%'.$search.'%'))->orderBy('name')->orderBy('id')->limit(25)->get(['id as value', 'name as label']);
+
+        return response()->json(['choices' => $rows])->header('Cache-Control', 'private, no-store');
     }
 
     public function store(Request $request, Organization $organization, CreateInvitation $action, InvitedIdentity $identities): RedirectResponse
@@ -67,6 +77,8 @@ final class InvitationController
             'role_id' => ['required', 'integer', 'min:1'],
             'expires_days' => ['nullable', 'integer', 'min:1', 'max:30'],
             'send' => ['sometimes', 'boolean'],
+            'unit_id' => ['nullable', 'integer', 'min:1'],
+            'team_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
         /** @var Membership $actor */
@@ -74,6 +86,8 @@ final class InvitationController
         $payload = [
             'email' => $request->string('email')->toString(),
             'role_id' => $request->integer('role_id'),
+            'unit_id' => $request->filled('unit_id') ? $request->integer('unit_id') : null,
+            'team_id' => $request->filled('team_id') ? $request->integer('team_id') : null,
         ];
         if ($request->filled('expires_days')) {
             $payload['expires_days'] = $request->integer('expires_days');
