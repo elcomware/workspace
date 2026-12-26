@@ -12,21 +12,21 @@ Separated contacts, accounts, pipeline and proposals into concrete read capabili
 
 ## Checks
 
-| Check | Command | Real final output |
-| --- | --- | --- |
-| Repository Pest | `vendor/bin/pest --parallel --processes=4 --compact` | 1,213 total, 1,073 passed, 25,419 assertions, 140 skipped, result passed |
-| TypeScript | `npm run types:check` | exit 0 |
-| PHPStan | `vendor/bin/phpstan analyse --no-progress` | result passed, errors 0 |
-| Pint | `vendor/bin/pint --test` | result passed |
-| VP | `npx vp check` | 1,594 files correctly formatted; 626 files with no lint errors/warnings |
-| Module boundaries | `php scripts/agent/xmod.php` | 0 refs |
-| Tokens | `python3 scripts/agent/tokenize.py` | TOTAL {} dry run |
-| Media doctor | isolated scratch storage, `php artisan media:doctor` | Media storage is healthy. Shared test storage had four unrelated orphan fixture files; not deleted. |
-| Fresh PostgreSQL | checked elcomware_freshcheck name, `php artisan migrate:fresh --seed --force --no-interaction` | exit 0, Learning module seeded; existing Reporting module has no seeder warning |
-| Upgrade | `php artisan migrate --force --no-interaction` on disposable visual review SQLite | 2026_12_29_000062_register_sales_read_operations DONE |
-| PG resource tests and index audit | SalesResourceReadsTest, SalesWorkflowTest, DashboardTest | 13 passed, 325 assertions; Missing foreign-key indexes: 0 |
-| Catalogue and navigation | translation check; resource/nav Node tests | 7,546 identical EN/FR keys; 12 passed, 0 failed |
-| Assets | `npm run build:ssr` | exit 0 |
+| Check                             | Command                                                                                        | Real final output                                                                                   |
+| --------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Repository Pest                   | `vendor/bin/pest --parallel --processes=4 --compact`                                           | 1,213 total, 1,073 passed, 25,419 assertions, 140 skipped, result passed                            |
+| TypeScript                        | `npm run types:check`                                                                          | exit 0                                                                                              |
+| PHPStan                           | `vendor/bin/phpstan analyse --no-progress`                                                     | result passed, errors 0                                                                             |
+| Pint                              | `vendor/bin/pint --test`                                                                       | result passed                                                                                       |
+| VP                                | `npx vp check`                                                                                 | 1,594 files correctly formatted; 626 files with no lint errors/warnings                             |
+| Module boundaries                 | `php scripts/agent/xmod.php`                                                                   | 0 refs                                                                                              |
+| Tokens                            | `python3 scripts/agent/tokenize.py`                                                            | TOTAL {} dry run                                                                                    |
+| Media doctor                      | isolated scratch storage, `php artisan media:doctor`                                           | Media storage is healthy. Shared test storage had four unrelated orphan fixture files; not deleted. |
+| Fresh PostgreSQL                  | checked elcomware_freshcheck name, `php artisan migrate:fresh --seed --force --no-interaction` | exit 0, Learning module seeded; existing Reporting module has no seeder warning                     |
+| Upgrade                           | `php artisan migrate --force --no-interaction` on disposable visual review SQLite              | 2026_12_29_000062_register_sales_read_operations DONE                                               |
+| PG resource tests and index audit | SalesResourceReadsTest, SalesWorkflowTest, DashboardTest                                       | 13 passed, 325 assertions; Missing foreign-key indexes: 0                                           |
+| Catalogue and navigation          | translation check; resource/nav Node tests                                                     | 7,546 identical EN/FR keys; 12 passed, 0 failed                                                     |
+| Assets                            | `npm run build:ssr`                                                                            | exit 0                                                                                              |
 
 ## Screenshots
 
