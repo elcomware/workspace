@@ -293,11 +293,26 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'review_required');
         expect(fn () => app(ReissueLearningCredential::class)->handle($org, $actor, $award->id, $credential->id, 'Review'))->toThrow(ValidationException::class);
         $correction->handle($org, $actor, $attempt->id, 2, ['essay' => ['reason' => 8000]], 'Reviewed', 'Reviewed evidence');
+        $templatePath = "/work/{$org->slug}/learning/certificates/templates";
+        $this->actingAs($owner)->get($templatePath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/certificate-templates')->where('studio.current.version', 0));
+        $this->get($templatePath.'/preview/teal?locale=fr')->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'no-store, private');
+        $this->post($templatePath, ['label' => 'Synthetic future design', 'palette' => 'teal', 'expectedVersion' => 0])->assertRedirect();
+        $this->getJson($templatePath)->assertOk()->assertJsonPath('current.version', 1)->assertJsonPath('current.palette', 'teal');
+        $this->postJson($templatePath, ['label' => 'Stale change', 'palette' => 'navy', 'expectedVersion' => 0])->assertUnprocessable();
+        $this->actingAs($learner)->get($templatePath)->assertNotFound();
+        expect(hash('sha256', Storage::disk('local')->get($credential->storage_key)))->toBe($credential->checksum);
         $replacement = app(ReissueLearningCredential::class)->handle($org, $actor, $award->id, $credential->id, 'Evidence corrected');
+        expect($replacement->template)->toBe('elcomware-landscape-v3')->and($replacement->snapshot['design']['version'])->toBe(1)->and($replacement->snapshot['design']['palette'])->toBe('teal');
+
         app()->call([new BuildLearningCredential($replacement->id), 'handle']);
         $replacement->refresh();
         expect($replacement->state)->toBe('ready')->and($replacement->revision)->toBe(2)->and($replacement->reference)->not->toBe($credential->reference);
         $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'superseded');
+        $this->actingAs($owner)->post($templatePath, ['label' => 'Second future design', 'palette' => 'navy', 'expectedVersion' => 1])->assertRedirect();
+        $this->getJson($templatePath)->assertOk()->assertJsonPath('current.version', 2)->assertJsonCount(2, 'rows');
+        expect($replacement->fresh()->snapshot['design']['palette'])->toBe('teal')
+            ->and(hash('sha256', Storage::disk('local')->get($replacement->storage_key)))->toBe($replacement->checksum)
+            ->and(app(IssueLearningCredential::class)->handle($org, $actor, $award->id)->id)->toBe($replacement->id);
         $replacementPath = '/en/verify/certificate/'.$replacement->reference;
         $this->getJson($replacementPath)->assertOk()->assertJsonPath('status', 'valid');
         app(WithdrawLearningCredential::class)->handle($org, $actor, $award->id, $replacement->id, 'Further moderation');

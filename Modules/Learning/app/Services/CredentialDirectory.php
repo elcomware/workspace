@@ -13,7 +13,7 @@ final readonly class CredentialDirectory implements PublicCredentialVerification
     public function __construct(private CompletionEvidence $evidence, private CredentialStatus $status, private PrivateLearningArtifacts $artifacts, private CertificatePdf $renderer) {}
 
     /** @return list<array<string,mixed>> */
-    public function forRecord(LearningCompletionRecord $record): array
+    public function forRecord(LearningCompletionRecord $record, bool $includeDesign = false): array
     {
         $credentials = LearningCredential::query()->where('organization_id', $record->organization_id)->where('completion_record_id', $record->id)->orderByDesc('revision')->limit(20)->get();
         if ($credentials->isEmpty()) {
@@ -30,7 +30,11 @@ final readonly class CredentialDirectory implements PublicCredentialVerification
             if ($status === 'valid' && ! $artifactAvailable) {
                 $status = 'unavailable';
             }
-            $rows[] = ['id' => $row->id, 'reference' => $row->reference, 'state' => $row->state, 'status' => $status, 'artifactAvailable' => $artifactAvailable, 'reviewNeeded' => $status === 'review_required', 'issuedAt' => $row->issued_at->toIso8601String(), 'checksum' => $row->checksum, 'bytes' => $row->bytes, 'verificationPath' => '/'.(str_starts_with($row->snapshot['locale'], 'fr') ? 'fr' : 'en').'/verify/certificate/'.$row->reference];
+            $metadata = ['id' => $row->id, 'reference' => $row->reference, 'state' => $row->state, 'status' => $status, 'artifactAvailable' => $artifactAvailable, 'reviewNeeded' => $status === 'review_required', 'issuedAt' => $row->issued_at->toIso8601String(), 'checksum' => $row->checksum, 'bytes' => $row->bytes, 'verificationPath' => '/'.(str_starts_with($row->snapshot['locale'], 'fr') ? 'fr' : 'en').'/verify/certificate/'.$row->reference];
+            if ($includeDesign) {
+                $metadata['design'] = ['label' => $row->snapshot['design']['label'] ?? __('Classic certificate'), 'version' => $row->snapshot['design']['version'] ?? 0, 'palette' => $row->snapshot['design']['palette'] ?? 'classic'];
+            }
+            $rows[] = $metadata;
         }
 
         return $rows;

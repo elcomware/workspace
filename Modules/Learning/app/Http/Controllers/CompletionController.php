@@ -18,6 +18,7 @@ use Modules\Learning\Actions\WithdrawLearningCredential;
 use Modules\Learning\Models\LearningCompletionRecord;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
+use Modules\Learning\Services\CertificateDesigns;
 use Modules\Learning\Services\CertificateDesk;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\CredentialDirectory;
@@ -49,6 +50,40 @@ final readonly class CompletionController
         $response->headers->add($headers);
 
         return $response;
+    }
+
+    public function designs(Request $request, Organization $organization, CertificateDesigns $designs): Response
+    {
+        $this->actor($request, $organization);
+        $data = $designs->studio($organization, max(1, min(1000, $request->integer('page', 1))));
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex'];
+        if ($request->expectsJson()) {
+            return response()->json($data)->withHeaders($headers);
+        }
+
+        $response = Inertia::render('learning/certificate-templates', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name], 'studio' => $data])->toResponse($request);
+        $response->headers->add($headers);
+
+        return $response;
+    }
+
+    public function publishDesign(Request $request, Organization $organization, CertificateDesigns $designs): RedirectResponse
+    {
+        $actor = $this->actor($request, $organization);
+        $valid = $request->validate(['label' => ['required', 'string', 'max:100'], 'palette' => ['required', 'in:classic,teal,navy,plum'], 'expectedVersion' => ['required', 'integer', 'min:0']]);
+        $designs->publish($organization, $actor, $valid['label'], $valid['palette'], (int) $valid['expectedVersion']);
+
+        return to_route('learning.certificate-templates.index', ['organization' => $organization->slug]);
+    }
+
+    public function designPreview(Request $request, Organization $organization, string $palette, CertificateDesigns $designs): Response
+    {
+        $this->actor($request, $organization);
+        $valid = $request->validate(['locale' => ['nullable', 'in:en,fr']]);
+        $image = $designs->preview($organization, $palette, $valid['locale'] ?? 'en');
+        abort_if($image === null, 404);
+
+        return response($image, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex', 'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'no-referrer']);
     }
 
     public function certificates(Request $request, Organization $organization, CertificateDesk $desk): Response

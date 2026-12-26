@@ -19,6 +19,7 @@ export type Credential = {
         | 'superseded'
         | 'unavailable';
     artifactAvailable?: boolean;
+    design?: { label: string; version: number; palette: string };
     verificationPath: string;
     reviewNeeded: boolean;
     issuedAt: string;

@@ -32,6 +32,9 @@ Route::middleware(['auth', 'verified', 'org.member'])->prefix('/work/{organizati
     Route::post('/offerings/{offering}/completion-policy', [OfferingController::class, 'completionPolicy'])->whereNumber('offering')->name('offerings.completion-policy');
     Route::get('/reports', [LearningReportController::class, 'index'])->name('reports.index');
     Route::get('/records', [CompletionController::class, 'index'])->name('records.index');
+    Route::get('/certificates/templates', [CompletionController::class, 'designs'])->name('certificate-templates.index');
+    Route::post('/certificates/templates', [CompletionController::class, 'publishDesign'])->name('certificate-templates.publish');
+    Route::get('/certificates/templates/preview/{palette}', [CompletionController::class, 'designPreview'])->whereIn('palette', ['classic', 'teal', 'navy', 'plum'])->middleware('throttle:20,1')->name('certificate-templates.preview');
     Route::get('/certificates', [CompletionController::class, 'certificates'])->name('certificates.index');
     Route::get('/completions/{grant}/transcript', [CompletionController::class, 'transcript'])->whereNumber('grant')->name('completions.transcript');
     Route::get('/completions/{grant}', [CompletionController::class, 'show'])->whereNumber('grant')->name('completions.show');

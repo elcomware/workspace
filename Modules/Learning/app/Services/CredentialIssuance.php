@@ -10,7 +10,7 @@ use Modules\Learning\Models\LearningCredential;
 
 final readonly class CredentialIssuance
 {
-    public function __construct(private CurriculumAuthority $authority) {}
+    public function __construct(private CurriculumAuthority $authority, private CertificateDesigns $designs) {}
 
     /** @param array<string,mixed> $evidence */
     public function create(Organization $organization, Membership $actor, LearningCompletionRecord $record, array $evidence, int $revision): LearningCredential
@@ -26,6 +26,12 @@ final readonly class CredentialIssuance
             $this->authority->invalid('credential', 'Set a valid public verification address.');
         }
 
-        return LearningCredential::query()->create(['organization_id' => $organization->id, 'completion_record_id' => $record->id, 'issued_by' => $actor->id, 'revision' => $revision, 'reference' => $reference, 'template' => 'elcomware-landscape-v2', 'state' => 'pending', 'snapshot' => ['brand' => $brand, 'issuer' => $record->issuer_name, 'learner' => $record->learner_name, 'course' => $record->course_title, 'locale' => $record->locale, 'rule' => $evidence['rule'], 'evidence' => $evidence, 'verification_url' => $base.'/'.$locale.'/verify/certificate/'.$reference], 'issued_at' => now()]);
+        $design = $this->designs->latest($organization);
+        $snapshot = ['brand' => $brand, 'issuer' => $record->issuer_name, 'learner' => $record->learner_name, 'course' => $record->course_title, 'locale' => $record->locale, 'rule' => $evidence['rule'], 'evidence' => $evidence, 'verification_url' => $base.'/'.$locale.'/verify/certificate/'.$reference];
+        if ($design !== null) {
+            $snapshot['design'] = $this->designs->describe($design);
+        }
+
+        return LearningCredential::query()->create(['organization_id' => $organization->id, 'completion_record_id' => $record->id, 'issued_by' => $actor->id, 'revision' => $revision, 'reference' => $reference, 'template' => $design === null ? 'elcomware-landscape-v2' : 'elcomware-landscape-v3', 'state' => 'pending', 'snapshot' => $snapshot, 'issued_at' => now()]);
     }
 }
