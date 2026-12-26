@@ -14,6 +14,8 @@ use Modules\Access\Models\ApprovalStep;
 
 final class AccessContext implements AccessControl
 {
+    public function __construct(private readonly ResourcePermissionCatalog $resourcePermissions) {}
+
     public function activeMembership(User $user, Organization $organization): ?Membership
     {
         if (! $user->hasVerifiedEmail()) {
@@ -50,7 +52,7 @@ final class AccessContext implements AccessControl
             ->where('role_assignments.starts', '<=', $now)
             ->where(function ($query) use ($now): void {
                 $query->whereNull('role_assignments.ends')
-                    ->orWhere('role_assignments.ends', '>=', $now);
+                    ->orWhere('role_assignments.ends', '>', $now);
             })
             ->where(function ($query) use ($unitId): void {
                 $query->whereNull('role_assignments.unit_id');
@@ -84,7 +86,7 @@ final class AccessContext implements AccessControl
             ->where('ra.starts', '<=', $time)
             // Exclusive end protects a transaction at the instant of revocation.
             ->where(fn ($query) => $query->whereNull('ra.ends')->orWhere('ra.ends', '>', $time))
-            ->whereIn('p.code', [$permissionCode, 'access.manage'])
+            ->whereIn('p.code', $this->permissionCandidates($permissionCode))
             ->orderBy('ra.id')->orderBy('rp.id')
             ->lock(DB::getDriverName() === 'pgsql' ? 'for share of ra, rp, p' : true)
             ->first(['ra.id as assignment_id', 'rp.id as grant_id', 'p.id as permission_id']);
@@ -104,7 +106,22 @@ final class AccessContext implements AccessControl
 
         $codes = $this->effectivePermissionCodes($membership, $unitId);
 
-        return in_array($permissionCode, $codes, true) || in_array('access.manage', $codes, true);
+        return array_intersect($this->permissionCandidates($permissionCode), $codes) !== [];
+    }
+
+    /**
+     * Old module-wide codes remain compatible until their route families migrate.
+     * Canonical resource requirements use only the registered same-resource grants.
+     *
+     * @return list<string>
+     */
+    private function permissionCandidates(string $code): array
+    {
+        if (substr_count($code, '.') === 1) {
+            return [$code, 'access.manage'];
+        }
+
+        return $this->resourcePermissions->eligibleGrants($code);
     }
 
     public function canDecideApprovalStep(Membership $actor, ApprovalRequest $request, ApprovalStep $step): bool

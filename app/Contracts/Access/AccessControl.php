@@ -28,6 +28,10 @@ interface AccessControl
      */
     public function lockGlobalPermission(Organization $organization, Membership $actor, string $permissionCode): Membership;
 
-    /** True when the user holds the permission (or "access.manage"). */
+    /**
+     * True when a current, scoped grant authorizes the required operation.
+     * Canonical requirements are registered module.resource.action codes;
+     * legacy module-wide permissions retain their migration-era behavior.
+     */
     public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null): bool;
 }
