@@ -27,7 +27,30 @@ import '@styles/design-system/access-register.css';
 
 type Source = 'projects' | 'purchases' | 'learning';
 type Filter = 'all' | Source;
-type Detail = 'account' | 'projects' | 'learning';
+type Detail = 'account' | 'projects' | 'learning' | 'purchases';
+type PurchaseAccess = {
+    rows: {
+        id: number;
+        reference: string | null;
+        title: string | null;
+        state: string;
+        grantId: number | null;
+        revision: number | null;
+        expiresAt: string | null;
+    }[];
+    total: number;
+    page: number;
+    perPage: number;
+};
+const purchaseStates: Record<string, string> = {
+    not_issued: 'Access not issued',
+    window_open: 'Access window open',
+    held: 'Access on hold',
+    revoked: 'Access revoked',
+    expired: 'Access expired',
+    not_started: 'Not started',
+    unavailable: 'Access unavailable',
+};
 type LearningOperation = 'suspend' | 'resume' | 'revoke';
 type LearningOperations = Record<LearningOperation, boolean>;
 type LearningAccess = {
@@ -375,6 +398,8 @@ export default function ClientAccounts({
     canViewLearning,
     learningAccess,
     learningOperations,
+    canViewPurchases,
+    purchaseAccess,
 }: {
     organization: { slug: string; name: string };
     register: Register;
@@ -385,6 +410,8 @@ export default function ClientAccounts({
     canViewLearning: boolean;
     learningAccess: LearningAccess | null;
     learningOperations: LearningOperations;
+    canViewPurchases: boolean;
+    purchaseAccess: PurchaseAccess | null;
 }) {
     const { t } = useT(),
         format = useFormat();
@@ -665,6 +692,15 @@ export default function ClientAccounts({
                                               },
                                           ]
                                         : []),
+                                    ...(canViewPurchases
+                                        ? [
+                                              {
+                                                  id: 'purchases' as const,
+                                                  label: t('Orders'),
+                                                  icon: ShoppingBag,
+                                              },
+                                          ]
+                                        : []),
                                     ...(canViewLearning
                                         ? [
                                               {
@@ -812,6 +848,134 @@ export default function ClientAccounts({
                                                         detail: 'projects',
                                                         detail_page:
                                                             projectAccess.page +
+                                                            1,
+                                                    })
+                                                }
+                                            >
+                                                <ChevronRight size={16} />
+                                            </Button>
+                                        </div>
+                                    </Panel>
+                                </div>
+                            ) : detail === 'purchases' && purchaseAccess ? (
+                                <div className="access-role-inspector-body">
+                                    <Panel
+                                        title={
+                                            <span className="access-role-title-label">
+                                                {t('Digital purchase access')}
+                                                <HelpTip
+                                                    label={t(
+                                                        'Digital purchase access',
+                                                    )}
+                                                >
+                                                    {t(
+                                                        'Access windows and administrative holds are shown here. Payment and delivery eligibility are verified separately when used.',
+                                                    )}
+                                                </HelpTip>
+                                            </span>
+                                        }
+                                    >
+                                        <div className="access-role-members">
+                                            {purchaseAccess.rows.map(
+                                                (record) => (
+                                                    <div key={record.id}>
+                                                        <ShoppingBag
+                                                            size={18}
+                                                        />
+                                                        <span>
+                                                            <strong>
+                                                                {record.title ??
+                                                                    t(
+                                                                        'Purchase not available',
+                                                                    )}
+                                                            </strong>
+                                                            {record.reference && (
+                                                                <small>
+                                                                    {
+                                                                        record.reference
+                                                                    }
+                                                                </small>
+                                                            )}
+                                                            <small>
+                                                                {t(
+                                                                    purchaseStates[
+                                                                        record
+                                                                            .state
+                                                                    ] ??
+                                                                        'Access unavailable',
+                                                                )}
+                                                            </small>
+                                                            {record.expiresAt && (
+                                                                <small>
+                                                                    {t(
+                                                                        'Expires',
+                                                                    )}
+                                                                    :{' '}
+                                                                    {format.date(
+                                                                        record.expiresAt,
+                                                                    )}
+                                                                </small>
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                ),
+                                            )}
+                                            {!purchaseAccess.rows.length && (
+                                                <p className="access-role-note">
+                                                    {t(
+                                                        'No digital purchase records',
+                                                    )}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div className="access-role-pager">
+                                            <Button
+                                                size="sm"
+                                                disabled={
+                                                    purchaseAccess.page <= 1
+                                                }
+                                                aria-label={t('Previous page')}
+                                                onClick={() =>
+                                                    visit({
+                                                        client: selected.id,
+                                                        detail: 'purchases',
+                                                        detail_page:
+                                                            purchaseAccess.page -
+                                                            1,
+                                                    })
+                                                }
+                                            >
+                                                <ChevronLeft size={16} />
+                                            </Button>
+                                            <span>
+                                                {format.number(
+                                                    purchaseAccess.page,
+                                                )}{' '}
+                                                /{' '}
+                                                {format.number(
+                                                    Math.max(
+                                                        1,
+                                                        Math.ceil(
+                                                            purchaseAccess.total /
+                                                                purchaseAccess.perPage,
+                                                        ),
+                                                    ),
+                                                )}
+                                            </span>
+                                            <Button
+                                                size="sm"
+                                                disabled={
+                                                    purchaseAccess.page *
+                                                        purchaseAccess.perPage >=
+                                                    purchaseAccess.total
+                                                }
+                                                aria-label={t('Next page')}
+                                                onClick={() =>
+                                                    visit({
+                                                        client: selected.id,
+                                                        detail: 'purchases',
+                                                        detail_page:
+                                                            purchaseAccess.page +
                                                             1,
                                                     })
                                                 }

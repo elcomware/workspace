@@ -14,9 +14,30 @@ final class SalesAcceptedDigitalOrders implements AcceptedDigitalOrders
 {
     public function find(int $organizationId, int $orderId): ?AcceptedDigitalOrderSnapshot
     {
-        $order = SalesOrder::query()->where('organization_id', $organizationId)->where('origin', 'digital')
-            ->where('status', 'accepted')->with(['line', 'commerceBuyer'])->find($orderId);
-        if ($order === null || ! $order->line instanceof SalesOrderLine || ! $order->commerceBuyer instanceof SalesCommerceBuyer
+        return $this->findMany($organizationId, [$orderId])[$orderId] ?? null;
+    }
+
+    public function findMany(int $organizationId, array $orderIds): array
+    {
+        if ($orderIds === [] || count($orderIds) > 25) {
+            return [];
+        }
+        $result = [];
+        $orders = SalesOrder::query()->where('organization_id', $organizationId)->where('origin', 'digital')
+            ->where('status', 'accepted')->whereIn('id', $orderIds)->with(['line', 'commerceBuyer'])->get();
+        foreach ($orders as $order) {
+            $snapshot = $this->project($organizationId, $order);
+            if ($snapshot !== null) {
+                $result[$order->id] = $snapshot;
+            }
+        }
+
+        return $result;
+    }
+
+    private function project(int $organizationId, SalesOrder $order): ?AcceptedDigitalOrderSnapshot
+    {
+        if (! $order->line instanceof SalesOrderLine || ! $order->commerceBuyer instanceof SalesCommerceBuyer
             || $order->commerceBuyer->organization_id !== $organizationId || $order->commerceBuyer->account_id !== $order->account_id
             || $order->commerceBuyer->user_id === null) {
             return null;

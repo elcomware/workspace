@@ -40,6 +40,8 @@ it('lists real distinct client identities only for separate delegated account vi
             ->where('projectAccess.rows.0.name', 'Private project title B')->where('projectAccess.rows.0.state', 'available')
             ->where('projectAccess.rows.0.canApprove', true));
     $this->get($path.'?client='.$ordinary->id.'&detail=projects')->assertNotFound();
+    $this->get($path.'?client='.$client->id.'&detail=purchases')->assertOk()
+        ->assertInertia(fn (Assert $p) => $p->where('canViewPurchases', true)->has('purchaseAccess.rows', 0));
     $grant = PortalAccess::query()->where('organization_id', $org->id)->where('project_id', $project->id)->sole();
     app(RevokePortalAccess::class)->handle($org, $actor, $grant);
     $this->get($path.'?client='.$client->id.'&detail=projects')->assertOk()
@@ -56,6 +58,8 @@ it('lists real distinct client identities only for separate delegated account vi
     $provision->addMember($org, $reader, $reader->name, 'client_register_reader', $actor);
     $this->actingAs($reader)->get($path)->assertOk()->assertInertia(fn (Assert $p) => $p->where('workspace.navigation.canViewClientAccounts', true)->where('workspace.navigation.canViewStaffAccounts', false));
     $this->get('/work/'.$org->slug.'/access/staff-accounts')->assertForbidden();
+    $this->get($path)->assertOk()->assertInertia(fn (Assert $p) => $p->where('canViewPurchases', false)->where('purchaseAccess', null));
+    $this->get($path.'?client='.$client->id.'&detail=purchases')->assertForbidden();
     $this->get($path.'?client='.$client->id.'&detail=projects')->assertForbidden();
     $this->actingAs($client)->get($path)->assertNotFound();
 
