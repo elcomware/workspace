@@ -363,6 +363,12 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
             entry?.cover?.url,
         );
     };
+    const detailAsset = detail ? asset(detail.id) : undefined;
+    const showDetailFrame = Boolean(
+        detailAsset?.src || detail?.id === 'library',
+    );
+    const showDetailArt =
+        showDetailFrame || (!insight && publishedService !== 'unsure');
     const storyAsset = asset('story');
     const storyCopyOnly = Boolean(publishedStory && !storyAsset.src);
     return (
@@ -402,15 +408,17 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 href={entryLink(item)}
                                 data-entry={item.id}
                             >
-                                <div className="frame">
-                                    <img
-                                        {...asset(item.id)}
-                                        sizes="(max-width: 46rem) 92vw, 30vw"
-                                        alt=""
-                                        width="1024"
-                                        height="1024"
-                                    />
-                                </div>
+                                {asset(item.id).src && (
+                                    <div className="frame">
+                                        <img
+                                            {...asset(item.id)}
+                                            sizes="(max-width: 46rem) 92vw, 30vw"
+                                            alt=""
+                                            width="1024"
+                                            height="1024"
+                                        />
+                                    </div>
+                                )}
                                 <div className="choice-info">
                                     <span className="glyph" data-glyph>
                                         <Glyph name={icon(item.id)} size={26} />
@@ -501,19 +509,26 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     data-entry={item.id}
                                     data-service={entryCategory(item)}
                                 >
-                                    <div className="frame">
-                                        <img
-                                            {...asset(item.id)}
-                                            sizes="(max-width: 46rem) 92vw, 50vw"
-                                            alt=""
-                                            width="1024"
-                                            height="1024"
-                                            loading={i < 2 ? 'eager' : 'lazy'}
-                                        />
-                                        {item.id === 'library' && (
-                                            <LibrarySample />
-                                        )}
-                                    </div>
+                                    {(asset(item.id).src ||
+                                        item.id === 'library') && (
+                                        <div className="frame">
+                                            {asset(item.id).src && (
+                                                <img
+                                                    {...asset(item.id)}
+                                                    sizes="(max-width: 46rem) 92vw, 50vw"
+                                                    alt=""
+                                                    width="1024"
+                                                    height="1024"
+                                                    loading={
+                                                        i < 2 ? 'eager' : 'lazy'
+                                                    }
+                                                />
+                                            )}
+                                            {item.id === 'library' && (
+                                                <LibrarySample />
+                                            )}
+                                        </div>
+                                    )}
                                     <p className="eyebrow">
                                         <span className="glyph" data-glyph>
                                             <Glyph
@@ -588,16 +603,18 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 data-entry={item.id}
                                 data-body={item.published[lang].body}
                             >
-                                <div className="frame">
-                                    <img
-                                        {...asset(item.id)}
-                                        sizes="(max-width: 46rem) 92vw, 48vw"
-                                        alt=""
-                                        width="1024"
-                                        height="1024"
-                                        loading={i === 0 ? 'eager' : 'lazy'}
-                                    />
-                                </div>
+                                {asset(item.id).src && (
+                                    <div className="frame">
+                                        <img
+                                            {...asset(item.id)}
+                                            sizes="(max-width: 46rem) 92vw, 48vw"
+                                            alt=""
+                                            width="1024"
+                                            height="1024"
+                                            loading={i === 0 ? 'eager' : 'lazy'}
+                                        />
+                                    </div>
+                                )}
                                 <div>
                                     <p className="eyebrow">
                                         <span className="glyph" data-glyph>
@@ -842,7 +859,10 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                             >
                                 <Glyph name="arrow" size={17} /> {backLabel}
                             </a>
-                            <header className="paired">
+                            <header
+                                className="paired"
+                                data-copy-only={!showDetailArt || undefined}
+                            >
                                 <div>
                                     <p className="eyebrow">
                                         <span className="glyph" data-glyph>
@@ -915,39 +935,48 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                         </div>
                                     )}
                                 </div>
-                                <div className="detail-art">
-                                    <div className="frame">
-                                        <img
-                                            {...asset(detail.id)}
-                                            sizes="(max-width: 46rem) 92vw, 46vw"
-                                            alt=""
-                                            width="1024"
-                                            height="1024"
-                                            fetchPriority="high"
-                                        />
-                                        {detail.id === 'library' && (
-                                            <LibrarySample />
+                                {showDetailArt && (
+                                    <div className="detail-art">
+                                        {showDetailFrame && (
+                                            <div className="frame">
+                                                {detailAsset?.src && (
+                                                    <img
+                                                        {...detailAsset}
+                                                        sizes="(max-width: 46rem) 92vw, 46vw"
+                                                        alt=""
+                                                        width="1024"
+                                                        height="1024"
+                                                        fetchPriority="high"
+                                                    />
+                                                )}
+                                                {detail.id === 'library' && (
+                                                    <LibrarySample />
+                                                )}
+                                            </div>
                                         )}
+                                        {!insight &&
+                                            publishedService !== 'unsure' && (
+                                                <a
+                                                    className="tool-link"
+                                                    data-free-tool
+                                                    href={href(tool.slug)}
+                                                >
+                                                    <Glyph
+                                                        name={tool.icon}
+                                                        size={24}
+                                                    />
+                                                    <span>
+                                                        <small>{free}</small>
+                                                        {tool.name}
+                                                    </span>
+                                                    <Glyph
+                                                        name="arrow"
+                                                        size={20}
+                                                    />
+                                                </a>
+                                            )}
                                     </div>
-                                    {!insight &&
-                                        publishedService !== 'unsure' && (
-                                            <a
-                                                className="tool-link"
-                                                data-free-tool
-                                                href={href(tool.slug)}
-                                            >
-                                                <Glyph
-                                                    name={tool.icon}
-                                                    size={24}
-                                                />
-                                                <span>
-                                                    <small>{free}</small>
-                                                    {tool.name}
-                                                </span>
-                                                <Glyph name="arrow" size={20} />
-                                            </a>
-                                        )}
-                                </div>
+                                )}
                             </header>
                             {service && (
                                 <section
