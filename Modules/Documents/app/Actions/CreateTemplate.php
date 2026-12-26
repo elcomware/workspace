@@ -2,6 +2,7 @@
 
 namespace Modules\Documents\Actions;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -12,7 +13,7 @@ use Modules\Documents\Models\Template;
 
 final class CreateTemplate
 {
-    public function __construct(private readonly AuditTrail $audit) {}
+    public function __construct(private readonly AuditTrail $audit, private readonly AccessControl $access) {}
 
     /**
      * @param  array{
@@ -40,6 +41,11 @@ final class CreateTemplate
                 ->where('name', $name)
                 ->max('revision');
 
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'documents.templates.view');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, is_numeric($maxRev) ? 'documents.templates.update' : 'documents.templates.create');
+            if ($data['brand_id'] !== null) {
+                $actor = $this->access->lockGlobalPermission($organization, $actor, 'documents.brands.view');
+            }
             $revision = (is_numeric($maxRev) ? (int) $maxRev : 0) + 1;
 
             $template = Template::create([

@@ -41,7 +41,8 @@ final class DocumentsController
 
     public function storeBrand(Request $request, Organization $organization, CreateBrandProfile $action): RedirectResponse
     {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'documents.manage'), 403);
+        $operations = ['documents.brands.view', 'documents.brands.create'];
+        $actor = $this->authority->authorize($request, $organization, $operations);
 
         $request->validate([
             'name' => ['required', 'string', 'max:140'],
@@ -50,16 +51,14 @@ final class DocumentsController
             'font_family' => ['nullable', 'string', 'max:64'],
         ]);
 
-        /** @var Membership $actor */
-        $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, [
+        $this->authority->run($organization, $actor, $operations, fn (Membership $actor) => $action->handle($organization, $actor, [
             'name' => $request->string('name')->toString(),
             'logo_id' => null,
             'letterhead_id' => null,
             'footer' => $request->string('footer')->toString(),
             'colors' => ['primary' => $request->filled('primary_color') ? $request->string('primary_color')->toString() : '#1e293b'],
             'typography' => ['body' => $request->filled('font_family') ? $request->string('font_family')->toString() : 'Inter'],
-        ]);
+        ]));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Brand profile created.']);
 
@@ -68,7 +67,8 @@ final class DocumentsController
 
     public function storeTemplate(Request $request, Organization $organization, CreateTemplate $action): RedirectResponse
     {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'documents.manage'), 403);
+        $operations = ['documents.templates.view', 'documents.brands.view'];
+        $actor = $this->authority->authorize($request, $organization, $operations);
 
         $request->validate([
             'brand_id' => ['required', 'integer', 'min:1'],
@@ -77,15 +77,13 @@ final class DocumentsController
             'body_text' => ['nullable', 'string', 'max:20000'],
         ]);
 
-        /** @var Membership $actor */
-        $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, [
+        $this->authority->run($organization, $actor, $operations, fn (Membership $actor) => $action->handle($organization, $actor, [
             'brand_id' => $request->integer('brand_id'),
             'kind' => $request->string('kind')->toString(),
             'name' => $request->string('name')->toString(),
             'layout' => ['page' => 'A4'],
             'body' => ['text' => $request->filled('body_text') ? $request->string('body_text')->toString() : ''],
-        ]);
+        ]));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Template revision saved.']);
 
@@ -262,7 +260,8 @@ final class DocumentsController
 
     public function saveLetterhead(Request $request, Organization $organization, SaveLetterhead $action, ?BrandProfile $brand = null): RedirectResponse
     {
-        $actor = $this->authorizeStudio($request, $organization);
+        $operations = ['documents.brands.view', $brand === null ? 'documents.brands.create' : 'documents.brands.update'];
+        $actor = $this->authority->authorize($request, $organization, $operations);
         if ($brand !== null) {
             abort_unless($brand->organization_id === $organization->id, 404);
         }
@@ -285,7 +284,7 @@ final class DocumentsController
         /** @var list<string> $uses */
         $uses = array_values(array_map(static fn (mixed $u): string => (string) $u, is_array($data['uses'] ?? null) ? $data['uses'] : []));
 
-        $saved = $action->handle($organization, $actor, $brand, [
+        $saved = $this->authority->run($organization, $actor, $operations, fn (Membership $actor) => $action->handle($organization, $actor, $brand, [
             'name' => (string) $data['name'],
             'organisation' => (string) $data['organisation'],
             'address' => (string) ($data['address'] ?? ''),
@@ -297,7 +296,7 @@ final class DocumentsController
             'layout' => (string) $data['layout'],
             'logoItem' => (int) ($data['logoMedia']['id'] ?? 0), 'logo' => (string) ($data['logo'] ?? ''),
             'uses' => $uses,
-        ]);
+        ]));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Team letterhead saved')]);
         Inertia::flash('savedBrandId', 'b'.$saved->id);
@@ -307,7 +306,8 @@ final class DocumentsController
 
     public function saveStudioTemplate(Request $request, Organization $organization, CreateTemplate $action): RedirectResponse
     {
-        $actor = $this->authorizeStudio($request, $organization);
+        $operations = ['documents.templates.view'];
+        $actor = $this->authority->authorize($request, $organization, $operations);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:140'],
@@ -322,7 +322,10 @@ final class DocumentsController
         $brandId = preg_match('/^b(\d+)$/', $rawBrand, $match) === 1 ? (int) $match[1] : null;
         $layout = $brandId !== null ? ['page' => 'A4'] : ['page' => 'A4', 'brand' => $rawBrand];
 
-        $saved = $action->handle($organization, $actor, [
+        if ($brandId !== null) {
+            $operations[] = 'documents.brands.view';
+        }
+        $saved = $this->authority->run($organization, $actor, $operations, fn (Membership $actor) => $action->handle($organization, $actor, [
             'brand_id' => $brandId,
             'kind' => (string) $data['kind'],
             'name' => (string) $data['name'],
@@ -332,7 +335,7 @@ final class DocumentsController
                 'text' => (string) $data['body'],
                 'closing' => (string) ($data['closing'] ?? ''),
             ],
-        ]);
+        ]));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Team template saved')]);
         Inertia::flash('savedTemplateId', 't'.$saved->id);
@@ -417,23 +420,6 @@ final class DocumentsController
         if ($document->status === 'final') {
             $this->access->lockGlobalPermission($organization, $actor, 'documents.entries.finalize');
         }
-    }
-
-    private function authorizeStudio(Request $request, Organization $organization): Membership
-    {
-        $user = $request->user();
-        abort_unless(
-            $user !== null && (
-                $this->access->hasPermission($user, $organization, 'documents.manage')
-                || $this->access->hasPermission($user, $organization, 'access.manage')
-            ),
-            403,
-        );
-
-        /** @var Membership $actor */
-        $actor = $request->attributes->get('active_membership');
-
-        return $actor;
     }
 
     private function seesAll(Request $request, Organization $organization): bool

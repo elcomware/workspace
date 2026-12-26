@@ -67,7 +67,7 @@ it('requires explicit document read authority and scopes records and counts to t
         ->has('brands', 0)->has('templates', 0)
         ->where('canViewBrands', false)->where('canViewTemplates', false)
         ->has('mergeGroups', 0)
-        ->where('canManage', false));
+        ->where('brandOperations.create', false)->where('brandOperations.update', false)->where('templateOperations.create', false)->where('templateOperations.update', false));
     $grant('documents.brands.view');
     get($base)->assertOk()->assertInertia(fn ($page) => $page->has('brands', 1)->has('templates', 0)->where('canViewBrands', true)->where('canViewTemplates', false));
     $grant('documents.templates.view');
