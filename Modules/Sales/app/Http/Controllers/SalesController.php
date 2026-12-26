@@ -24,12 +24,12 @@ use Modules\Sales\Models\FollowUp;
 use Modules\Sales\Models\Opportunity;
 use Modules\Sales\Models\PipelineStage;
 use Modules\Sales\Models\Proposal;
-use Modules\Sales\Services\PipelineAuthority;
 use Modules\Sales\Services\SalesDashboardData;
+use Modules\Sales\Services\SalesResourceAuthority;
 
 final class SalesController
 {
-    public function __construct(private readonly AccessControl $access, private readonly RequestPermissionSnapshot $permissions, private readonly PipelineAuthority $pipelineAuthority) {}
+    public function __construct(private readonly AccessControl $access, private readonly RequestPermissionSnapshot $permissions, private readonly SalesResourceAuthority $salesAuthority) {}
 
     public function index(Request $request, Organization $organization, SalesDashboardData $data): Response
     {
@@ -47,7 +47,7 @@ final class SalesController
             abort_unless($this->access->allowsPermissionCodes($codes, 'sales.pipeline.view'), 403);
         }
         if ($view === 'proposals' && preg_match('/^[eo][0-9]+$/D', $request->string('open')->toString()) === 1) {
-            abort_unless($this->access->allowsPermissionCodes($codes, 'sales.pipeline.view'), 403);
+            abort_unless($this->access->allowsPermissionCodes($codes, 'sales.pipeline.view') && $this->access->allowsPermissionCodes($codes, 'sales.proposals.create'), 403);
         }
 
         return Inertia::render('sales/index', $data->forOrganization($organization, $membership, $codes));
@@ -120,7 +120,7 @@ final class SalesController
 
     public function storeEnquiry(Request $request, Organization $organization, CaptureEnquiry $action): RedirectResponse
     {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.create']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.create']);
 
         $request->validate([
             'site_id' => ['nullable', 'integer', 'min:1'],
@@ -172,7 +172,7 @@ final class SalesController
         Enquiry $enquiry,
         ConvertEnquiryToOpportunity $action,
     ): RedirectResponse {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.move']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.move']);
         abort_unless($enquiry->organization_id === $organization->id, 404);
 
         $request->validate([
@@ -195,12 +195,12 @@ final class SalesController
         } elseif ($request->filled('account_name')) {
             $operations = [...$operations, 'sales.accounts.view', 'sales.accounts.create'];
         }
-        $this->pipelineAuthority->authorize($request, $organization, $operations);
+        $this->salesAuthority->authorize($request, $organization, $operations);
         if ($request->filled('stage_id')) {
             $stage = PipelineStage::where('organization_id', $organization->id)->findOrFail($request->integer('stage_id'));
             abort_unless(in_array(strtolower($stage->name), ['new', 'discovery', 'proposal'], true), 422);
         }
-        $this->pipelineAuthority->run($organization, $actor, $operations, fn (Membership $actor) => $action->handle($organization, $actor, $enquiry, [
+        $this->salesAuthority->run($organization, $actor, $operations, fn (Membership $actor) => $action->handle($organization, $actor, $enquiry, [
             'account_id' => $request->filled('account_id') ? $request->integer('account_id') : null,
             'account_name' => $request->filled('account_name') ? $request->string('account_name')->toString() : null,
             'stage_id' => $request->filled('stage_id') ? $request->integer('stage_id') : null,
@@ -223,7 +223,7 @@ final class SalesController
         Opportunity $opportunity,
         MoveOpportunityStage $action,
     ): RedirectResponse {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.move']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.move']);
         abort_unless($opportunity->organization_id === $organization->id, 404);
 
         $request->validate([
@@ -232,7 +232,7 @@ final class SalesController
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $this->pipelineAuthority->run($organization, $actor, ['sales.pipeline.move'], function (Membership $actor) use ($organization, $opportunity, $request, $action): void {
+        $this->salesAuthority->run($organization, $actor, ['sales.pipeline.move'], function (Membership $actor) use ($organization, $opportunity, $request, $action): void {
             $stage = PipelineStage::where('organization_id', $organization->id)->findOrFail($request->integer('stage_id'));
             $record = Opportunity::where('organization_id', $organization->id)->whereKey($opportunity->id)->lockForUpdate()->firstOrFail();
             abort_unless(in_array(strtolower($stage->name), ['new', 'discovery', 'proposal'], true), 422);
@@ -251,7 +251,7 @@ final class SalesController
         Opportunity $opportunity,
         CreateFollowUp $action,
     ): RedirectResponse {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.follow_up']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.follow_up']);
         abort_unless($opportunity->organization_id === $organization->id, 404);
 
         $request->validate([
@@ -262,7 +262,7 @@ final class SalesController
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $this->pipelineAuthority->run($organization, $actor, ['sales.pipeline.follow_up'], fn (Membership $actor) => $action->handle($organization, $actor, $opportunity, [
+        $this->salesAuthority->run($organization, $actor, ['sales.pipeline.follow_up'], fn (Membership $actor) => $action->handle($organization, $actor, $opportunity, [
             'assigned_to' => $request->integer('assigned_to'),
             'due_at' => $request->string('due_at')->toString(),
             'subject' => $request->string('subject')->toString(),
@@ -279,7 +279,7 @@ final class SalesController
         FollowUp $followUp,
         CompleteFollowUp $action,
     ): RedirectResponse {
-        $this->pipelineAuthority->authorize($request, $organization, ['sales.pipeline.follow_up']);
+        $this->salesAuthority->authorize($request, $organization, ['sales.pipeline.follow_up']);
         abort_unless($followUp->organization_id === $organization->id, 404);
 
         $request->validate([
@@ -288,7 +288,7 @@ final class SalesController
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $this->pipelineAuthority->run($organization, $actor, ['sales.pipeline.follow_up'], fn (Membership $actor) => $action->handle(
+        $this->salesAuthority->run($organization, $actor, ['sales.pipeline.follow_up'], fn (Membership $actor) => $action->handle(
             $organization,
             $actor,
             $followUp,
@@ -306,13 +306,13 @@ final class SalesController
         Opportunity $opportunity,
         CreateProposal $action,
     ): RedirectResponse {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'sales.manage'), 403);
+        $this->salesAuthority->authorize($request, $organization, [], 'sales.proposals.view');
         abort_unless($opportunity->organization_id === $organization->id, 404);
 
         $request->validate([
             'reference' => ['nullable', 'string', 'max:48'],
             'currency' => ['required', 'string', 'size:3'],
-            'status' => ['required', 'string', 'in:draft,sent,rejected,expired'],
+            'status' => ['required', 'string', 'in:draft,sent'],
             'expires_on' => ['required', 'date'],
             'terms' => ['required', 'string', 'max:10000'],
             'lines' => ['required', 'array', 'min:1', 'max:100'],
@@ -343,14 +343,19 @@ final class SalesController
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, $opportunity, [
+        $operations = $request->filled('reference') ? ['sales.proposals.update'] : ['sales.proposals.create', 'sales.pipeline.view'];
+        if ($request->string('status')->toString() === 'sent') {
+            $operations[] = 'sales.proposals.share';
+        }
+        $this->salesAuthority->authorize($request, $organization, $operations, 'sales.proposals.view');
+        $this->salesAuthority->run($organization, $actor, $operations, fn (Membership $actor) => $action->handle($organization, $actor, $opportunity, [
             'reference' => $request->string('reference')->toString(),
             'currency' => $request->string('currency')->toString(),
             'status' => $request->string('status')->toString(),
             'expires_on' => $request->string('expires_on')->toString(),
             'terms' => $request->string('terms')->toString(),
             'lines' => $lines,
-        ], requireExistingReference: true);
+        ], requireExistingReference: true), 'sales.proposals.view');
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Proposal saved.']);
 
@@ -363,7 +368,7 @@ final class SalesController
         Proposal $proposal,
         AcceptProposalAndSignContract $action,
     ): RedirectResponse {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'sales.manage'), 403);
+        $this->salesAuthority->authorize($request, $organization, ['sales.proposals.accept'], 'sales.proposals.view');
         abort_unless($proposal->organization_id === $organization->id, 404);
 
         $request->validate([
@@ -376,13 +381,15 @@ final class SalesController
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, $proposal, [
-            'entry_stage' => $request->filled('entry_stage') ? $request->string('entry_stage')->toString() : null,
-            'contract_reference' => null,
-            'starts' => $request->string('starts')->toString(),
-            'ends' => $request->filled('ends') ? $request->string('ends')->toString() : null,
-            'agreement_id' => $request->filled('agreement_id') ? $request->integer('agreement_id') : null,
-        ]);
+        $this->salesAuthority->run($organization, $actor, ['sales.proposals.accept'], function (Membership $actor) use ($organization, $proposal, $request, $action): void {
+            $action->handle($organization, $actor, $proposal, [
+                'entry_stage' => $request->filled('entry_stage') ? $request->string('entry_stage')->toString() : null,
+                'contract_reference' => null,
+                'starts' => $request->string('starts')->toString(),
+                'ends' => $request->filled('ends') ? $request->string('ends')->toString() : null,
+                'agreement_id' => $request->filled('agreement_id') ? $request->integer('agreement_id') : null,
+            ]);
+        }, 'sales.proposals.view');
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Proposal accepted and contract signed.']);
 

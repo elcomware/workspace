@@ -1059,7 +1059,7 @@ function PipelineTable({
                         label: t('View details'),
                         run: () => c.go(c.view, l.id),
                     },
-                    ...(c.canManage
+                    ...(c.salesAccess.pipelineDraft
                         ? [
                               {
                                   icon: actionIcons.draft,
@@ -1086,7 +1086,7 @@ function PipelineTable({
                               },
                           ]
                         : []),
-                    ...((c.canManage && isOpen(l)) || q
+                    ...((c.salesAccess.proposalsCreate && isOpen(l)) || q
                         ? [
                               {
                                   icon: q

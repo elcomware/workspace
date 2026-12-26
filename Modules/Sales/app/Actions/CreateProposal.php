@@ -2,6 +2,7 @@
 
 namespace Modules\Sales\Actions;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Catalogue\CatalogueOffer;
 use App\Contracts\Catalogue\OfferCatalogue;
@@ -20,6 +21,7 @@ final class CreateProposal
 {
     public function __construct(
         private readonly AuditTrail $audit,
+        private readonly AccessControl $access,
         private readonly OfferCatalogue $catalogue,
         private readonly ReferenceNumbers $numbers,
     ) {}
@@ -61,6 +63,12 @@ final class CreateProposal
         $expiresOn = Carbon::parse($data['expires_on'])->toDateString();
 
         return DB::transaction(function () use ($organization, $actor, $opportunity, $data, $currency, $status, $expiresOn, $requireExistingReference): Proposal {
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.proposals.view');
+            $operation = $requireExistingReference && trim((string) ($data['reference'] ?? '')) !== '' ? 'sales.proposals.update' : 'sales.proposals.create';
+            $actor = $this->access->lockGlobalPermission($organization, $actor, $operation);
+            if ($status === 'sent') {
+                $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.proposals.share');
+            }
             // Revision numbers are organization + reference scoped, even across opportunities.
             // Lock the stable parent before numbering or reading MAX; there may be no proposal yet.
             $parent = Organization::query()->whereKey($organization->id);

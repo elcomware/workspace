@@ -272,7 +272,7 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                                   label: t('View details'),
                                   run: () => openLead(r.id),
                               },
-                              ...(c.canManage
+                              ...(c.salesAccess.pipelineDraft
                                   ? [
                                         {
                                             icon: actionIcons.draft,
@@ -299,7 +299,9 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                                         },
                                     ]
                                   : []),
-                              ...((c.canManage && isOpen(r)) || q
+                              ...((c.salesAccess.proposalsCreate &&
+                                  isOpen(r)) ||
+                              q
                                   ? [
                                         {
                                             icon: q
