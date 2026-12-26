@@ -23,18 +23,18 @@ final class MergeRecords
     ) {}
 
     /** @return list<array{name: string, rows: list<array{key: string, label: string, email: string, fields: array<string, string>}>}> */
-    public function groups(int $organizationId): array
+    public function groups(int $organizationId, bool $canClients, bool $canProposals, bool $canProjects, bool $canEmployees): array
     {
         $clients = [];
         $byAccount = [];
-        foreach ($this->sales->clients($organizationId) as $client) {
+        foreach ($canClients ? $this->sales->clients($organizationId) : [] as $client) {
             $row = $this->client($client);
             $clients[] = $row;
             $byAccount[$client->accountId] = $row;
         }
 
         $proposals = [];
-        foreach ($this->sales->proposals($organizationId) as $proposal) {
+        foreach ($canProposals ? $this->sales->proposals($organizationId) : [] as $proposal) {
             $client = $byAccount[$proposal->accountId] ?? null;
             $items = [];
             foreach ($proposal->items as $item) {
@@ -57,7 +57,7 @@ final class MergeRecords
         }
 
         $projects = [];
-        foreach ($this->delivery->projects($organizationId) as $project) {
+        foreach ($canProjects ? $this->delivery->projects($organizationId) : [] as $project) {
             $client = $byAccount[$project->accountId] ?? null;
             $projects[] = [
                 'key' => 'project:'.$project->id,
@@ -78,7 +78,7 @@ final class MergeRecords
         }
 
         $staff = [];
-        foreach ($this->people->forOrganization($organizationId) as $member) {
+        foreach ($canEmployees ? $this->people->forOrganization($organizationId) : [] as $member) {
             $staff[] = [
                 'key' => 'employee:'.$member->employeeId,
                 'label' => $member->name,
@@ -91,10 +91,10 @@ final class MergeRecords
         }
 
         return [
-            ['name' => 'Client records', 'rows' => $clients],
-            ['name' => 'Proposals', 'rows' => $proposals],
-            ['name' => 'Projects', 'rows' => $projects],
-            ['name' => 'Employees', 'rows' => $staff],
+            ...($canClients ? [['name' => 'Client records', 'rows' => $clients]] : []),
+            ...($canProposals ? [['name' => 'Proposals', 'rows' => $proposals]] : []),
+            ...($canProjects ? [['name' => 'Projects', 'rows' => $projects]] : []),
+            ...($canEmployees ? [['name' => 'Employees', 'rows' => $staff]] : []),
         ];
     }
 

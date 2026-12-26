@@ -42,14 +42,15 @@ final class DocumentsDashboardData
     {
         $permissions = $this->access->effectivePermissionCodes($membership);
         $canManage = in_array('documents.manage', $permissions, true) || in_array('access.manage', $permissions, true);
-        $seesAll = in_array('access.manage', $permissions, true);
+        $can = fn (string $permission): bool => $this->access->allowsPermissionCodes($permissions, $permission);
+        $seesAll = $can('documents.entries.view_all');
         $names = $this->members->displayNames($organization->id);
 
-        $brands = BrandProfile::query()
+        $brands = $can('documents.brands.view') ? BrandProfile::query()
             ->where('organization_id', $organization->id)
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
-            ->get();
+            ->get() : collect();
 
         // Rank IDs only in the database; do not hydrate historical layouts and bodies.
         $ranked = DB::table('templates')
@@ -60,7 +61,7 @@ final class DocumentsDashboardData
             ->select('id')
             ->where('template_rank', 1);
 
-        $templates = Template::query()
+        $templates = $can('documents.templates.view') ? Template::query()
             ->where('organization_id', $organization->id)
             ->whereIn('id', $currentIds)
             ->orderByDesc('revision')
@@ -70,7 +71,7 @@ final class DocumentsDashboardData
             // and the revision/ID order used to break equal update dates.
             ->unique('name')
             ->sortByDesc('updated_at')
-            ->values();
+            ->values() : collect();
 
         // Saved correspondence is private to its author and the organisation's administrators.
         $documents = Document::query()
@@ -159,14 +160,18 @@ final class DocumentsDashboardData
                     ])->values()->all(),
                 ];
             })->values()->all(),
-            'mergeGroups' => $this->merge->groups($organization->id),
+            'mergeGroups' => $this->merge->groups($organization->id, $can('sales.accounts.view') && $can('sales.contacts.view'), $can('sales.proposals.view'), $can('delivery.manage'), $can('people.manage')),
             'stats' => [
                 'brands' => $brands->count(),
                 'templates' => $templates->count(),
                 'documents' => $documents->count(),
-                'versions' => DocumentVersion::query()->where('organization_id', $organization->id)->count(),
+                'versions' => DocumentVersion::query()->where('organization_id', $organization->id)
+                    ->when(! $seesAll, fn ($query) => $query->whereIn('document_id', Document::query()->where('organization_id', $organization->id)->where('owner_id', $membership->id)->select('id')))
+                    ->count(),
             ],
             'canManage' => $canManage,
+            'canViewBrands' => $can('documents.brands.view'),
+            'canViewTemplates' => $can('documents.templates.view'),
         ];
     }
 

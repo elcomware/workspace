@@ -198,6 +198,12 @@ final class BootstrapOrganization
                 if (in_array('access.manage', $permissionCodes, true) || in_array('invitations.manage', $permissionCodes, true)) {
                     $permissionCodes = array_merge($permissionCodes, ['access.staff_invitations.view', 'access.staff_invitations.create', 'access.staff_invitations.revoke']);
                 }
+                if ($code !== 'volunteer') {
+                    $permissionCodes = array_merge($permissionCodes, ['documents.entries.view', 'documents.brands.view', 'documents.templates.view']);
+                }
+                if ($code === 'executive_director') {
+                    $permissionCodes[] = 'documents.entries.view_all';
+                }
                 foreach ($permissionCodes as $permCode) {
                     $attach[$permissions[$permCode]->id] = ['organization_id' => $organization->id];
                 }

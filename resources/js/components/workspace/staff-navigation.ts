@@ -88,6 +88,7 @@ function buildSections(
     canViewSalesPipeline = false,
     canViewSalesContacts = false,
     canViewSalesProposals = false,
+    canViewDocuments = false,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
         org ? `/work/${org}/${module}${view ? `?view=${view}` : ''}` : '/work';
@@ -641,12 +642,16 @@ function buildSections(
             icon: Newspaper,
             tone: 'publishing' as const,
             links: [
-                {
-                    key: 'studio',
-                    label: t('Document studio'),
-                    href: work('documents'),
-                    icon: Captions,
-                },
+                ...(canViewDocuments
+                    ? [
+                          {
+                              key: 'studio',
+                              label: t('Document studio'),
+                              href: work('documents'),
+                              icon: Captions,
+                          },
+                      ]
+                    : []),
                 {
                     key: 'media',
                     label: t('Media library'),
@@ -877,6 +882,7 @@ export function staffNavigation(
         workspace.navigation?.canViewSalesPipeline ?? false,
         workspace.navigation?.canViewSalesContacts ?? false,
         workspace.navigation?.canViewSalesProposals ?? false,
+        workspace.navigation?.canViewDocuments ?? false,
     ).filter((section) => section.links.length > 0);
     if (!org)
         for (const section of sections)

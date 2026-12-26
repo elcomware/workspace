@@ -12,6 +12,9 @@ final class ResourcePermissionCatalog
     /** @var array<string, list<string>> */
     private const array OPERATIONS = [
         'access.roles' => ['view', 'create', 'update'],
+        'documents.entries' => ['view', 'view_all'],
+        'documents.brands' => ['view'],
+        'documents.templates' => ['view'],
         'sales.orders' => ['view', 'create', 'confirm', 'accept', 'cancel', 'export'],
         'sales.contacts' => ['view', 'create', 'update', 'export'],
         'sales.accounts' => ['view', 'create', 'update'],
@@ -38,6 +41,10 @@ final class ResourcePermissionCatalog
     public function definitions(): array
     {
         return [
+            'documents.entries.view' => 'View own documents',
+            'documents.entries.view_all' => 'View all organisation documents',
+            'documents.brands.view' => 'View shared brand profiles',
+            'documents.templates.view' => 'View shared document templates',
             'access.client_purchase_claims.issue' => 'Prepare and replace a verified buyer claim',
             'access.client_purchase_claims.revoke' => 'Revoke a pending buyer claim',
             'access.client_purchase_claims.revoke_binding' => 'Revoke a verified buyer binding',
