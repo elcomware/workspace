@@ -15,7 +15,7 @@ final class PublicEditorialRoute
         if ($section === null || preg_match('~^/?([a-z]+)/([A-Za-z0-9_-]{1,120})/?$~D', $stored, $match) !== 1) {
             return null;
         }
-        if ($match[1] !== $section && ! ($kind === 'article' && $match[1] === 'journal')) {
+        if ($match[1] !== $section && ! ($kind === 'article' && in_array($match[1], ['journal', 'articles'], true))) {
             return null;
         }
         $path = $section.'/'.$match[2];
@@ -25,7 +25,7 @@ final class PublicEditorialRoute
 
     public static function recognizes(string $section, ?string $slug): bool
     {
-        return in_array($section, [...array_values(self::SECTIONS), 'journal'], true)
+        return in_array($section, [...array_values(self::SECTIONS), 'journal', 'articles'], true)
             && is_string($slug) && preg_match('~^[A-Za-z0-9_-]{1,120}$~D', $slug) === 1;
     }
 

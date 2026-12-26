@@ -117,8 +117,21 @@ export function pageMeta(lang: Lang, path: string, t: Translate) {
 export function usePageMeta(lang: Lang, path: string) {
     const { t } = useT();
     const entries = useEntries();
-    const { editorialDetail } = usePage<{ editorialDetail?: PublicEntry }>()
-        .props;
+    const { editorialDetail, editorialState } = usePage<{
+        editorialDetail?: PublicEntry;
+        editorialState?: { story: string };
+    }>().props;
+    if (path === 'about') {
+        if (editorialState?.story === 'unavailable')
+            return {
+                title: t('This page is no longer available.'),
+                description: '',
+            };
+        const story = entries.find((entry) => entry.kind === 'story')
+            ?.published?.[lang];
+        if (story?.title.trim())
+            return { title: story.title, description: story.summary };
+    }
     const authored = editorialDetail?.published?.[lang];
     if (authored?.title.trim())
         return { title: authored.title, description: authored.summary };
