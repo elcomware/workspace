@@ -1,0 +1,42 @@
+<?php
+
+namespace Modules\Access\Queries;
+
+use App\Models\Organization;
+use Modules\Access\Models\AuditEvent;
+
+/** A narrow, read-only projection; never return arbitrary audit metadata. */
+final class AccessHistory
+{
+    /** @return array<string,mixed> */
+    public function read(Organization $organization, string $entity, int $record, int $page): array
+    {
+        $actions = match ($entity) {
+            'role' => ['role.created', 'role.permissions_synced', 'role.canonical_permissions_updated'],
+            'role_assignment' => ['role.assigned', 'role.revoked'],
+            default => throw new \InvalidArgumentException('Unsupported access history.'),
+        };
+        $events = AuditEvent::query()->where('audit_events.organization_id', $organization->id)
+            ->where('entity', $entity)->where('record_id', $record)->whereIn('action', $actions)
+            ->leftJoin('memberships as actor', fn ($join) => $join->on('actor.organization_id', 'audit_events.organization_id')->on('actor.id', 'audit_events.actor_id'))
+            ->leftJoin('users as actor_user', 'actor_user.id', '=', 'actor.user_id')
+            ->orderByDesc('occurred_at')->orderByDesc('audit_events.id')
+            ->simplePaginate(20, ['audit_events.id', 'action', 'occurred_at', 'changes', 'actor_user.name as actor_name'], 'page', $page);
+
+        return [
+            'events' => $events->getCollection()->map(static function (AuditEvent $event): array {
+                $changes = $event->changes ?? [];
+                $reason = $event->action === 'role.canonical_permissions_updated' && is_string($changes['reason'] ?? null) ? $changes['reason'] : null;
+
+                return [
+                    'id' => $event->id, 'action' => $event->action,
+                    'actor' => $event->getAttribute('actor_name'), 'occurredAt' => $event->occurred_at->toIso8601String(),
+                    'reason' => $reason,
+                    'addedCount' => is_array($changes['added'] ?? null) ? count($changes['added']) : null,
+                    'removedCount' => is_array($changes['removed'] ?? null) ? count($changes['removed']) : null,
+                ];
+            })->all(),
+            'page' => $events->currentPage(), 'hasMore' => $events->hasMorePages(),
+        ];
+    }
+}

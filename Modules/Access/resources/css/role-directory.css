@@ -391,3 +391,64 @@
         flex-basis: 100%;
     }
 }
+
+.access-event-history {
+    padding: 10px;
+    min-inline-size: 0;
+}
+.access-event-history ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+.access-event-history li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 0;
+    border-block-end: 1px solid var(--rule);
+    box-shadow: var(--cut-bottom);
+}
+.access-event-history li:last-child {
+    border-block-end: 0;
+    box-shadow: none;
+}
+.access-event-history li svg {
+    color: var(--quiet);
+    flex: none;
+}
+.access-event-history li div {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+.access-event-history strong,
+.access-event-history small {
+    display: block;
+}
+.access-event-history small {
+    color: var(--quiet);
+    margin-block-start: 3px;
+}
+.access-event-history p {
+    margin-block-start: 5px;
+}
+.access-event-pagination {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+    margin-block-start: 8px;
+}
+
+.access-role-inspector {
+    container: access-role-inspector / inline-size;
+}
+@container access-role-inspector (max-width: 320px) {
+    html .ws-root .ws-main .access-role-inspector-tabs > .ew-tab[role='tab'] {
+        padding-inline: var(--r-sm);
+        gap: 0.25rem;
+    }
+    .access-role-inspector-tabs .ew-tab > svg {
+        display: none;
+    }
+}
