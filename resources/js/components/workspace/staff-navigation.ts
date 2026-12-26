@@ -78,6 +78,7 @@ function buildSections(
     canViewIndividualGrants: boolean,
     canViewRoles: boolean,
     canViewRoleAssignments: boolean,
+    canViewStaffAccounts: boolean,
     canManageTeamAccess: boolean,
     url: string,
 ): NavSection[] {
@@ -665,13 +666,26 @@ function buildSections(
                   },
               ]
             : []),
-        ...(canViewIndividualGrants || canViewRoles || canViewRoleAssignments
+        ...(canViewIndividualGrants ||
+        canViewRoles ||
+        canViewRoleAssignments ||
+        canViewStaffAccounts
             ? [
                   {
                       name: t('Access'),
                       icon: ShieldCheck,
                       tone: 'clients' as const,
                       links: [
+                          ...(canViewStaffAccounts
+                              ? [
+                                    {
+                                        key: 'access-staff-accounts',
+                                        label: t('Team accounts'),
+                                        href: work('access/staff-accounts'),
+                                        icon: UsersRound,
+                                    },
+                                ]
+                              : []),
                           ...(canViewRoles
                               ? [
                                     {
@@ -796,6 +810,7 @@ export function staffNavigation(
         workspace.navigation?.canViewIndividualGrants ?? false,
         workspace.navigation?.canViewRoles ?? false,
         workspace.navigation?.canViewRoleAssignments ?? false,
+        workspace.navigation?.canViewStaffAccounts ?? false,
         workspace.navigation?.canManageTeamAccess ?? false,
         url,
     ).filter((section) => section.links.length > 0);

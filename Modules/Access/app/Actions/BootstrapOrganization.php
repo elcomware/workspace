@@ -186,7 +186,10 @@ final class BootstrapOrganization
                 $attach = [];
                 $permissionCodes = $definition['permissions'];
                 if (in_array('access.manage', $permissionCodes, true) || in_array('roles.manage', $permissionCodes, true)) {
-                    $permissionCodes = array_merge($permissionCodes, (new ResourcePermissionCatalog)->concreteRequirements());
+                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => ! str_starts_with($permission, 'access.staff_accounts.')));
+                }
+                if (in_array('access.manage', $permissionCodes, true) || in_array('members.manage', $permissionCodes, true)) {
+                    $permissionCodes[] = 'access.staff_accounts.view';
                 }
                 foreach ($permissionCodes as $permCode) {
                     $attach[$permissions[$permCode]->id] = ['organization_id' => $organization->id];

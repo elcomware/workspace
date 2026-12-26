@@ -452,3 +452,70 @@
         display: none;
     }
 }
+
+.access-staff-main {
+    min-inline-size: 0;
+    display: grid;
+    gap: 0.65rem;
+}
+.access-staff-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+.access-staff-stat {
+    display: grid;
+    gap: 0.25rem;
+    min-inline-size: 0;
+    padding: 0.65rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    box-shadow: var(--cut-frame);
+    text-align: start;
+}
+.access-staff-stat[aria-pressed='true'] {
+    background: var(--chip);
+    box-shadow: var(--cut-well);
+}
+.access-staff-stat span {
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+    overflow-wrap: anywhere;
+}
+.access-staff-stat strong {
+    color: var(--ink);
+    font-size: var(--fs-lg);
+    font-variant-numeric: tabular-nums;
+}
+.access-staff-desk .access-role-item > span:nth-child(2) {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+.access-staff-desk .access-role-members a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.access-staff-stat[data-state='active'] {
+    --staff-state: var(--success);
+}
+.access-staff-stat[data-state='invited'] {
+    --staff-state: var(--warning);
+}
+.access-staff-stat[data-state='suspended'] {
+    --staff-state: var(--danger);
+}
+.access-staff-stat span {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--staff-state);
+}
+.access-staff-stat svg {
+    flex: none;
+}
+.access-staff-stat[aria-pressed='true'] {
+    background: color-mix(in srgb, var(--staff-state) 12%, var(--surface));
+}
