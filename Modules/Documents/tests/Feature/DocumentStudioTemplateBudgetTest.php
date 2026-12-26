@@ -83,6 +83,6 @@ it('hydrates only current template candidates and preserves Studio ordering and 
     // Team templates remain readable; unrelated workspaces do not.
     actingAs($member);
     get('/work/studio-budget/documents')->assertOk()->assertInertia(fn ($page) => $page
-        ->where('canManage', false)->has('templates', 4)->where('templates.0.id', 't'.$handbook));
+        ->where('brandOperations.create', false)->where('brandOperations.update', false)->where('templateOperations.create', false)->where('templateOperations.update', false)->has('templates', 4)->where('templates.0.id', 't'.$handbook));
     get('/work/foreign-budget/documents')->assertNotFound();
 });

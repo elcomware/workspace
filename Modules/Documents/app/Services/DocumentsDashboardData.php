@@ -41,7 +41,6 @@ final class DocumentsDashboardData
     public function forOrganization(Organization $organization, Membership $membership): array
     {
         $permissions = $this->access->effectivePermissionCodes($membership);
-        $canManage = in_array('documents.manage', $permissions, true) || in_array('access.manage', $permissions, true);
         $can = fn (string $permission): bool => $this->access->allowsPermissionCodes($permissions, $permission);
         $seesAll = $can('documents.entries.view_all');
         $names = $this->members->displayNames($organization->id);
@@ -169,7 +168,14 @@ final class DocumentsDashboardData
                     ->when(! $seesAll, fn ($query) => $query->whereIn('document_id', Document::query()->where('organization_id', $organization->id)->where('owner_id', $membership->id)->select('id')))
                     ->count(),
             ],
-            'canManage' => $canManage,
+            'brandOperations' => [
+                'create' => $can('documents.brands.create'),
+                'update' => $can('documents.brands.update'),
+            ],
+            'templateOperations' => [
+                'create' => $can('documents.templates.create'),
+                'update' => $can('documents.templates.update'),
+            ],
             'entryOperations' => [
                 'create' => $can('documents.entries.create'),
                 'update' => $can('documents.entries.update'),

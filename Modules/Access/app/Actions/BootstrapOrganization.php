@@ -37,7 +37,6 @@ final class BootstrapOrganization
         'delivery.manage' => 'Manage projects, baselines, forecasts, boards, tasks, risks, change requests and deliverables',
         'portal.manage' => 'Grant and revoke client portal access to projects',
         'support.manage' => 'Manage project threads, messages and client support tickets',
-        'documents.manage' => 'Manage brand profiles, templates, documents and document versions',
         'communications.manage' => 'Queue outgoing mail dispatches and manage member notifications',
         'people.manage' => 'Manage positions, recruitment, employees, contracts, onboarding and leave',
         'payroll.manage' => 'Manage pay components, rules, employee benefits, pay runs and payslips',
@@ -72,7 +71,6 @@ final class BootstrapOrganization
                 'learning.manage',
                 'portal.manage',
                 'support.manage',
-                'documents.manage',
                 'communications.manage',
                 'people.manage',
                 'payroll.manage',
@@ -87,7 +85,7 @@ final class BootstrapOrganization
         ],
         'operations_officer' => [
             'title' => 'Operations Officer',
-            'permissions' => ['units.manage', 'teams.manage', 'approvals.request', 'approvals.decide', 'audit.view', 'catalogue.manage', 'delivery.manage', 'portal.manage', 'support.manage', 'documents.manage', 'communications.manage', 'strategy.manage', 'operations.manage', 'integrations.manage', 'reporting.manage'],
+            'permissions' => ['units.manage', 'teams.manage', 'approvals.request', 'approvals.decide', 'audit.view', 'catalogue.manage', 'delivery.manage', 'portal.manage', 'support.manage', 'communications.manage', 'strategy.manage', 'operations.manage', 'integrations.manage', 'reporting.manage'],
         ],
         'people_officer' => [
             'title' => 'People Officer',
@@ -99,7 +97,7 @@ final class BootstrapOrganization
         ],
         'cms_editor' => [
             'title' => 'CMS Editor',
-            'permissions' => ['approvals.request', 'publishing.manage', 'marketing.manage', 'documents.manage', 'communications.manage'],
+            'permissions' => ['approvals.request', 'publishing.manage', 'marketing.manage', 'communications.manage'],
         ],
         'member' => [
             'title' => 'Member',
@@ -201,8 +199,8 @@ final class BootstrapOrganization
                 if ($code !== 'volunteer') {
                     $permissionCodes = array_merge($permissionCodes, ['documents.entries.view', 'documents.brands.view', 'documents.templates.view']);
                 }
-                if (in_array('documents.manage', $permissionCodes, true)) {
-                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => str_starts_with($permission, 'documents.entries.') && $permission !== 'documents.entries.view_all'));
+                if (in_array($code, ['executive_director', 'operations_officer', 'cms_editor'], true)) {
+                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => str_starts_with($permission, 'documents.') && $permission !== 'documents.entries.view_all'));
                 }
                 if ($code === 'executive_director') {
                     $permissionCodes[] = 'documents.entries.view_all';
