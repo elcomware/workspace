@@ -198,3 +198,18 @@ await test('staff account navigation is separately gated from roles, assignments
     assert.ok(!keys(model).includes('access-role-assignments'));
     assert.ok(!keys(model).includes('access-individual-grants'));
 });
+
+await test('staff invitation navigation is separate from account and role permissions', () => {
+    const keys = (model) =>
+        model.sections.flatMap((section) =>
+            section.links.map((link) => link.key),
+        );
+    assert.ok(!keys(make(context)).includes('access-staff-invitations'));
+    const model = make({
+        ...context,
+        navigation: { ...context.navigation, canViewStaffInvitations: true },
+    });
+    assert.ok(keys(model).includes('access-staff-invitations'));
+    assert.ok(!keys(model).includes('access-staff-accounts'));
+    assert.ok(!keys(model).includes('access-roles'));
+});

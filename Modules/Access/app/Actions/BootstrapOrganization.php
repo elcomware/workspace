@@ -186,10 +186,13 @@ final class BootstrapOrganization
                 $attach = [];
                 $permissionCodes = $definition['permissions'];
                 if (in_array('access.manage', $permissionCodes, true) || in_array('roles.manage', $permissionCodes, true)) {
-                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => ! str_starts_with($permission, 'access.staff_accounts.')));
+                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => ! str_starts_with($permission, 'access.staff_accounts.') && ! str_starts_with($permission, 'access.staff_invitations.')));
                 }
                 if (in_array('access.manage', $permissionCodes, true) || in_array('members.manage', $permissionCodes, true)) {
                     $permissionCodes = array_merge($permissionCodes, ['access.staff_accounts.view', 'access.staff_accounts.suspend', 'access.staff_accounts.reactivate']);
+                }
+                if (in_array('access.manage', $permissionCodes, true) || in_array('invitations.manage', $permissionCodes, true)) {
+                    $permissionCodes = array_merge($permissionCodes, ['access.staff_invitations.view', 'access.staff_invitations.revoke']);
                 }
                 foreach ($permissionCodes as $permCode) {
                     $attach[$permissions[$permCode]->id] = ['organization_id' => $organization->id];

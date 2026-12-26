@@ -18,11 +18,15 @@ use Illuminate\Support\Carbon;
  * @property string $token_hash
  * @property Carbon $expires_at
  * @property Carbon|null $accepted_at
+ * @property Carbon|null $scheduled_expires_at
+ * @property Carbon|null $revoked_at
+ * @property int|null $revoked_by
+ * @property string|null $revocation_reason
  * @property int $invited_by
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['organization_id', 'email', 'role_id', 'token_hash', 'expires_at', 'accepted_at', 'invited_by'])]
+#[Fillable(['organization_id', 'email', 'role_id', 'token_hash', 'expires_at', 'accepted_at', 'invited_by', 'revoked_at', 'scheduled_expires_at', 'revoked_by', 'revocation_reason'])]
 #[Hidden(['token_hash'])]
 class Invitation extends Model
 {
@@ -34,6 +38,8 @@ class Invitation extends Model
         return [
             'expires_at' => 'datetime',
             'accepted_at' => 'datetime',
+            'revoked_at' => 'datetime',
+            'scheduled_expires_at' => 'datetime',
         ];
     }
 

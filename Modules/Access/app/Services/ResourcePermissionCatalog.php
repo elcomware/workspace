@@ -15,6 +15,7 @@ final class ResourcePermissionCatalog
         'access.role_assignments' => ['view', 'create', 'revoke'],
         'access.individual_grants' => ['view', 'create', 'revoke'],
         'access.staff_accounts' => ['view', 'suspend', 'reactivate'],
+        'access.staff_invitations' => ['view', 'revoke'],
     ];
 
     /** @var list<string> */
@@ -24,6 +25,10 @@ final class ResourcePermissionCatalog
     public function definitions(): array
     {
         return [
+            'access.staff_invitations.view' => 'View staff invitations',
+            'access.staff_invitations.revoke' => 'Revoke pending staff invitations',
+            'access.staff_invitations.manage' => 'View staff invitations',
+            'access.staff_invitations.*' => 'All registered staff invitation operations',
             'access.staff_accounts.view' => 'View staff accounts',
             'access.staff_accounts.suspend' => 'Suspend staff organisation memberships',
             'access.staff_accounts.reactivate' => 'Reactivate suspended staff memberships',
