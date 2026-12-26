@@ -14,6 +14,7 @@ use Modules\Access\Models\Permission;
 use Modules\Access\Models\Role;
 use Modules\Access\Models\RoleAssignment;
 use Modules\Access\Services\AuditLogger;
+use Modules\Access\Services\ResourcePermissionCatalog;
 
 final class BootstrapOrganization
 {
@@ -165,7 +166,7 @@ final class BootstrapOrganization
 
             /** @var array<string, Permission> $permissions */
             $permissions = [];
-            foreach (self::PERMISSIONS as $code => $description) {
+            foreach (self::PERMISSIONS + (new ResourcePermissionCatalog)->definitions() as $code => $description) {
                 $permissions[$code] = Permission::create([
                     'organization_id' => $organization->id,
                     'code' => $code,
@@ -183,7 +184,11 @@ final class BootstrapOrganization
                 ]);
 
                 $attach = [];
-                foreach ($definition['permissions'] as $permCode) {
+                $permissionCodes = $definition['permissions'];
+                if (in_array('access.manage', $permissionCodes, true) || in_array('roles.manage', $permissionCodes, true)) {
+                    $permissionCodes = array_merge($permissionCodes, (new ResourcePermissionCatalog)->concreteRequirements());
+                }
+                foreach ($permissionCodes as $permCode) {
                     $attach[$permissions[$permCode]->id] = ['organization_id' => $organization->id];
                 }
                 if ($attach !== []) {

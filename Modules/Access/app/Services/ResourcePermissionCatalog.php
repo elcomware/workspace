@@ -1,0 +1,89 @@
+<?php
+
+namespace Modules\Access\Services;
+
+/**
+ * Canonical permissions for migrated resources. A resource is registered with
+ * its real operations, not an assumed CRUD shape. This catalog describes grant
+ * candidates only: tenant, assignment scope and domain policies still apply.
+ */
+final class ResourcePermissionCatalog
+{
+    /** @var array<string, list<string>> */
+    private const array OPERATIONS = [
+        'access.roles' => ['view', 'create', 'update'],
+        'access.role_assignments' => ['view', 'create', 'revoke'],
+    ];
+
+    /** @var list<string> */
+    private const array MANAGED_OPERATIONS = ['view', 'create', 'update', 'delete'];
+
+    /** @return array<string, string> */
+    public function definitions(): array
+    {
+        return [
+            'access.roles.view' => 'View staff role definitions',
+            'access.roles.create' => 'Create staff role definitions',
+            'access.roles.update' => 'Update staff role permissions',
+            'access.roles.manage' => 'View, create and update staff role definitions',
+            'access.roles.*' => 'All registered staff role operations',
+            'access.role_assignments.view' => 'View staff role assignments',
+            'access.role_assignments.create' => 'Assign staff roles within the permitted scope',
+            'access.role_assignments.revoke' => 'End staff role assignments',
+            'access.role_assignments.manage' => 'View and create staff role assignments',
+            'access.role_assignments.*' => 'All registered staff role assignment operations',
+        ];
+    }
+
+    /** @return list<string> */
+    public function concreteRequirements(): array
+    {
+        $requirements = [];
+        foreach (self::OPERATIONS as $resource => $operations) {
+            foreach ($operations as $operation) {
+                $requirements[] = $resource.'.'.$operation;
+            }
+        }
+
+        return $requirements;
+    }
+
+    /** @return list<string> Concrete operation, then same-resource convenience grants. */
+    public function eligibleGrants(string $requirement): array
+    {
+        $parts = explode('.', $requirement);
+        if (count($parts) !== 3) {
+            return [];
+        }
+
+        $resource = $parts[0].'.'.$parts[1];
+        $operation = $parts[2];
+        if (! in_array($operation, self::OPERATIONS[$resource] ?? [], true)) {
+            return [];
+        }
+
+        $codes = [$requirement];
+        if (in_array($operation, self::MANAGED_OPERATIONS, true)) {
+            $codes[] = $resource.'.manage';
+        }
+        $codes[] = $resource.'.*';
+
+        return $codes;
+    }
+
+    public function registeredGrant(string $code): bool
+    {
+        $parts = explode('.', $code);
+        if (count($parts) !== 3) {
+            return false;
+        }
+
+        $resource = $parts[0].'.'.$parts[1];
+        $action = $parts[2];
+        $operations = self::OPERATIONS[$resource] ?? [];
+
+        return $operations !== [] && (in_array($action, $operations, true)
+            || $action === '*'
+            || ($action === 'manage' && array_intersect($operations, self::MANAGED_OPERATIONS) !== []));
+    }
+}
