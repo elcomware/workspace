@@ -80,6 +80,7 @@ function buildSections(
     canViewRoles: boolean,
     canViewRoleAssignments: boolean,
     canViewStaffAccounts: boolean,
+    canViewClientAccounts: boolean,
     canViewStaffInvitations: boolean,
     canManageTeamAccess: boolean,
     url: string,
@@ -672,6 +673,7 @@ function buildSections(
         canViewRoles ||
         canViewRoleAssignments ||
         canViewStaffAccounts ||
+        canViewClientAccounts ||
         canViewStaffInvitations
             ? [
                   {
@@ -685,6 +687,16 @@ function buildSections(
                                         key: 'access-staff-accounts',
                                         label: t('Team accounts'),
                                         href: work('access/staff-accounts'),
+                                        icon: UsersRound,
+                                    },
+                                ]
+                              : []),
+                          ...(canViewClientAccounts
+                              ? [
+                                    {
+                                        key: 'access-client-accounts',
+                                        label: t('Client accounts'),
+                                        href: work('access/client-accounts'),
                                         icon: UsersRound,
                                     },
                                 ]
@@ -824,6 +836,7 @@ export function staffNavigation(
         workspace.navigation?.canViewRoles ?? false,
         workspace.navigation?.canViewRoleAssignments ?? false,
         workspace.navigation?.canViewStaffAccounts ?? false,
+        workspace.navigation?.canViewClientAccounts ?? false,
         workspace.navigation?.canViewStaffInvitations ?? false,
         workspace.navigation?.canManageTeamAccess ?? false,
         url,

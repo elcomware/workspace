@@ -24,7 +24,7 @@ import {
 } from '@Modules/Access/resources/js/Components/RemotePick';
 import InputError from '@/components/input-error';
 import { useFormat } from '@/lib/format';
-import '@Modules/Access/resources/css/role-directory.css';
+import '@styles/design-system/access-register.css';
 
 type Scope = 'organization' | 'unit' | 'team';
 type State = 'active' | 'scheduled' | 'ended' | 'inactive';
