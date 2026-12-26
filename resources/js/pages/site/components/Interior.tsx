@@ -7,7 +7,12 @@ import { ShortHero } from './ShortHero';
 import { LibrarySample } from './LibrarySample';
 import { WorkspaceCaseTeaser } from './WorkspaceProof';
 import { downloads, downloadPath } from '../lib/resources';
-import { money, offerDetailPath } from '../lib/model';
+import {
+    money,
+    offerDetailPath,
+    type Content,
+    type PublicEntry,
+} from '../lib/model';
 import { startingPrice } from '../lib/planner-estimate';
 import { entries as defaults, useEntries } from '../lib/content';
 import { editorial, type ServiceId } from '../lib/editorial';
@@ -232,9 +237,24 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         entries.find((e) => e.id === id)?.updated ??
         defaults.find((e) => e.id === id)!.updated;
     const displayDate = (id: string) => publicFormats(lang).date(updated(id));
-    const articles = [...insights].sort((a, b) =>
-        updated(b.id).localeCompare(updated(a.id)),
+    // Publication is the initial render source, including SSR. The
+    // editorial templates retain layout, never supply index record copy.
+    const published = entries.filter(
+        (entry): entry is PublicEntry & { published: Content } =>
+            Boolean(entry.published?.[lang].title.trim()),
     );
+    const records = (kind: PublicEntry['kind']) =>
+        published.filter((entry) => entry.kind === kind);
+    const articles = records('article').sort((a, b) =>
+        b.updated.localeCompare(a.updated),
+    );
+    const entryLink = (id: string) =>
+        Object.hasOwn(routes, id)
+            ? routes[id]
+            : `/${lang}/#item-${encodeURIComponent(id)}`;
+    const entryCategory = (entry: PublicEntry & { published: Content }) =>
+        entry.published.category ??
+        (entry.id === 'library' ? 'website' : entry.published.service);
     const letterhead = insight?.id === 'brand-guide';
     const tools = {
         identity: {
@@ -317,10 +337,11 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
 
                 {path === 'services' && (
                     <div className="service-choices" data-list="service">
-                        {services.map((item) => (
+                        {records('service').map((item) => (
                             <a
                                 className="service-choice"
-                                href={href('services/' + item.id)}
+                                key={item.id}
+                                href={entryLink(item.id)}
                                 data-entry={item.id}
                             >
                                 <div className="frame">
@@ -336,8 +357,8 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     <span className="glyph" data-glyph>
                                         <Glyph name={icon(item.id)} size={26} />
                                     </span>
-                                    <h2>{item.title}</h2>
-                                    <p>{item.intro}</p>
+                                    <h2>{item.published[lang].title}</h2>
+                                    <p>{item.published[lang].summary}</p>
                                     <span className="go">
                                         {t('See what’s included')}
                                         <Glyph name="arrow" size={17} />
@@ -413,14 +434,14 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                             data-label={t('Projects shown')}
                         ></p>
                         <div className="tiles" data-list="work">
-                            {work.map((item, i) => (
+                            {records('work').map((item, i) => (
                                 <a
                                     className="tile"
-                                    href={href('work/' + item.id)}
+                                    key={item.id}
+                                    href={entryLink(item.id)}
                                     data-project={item.id}
                                     data-entry={item.id}
-                                    data-sector={item.sector}
-                                    data-service={category(item)}
+                                    data-service={entryCategory(item)}
                                 >
                                     <div className="frame">
                                         <img
@@ -443,18 +464,22 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             />
                                         </span>
                                         <span data-label-topic>
-                                            {topics[category(item)]}
+                                            {topics[entryCategory(item)]}
                                         </span>
                                     </p>
-                                    <h2>{item.title}</h2>
-                                    <p>{item.intro}</p>
+                                    <h2>{item.published[lang].title}</h2>
+                                    <p>{item.published[lang].summary}</p>
                                     <span className="go">
                                         {t('View concept')}
                                     </span>
                                 </a>
                             ))}
                         </div>
-                        <p role="status" data-work-empty hidden>
+                        <p
+                            role="status"
+                            data-work-empty
+                            hidden={records('work').length > 0}
+                        >
                             {t('No projects match this filter.')}
                         </p>
                     </section>
@@ -499,15 +524,11 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                         {articles.map((item, i) => (
                             <a
                                 className="reading"
-                                href={href('insights/' + item.id)}
+                                key={item.id}
+                                href={entryLink(item.id)}
                                 data-article={item.id}
                                 data-entry={item.id}
-                                data-body={item.sections
-                                    .map(
-                                        (part) =>
-                                            part.heading + ' ' + part.body,
-                                    )
-                                    .join(' ')}
+                                data-body={item.published[lang].body}
                             >
                                 <div className="frame">
                                     <img
@@ -528,7 +549,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             />
                                         </span>
                                         <span data-label-topic>
-                                            {topics[insightTopic[item.id]]}
+                                            {topics[item.published.service]}
                                         </span>
                                         <time
                                             dateTime={updated(item.id)}
@@ -537,15 +558,15 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             {displayDate(item.id)}
                                         </time>
                                     </p>
-                                    <h2>{item.title}</h2>
-                                    <p>{item.intro}</p>
+                                    <h2>{item.published[lang].title}</h2>
+                                    <p>{item.published[lang].summary}</p>
                                     <span className="go">
                                         {t('Read article')}
                                     </span>
                                 </div>
                             </a>
                         ))}
-                        <div data-empty hidden>
+                        <div data-empty hidden={articles.length > 0}>
                             <h2>{t('No articles found')}</h2>
                             <p>
                                 {t('Try a shorter search or clear the filter.')}

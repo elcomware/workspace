@@ -50,7 +50,10 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
         if (! $site) {
             return [];
         }
-        $pages = Page::query()->where('organization_id', $organizationId)->where('site_id', $site->id)->with(['routes.locale', 'routes.versions' => fn ($query) => $query->where('status', 'published')])->orderBy('id')->get();
+        $enabled = SiteLocale::query()->where('organization_id', $organizationId)->where('site_id', $site->id)->where('enabled', true)->select('locale_id');
+        $pages = Page::query()->where('organization_id', $organizationId)->where('site_id', $site->id)
+            ->with(['routes' => fn ($query) => $query->whereIn('locale_id', $enabled)->with(['locale', 'versions' => fn ($version) => $version->where('status', 'published')])])
+            ->orderBy('id')->get();
         $result = [];
         foreach ($pages as $page) {
             $entry = CmsEntries::entry($page);
@@ -191,8 +194,7 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
         }
         $home = $slug === '';
         $routes = PageRoute::query()->where('organization_id', $organizationId)->where('site_id', $site->id)
-            ->when(! $home, fn ($query) => $query->select('page_routes.*')
-                ->selectRaw(self::SEO_ENABLED_SQL))
+            ->select('page_routes.*')->selectRaw(self::SEO_ENABLED_SQL)
             ->whereIn('path', $home ? ['/'] : ['/'.$slug, '/'.$slug.'/', '/page/'.$slug])
             ->whereHas('page', fn ($query) => $query->whereIn('template', $home ? ['front', 'home', 'landing'] : ['custom']))
             ->with(['locale', 'versions' => fn ($query) => $query->where('status', 'published')->with('blocks')])
@@ -200,14 +202,14 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
 
         $route = $routes->first(fn (PageRoute $item): bool => PageBuilderBlocks::language($item->locale->tag) === $lang);
         $version = $route?->versions->first();
-        if (! $route || ! $version) {
+        if (! $route || ($home && ! $route->getAttribute('seo_enabled')) || ! $version) {
             return null;
         }
 
         // Fall back per field, only to a visible section of the same published page.
         $english = [];
         if ($lang === 'fr') {
-            $source = $routes->first(fn (PageRoute $item): bool => $item->page_id === $route->page_id && PageBuilderBlocks::language($item->locale->tag) === 'en');
+            $source = $routes->first(fn (PageRoute $item): bool => $item->page_id === $route->page_id && PageBuilderBlocks::language($item->locale->tag) === 'en' && (bool) $item->getAttribute('seo_enabled'));
             foreach ($source?->versions->first()->blocks ?? [] as $position => $block) {
                 if (! ($block->settings['hidden'] ?? false)) {
                     $english[PageBuilderBlocks::key($block, $position)] = PageBuilderBlocks::copy((array) $block->body);
