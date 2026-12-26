@@ -49,6 +49,7 @@ export type AccessRole = {
     permission_ids: number[];
     permission_revision: string;
     editable: boolean;
+    assignable?: boolean;
 };
 
 export type AccessAssignment = {
@@ -58,6 +59,8 @@ export type AccessAssignment = {
     role_title: string;
     unit_id: number | null;
     unit_name: string | null;
+    team_id: number | null;
+    team_name: string | null;
     starts: string;
     ends: string | null;
     active: boolean;
@@ -180,6 +183,7 @@ export type AccessCapabilities = {
     manageRoles: boolean;
     manageInvitations: boolean;
     manageMembers: boolean;
+    replaceRoles?: boolean;
     requestApproval: boolean;
     viewAudit: boolean;
 };

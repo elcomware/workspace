@@ -17,8 +17,7 @@ use Modules\Access\Models\RoleAssignment;
 final class ChangeMemberRole
 {
     public function __construct(
-        private readonly GrantRoleAssignment $grant,
-        private readonly RevokeRoleAssignment $revoke,
+        private readonly StaffRoleAssignments $assignments,
     ) {}
 
     public function handle(Organization $organization, Membership $actor, Membership $member, int $roleId): void
@@ -37,7 +36,7 @@ final class ChangeMemberRole
             $current = RoleAssignment::query()
                 ->where('organization_id', $organization->id)
                 ->where('member_id', $member->id)
-                ->whereNull('unit_id')
+                ->whereNull('unit_id')->whereNull('team_id')
                 ->where('starts', '<=', now())
                 ->where(fn ($q) => $q->whereNull('ends')->orWhere('ends', '>=', now()))
                 ->get();
@@ -47,9 +46,9 @@ final class ChangeMemberRole
             }
 
             foreach ($current as $assignment) {
-                $this->revoke->handle($organization, $actor, $assignment);
+                $this->assignments->end($organization, $actor, $assignment);
             }
-            $this->grant->handle($organization, $actor, ['member_id' => $member->id, 'role_id' => $roleId]);
+            $this->assignments->create($organization, $actor, ['member_id' => $member->id, 'role_id' => $roleId]);
         });
     }
 }

@@ -11,8 +11,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Access\Actions\CreateRole;
-use Modules\Access\Actions\GrantRoleAssignment;
-use Modules\Access\Actions\RevokeRoleAssignment;
+use Modules\Access\Actions\StaffRoleAssignments;
 use Modules\Access\Actions\SyncRolePermissions;
 use Modules\Access\Actions\UpdateCanonicalRolePermissions;
 use Modules\Access\Models\Role;
@@ -106,24 +105,26 @@ final class RoleController
         return back();
     }
 
-    public function assign(Request $request, Organization $organization, GrantRoleAssignment $action): RedirectResponse
+    public function assign(Request $request, Organization $organization, StaffRoleAssignments $action): RedirectResponse
     {
-        Gate::authorize('manageRoles', $organization);
+        Gate::authorize('createRoleAssignments', $organization);
 
         $request->validate([
             'member_id' => ['required', 'integer', 'min:1'],
             'role_id' => ['required', 'integer', 'min:1'],
             'unit_id' => ['nullable', 'integer', 'min:1'],
+            'team_id' => ['nullable', 'integer', 'min:1'],
             'starts' => ['nullable', 'date'],
             'ends' => ['nullable', 'date', 'after_or_equal:starts'],
         ]);
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, [
+        $action->create($organization, $actor, [
             'member_id' => $request->integer('member_id'),
             'role_id' => $request->integer('role_id'),
             'unit_id' => $request->filled('unit_id') ? $request->integer('unit_id') : null,
+            'team_id' => $request->filled('team_id') ? $request->integer('team_id') : null,
             'starts' => $request->filled('starts') ? $request->string('starts')->toString() : null,
             'ends' => $request->filled('ends') ? $request->string('ends')->toString() : null,
         ]);
@@ -133,13 +134,13 @@ final class RoleController
         return back();
     }
 
-    public function revoke(Request $request, Organization $organization, RoleAssignment $assignment, RevokeRoleAssignment $action): RedirectResponse
+    public function revoke(Request $request, Organization $organization, RoleAssignment $assignment, StaffRoleAssignments $action): RedirectResponse
     {
-        Gate::authorize('manageRoles', $organization);
+        Gate::authorize('revokeRoleAssignments', $organization);
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, $assignment);
+        $action->end($organization, $actor, $assignment);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Role assignment ended.']);
 

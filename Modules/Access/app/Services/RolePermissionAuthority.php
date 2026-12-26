@@ -59,6 +59,24 @@ final readonly class RolePermissionAuthority
             && $this->access->allowsPermissionCodes($actorCodes, $code);
     }
 
+    /**
+     * @param  list<string>  $roleCodes
+     * @param  array<int,string>  $actorCodes
+     */
+    public function canAssign(string $roleCode, array $roleCodes, array $actorCodes): bool
+    {
+        if ($roleCode === 'executive_director' || in_array('access.manage', $roleCodes, true)) {
+            return false;
+        }
+        foreach ($roleCodes as $code) {
+            if ($this->catalog->registeredGrant($code) ? ! $this->canDelegate($actorCodes, $code) : ! $this->canDelegateLegacy($actorCodes, $code)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** @return list<string> */
     public function delegatableCodes(Membership $actor): array
     {

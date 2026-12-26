@@ -56,7 +56,7 @@ final class ApprovalDirectory implements Approvals
                 ->join('permissions as permission', fn ($join) => $join
                     ->on('permission.organization_id', '=', 'role_permission.organization_id')->on('permission.id', '=', 'role_permission.permission_id'))
                 ->whereColumn('grant.organization_id', 'member.organization_id')
-                ->whereColumn('grant.member_id', 'member.id')->whereNull('grant.unit_id')
+                ->whereColumn('grant.member_id', 'member.id')->whereNull('grant.unit_id')->whereNull('grant.team_id')
                 ->where('grant.starts', '<=', $now)->where(fn ($dates) => $dates->whereNull('grant.ends')->orWhere('grant.ends', '>=', $now))
                 ->where('permission.code', 'access.manage'))
             ->selectRaw('member.id, COALESCE(profile.display_name, account.name) AS name')

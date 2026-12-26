@@ -34,6 +34,8 @@ final class MemberController
     public function updateRole(Request $request, Organization $organization, Membership $membership, ChangeMemberRole $action): RedirectResponse
     {
         Gate::authorize('manageRoles', $organization);
+        Gate::authorize('createRoleAssignments', $organization);
+        Gate::authorize('revokeRoleAssignments', $organization);
 
         $data = $request->validate([
             'role_id' => ['required', 'integer', 'min:1'],

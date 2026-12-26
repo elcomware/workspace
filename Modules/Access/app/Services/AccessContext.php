@@ -7,6 +7,7 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use Modules\Access\Models\ApprovalRequest;
@@ -66,13 +67,9 @@ final class AccessContext implements AccessControl
                 $query->whereNull('role_assignments.ends')
                     ->orWhere('role_assignments.ends', '>', $now);
             })
-            ->where(function ($query) use ($unitId): void {
-                $query->whereNull('role_assignments.unit_id');
-                if ($unitId !== null) {
-                    $query->orWhere('role_assignments.unit_id', $unitId);
-                }
-            })
             ->select('permissions.code as code');
+
+        $this->roleScope($roleGrants, 'role_assignments', $unitId, $teamId);
 
         $directGrants = DB::table('member_permission_grants as g')
             ->join('permissions as p', fn ($join) => $join->on('p.organization_id', 'g.organization_id')->on('p.id', 'g.permission_id'))
@@ -107,6 +104,31 @@ final class AccessContext implements AccessControl
             ->map(fn (mixed $code): string => (string) $code)->all());
     }
 
+    /** Apply the same scoped role rule to permission and evidence queries. */
+    public function roleScope(Builder $query, string $alias, ?int $unitId, ?int $teamId): Builder
+    {
+        $today = now()->toDateString();
+
+        return $query->where(function (Builder $scope) use ($alias, $unitId, $teamId, $today): void {
+            $scope->where(fn (Builder $global) => $global->whereNull($alias.'.unit_id')->whereNull($alias.'.team_id'));
+            if ($unitId !== null) {
+                $scope->orWhere(fn (Builder $unit) => $unit->where($alias.'.unit_id', $unitId)->whereNull($alias.'.team_id'));
+            }
+            if ($teamId !== null) {
+                $scope->orWhere(fn (Builder $team) => $team->where($alias.'.team_id', $teamId)->whereNull($alias.'.unit_id')
+                    ->whereExists(function (Builder $membership) use ($alias, $unitId, $today): void {
+                        $membership->selectRaw('1')->from('team_members as tm')
+                            ->join('teams as scope_team', fn ($join) => $join->on('scope_team.id', 'tm.team_id')->on('scope_team.organization_id', 'tm.organization_id'))
+                            ->whereColumn('tm.organization_id', $alias.'.organization_id')->whereColumn('tm.team_id', $alias.'.team_id')->whereColumn('tm.member_id', $alias.'.member_id')
+                            ->where('tm.starts', '<=', $today)->where(fn (Builder $window) => $window->whereNull('tm.ends')->orWhere('tm.ends', '>=', $today));
+                        if ($unitId !== null) {
+                            $membership->where('scope_team.unit_id', $unitId);
+                        }
+                    }));
+            }
+        });
+    }
+
     public function lockGlobalPermission(Organization $organization, Membership $actor, string $permissionCode): Membership
     {
         return $this->lockPermissionCandidates($organization, $actor, $this->permissionCandidates($permissionCode));
@@ -134,7 +156,7 @@ final class AccessContext implements AccessControl
         $grant = DB::table('role_assignments as ra')
             ->join('role_permissions as rp', fn ($join) => $join->on('rp.organization_id', 'ra.organization_id')->on('rp.role_id', 'ra.role_id'))
             ->join('permissions as p', fn ($join) => $join->on('p.organization_id', 'rp.organization_id')->on('p.id', 'rp.permission_id'))
-            ->where('ra.organization_id', $organization->id)->where('ra.member_id', $member->id)->whereNull('ra.unit_id')
+            ->where('ra.organization_id', $organization->id)->where('ra.member_id', $member->id)->whereNull('ra.unit_id')->whereNull('ra.team_id')
             ->where('ra.starts', '<=', $time)
             // Exclusive end protects a transaction at the instant of revocation.
             ->where(fn ($query) => $query->whereNull('ra.ends')->orWhere('ra.ends', '>', $time))
