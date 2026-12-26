@@ -15,13 +15,14 @@ use Illuminate\Support\Carbon;
  * @property int $member_id
  * @property int $role_id
  * @property int|null $unit_id
+ * @property int|null $team_id
  * @property int $granted_by
  * @property Carbon $starts
  * @property Carbon|null $ends
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['organization_id', 'member_id', 'role_id', 'unit_id', 'granted_by', 'starts', 'ends'])]
+#[Fillable(['organization_id', 'member_id', 'role_id', 'unit_id', 'team_id', 'granted_by', 'starts', 'ends'])]
 class RoleAssignment extends Model
 {
     /**
@@ -57,6 +58,12 @@ class RoleAssignment extends Model
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /** @return BelongsTo<Team, $this> */
+    public function team(): BelongsTo
+    {
+        return $this->belongsTo(Team::class);
     }
 
     /** @return BelongsTo<Membership, $this> */

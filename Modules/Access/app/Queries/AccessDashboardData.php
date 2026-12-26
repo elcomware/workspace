@@ -87,6 +87,7 @@ final class AccessDashboardData
         $canReadMemberContacts = $canReadLegacyAssignments || $can('invitations.manage');
 
         $canEditRoles = $can('roles.manage') && $this->access->allowsPermissionCodes($codes, 'access.roles.update');
+        $canReplaceRoles = $can('roles.manage') && $this->access->allowsPermissionCodes($codes, 'access.role_assignments.create') && $this->access->allowsPermissionCodes($codes, 'access.role_assignments.revoke');
         $permissions = $canReadLegacyRoles ? Permission::query()
             ->where('organization_id', $organization->id)
             ->orderBy('code')
@@ -111,6 +112,7 @@ final class AccessDashboardData
                 'title' => $role->title,
                 'permission_ids' => $role->permissions->pluck('id')->all(),
                 'permission_revision' => $this->roleAuthority->revision(array_values($role->permissions->pluck('code')->all())),
+                'assignable' => $canReplaceRoles && $this->roleAuthority->canAssign($role->code, array_values($role->permissions->pluck('code')->all()), $codes),
                 'editable' => $canEditRoles && $role->code !== 'executive_director' && ! in_array($role->id, $ownRoleIds, true) && ! in_array('access.manage', $role->permissions->pluck('code')->all(), true),
             ])
             ->all() : [];
@@ -126,9 +128,9 @@ final class AccessDashboardData
 
         $assignments = $canReadLegacyAssignments ? RoleAssignment::query()
             ->where('organization_id', $organization->id)
-            ->with(['role:id,code,title', 'unit:id,code,name'])
+            ->with(['role:id,code,title', 'unit:id,code,name', 'team:id,name'])
             ->orderByDesc('id')
-            ->get(['id', 'member_id', 'role_id', 'unit_id', 'starts', 'ends'])
+            ->get(['id', 'member_id', 'role_id', 'unit_id', 'team_id', 'starts', 'ends'])
             ->map(fn (RoleAssignment $a): array => [
                 'id' => $a->id,
                 'member_id' => $a->member_id,
@@ -136,6 +138,8 @@ final class AccessDashboardData
                 'role_title' => $a->role->title,
                 'unit_id' => $a->unit_id,
                 'unit_name' => $a->unit?->name,
+                'team_id' => $a->team_id,
+                'team_name' => $a->team?->name,
                 'starts' => $a->starts->toISOString(),
                 'ends' => $a->ends?->toISOString(),
                 'active' => $a->starts->lte(now()) && ($a->ends === null || $a->ends->gte(now())),
@@ -282,6 +286,7 @@ final class AccessDashboardData
                 'manageRoles' => $can('roles.manage'),
                 'manageInvitations' => $can('invitations.manage'),
                 'manageMembers' => $can('members.manage'),
+                'replaceRoles' => $canReplaceRoles,
                 'requestApproval' => $can('approvals.request'),
                 'viewAudit' => $can('audit.view'),
             ],
@@ -298,7 +303,7 @@ final class AccessDashboardData
         $out = [];
         RoleAssignment::query()
             ->where('organization_id', $organization->id)
-            ->whereNull('unit_id')
+            ->whereNull('unit_id')->whereNull('team_id')
             ->where('starts', '<=', now())
             ->where(fn ($q) => $q->whereNull('ends')->orWhere('ends', '>=', now()))
             ->with('role:id,title')

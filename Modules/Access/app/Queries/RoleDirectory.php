@@ -66,8 +66,9 @@ final class RoleDirectory
             $members = $canViewAssignments ? $this->activeAssignments($org)->where('a.role_id', $selected->id)
                 ->join('users as u', 'u.id', '=', 'm.user_id')
                 ->leftJoin('units as unit', fn ($join) => $join->on('unit.organization_id', 'a.organization_id')->on('unit.id', 'a.unit_id'))
+                ->leftJoin('teams as team', fn ($join) => $join->on('team.organization_id', 'a.organization_id')->on('team.id', 'a.team_id'))
                 ->orderBy('u.name')->orderBy('a.id')->limit(50)
-                ->get(['a.id', 'u.name', 'unit.name as unit', 'a.starts', 'a.ends'])->all() : [];
+                ->get(['a.id', 'u.name', 'unit.name as unit', 'team.name as team', 'a.starts', 'a.ends'])->all() : [];
             $detail = [
                 'id' => $selected->id, 'code' => $selected->code, 'title' => $selected->title,
                 'memberCount' => $canViewAssignments ? (int) ($counts[$selected->id] ?? 0) : null,
@@ -84,6 +85,9 @@ final class RoleDirectory
     {
         return DB::table('role_assignments as a')->join('memberships as m', fn ($join) => $join->on('m.organization_id', 'a.organization_id')->on('m.id', 'a.member_id'))
             ->where('a.organization_id', $organizationId)->where('m.status', 'active')
-            ->where('a.starts', '<=', now())->where(fn ($query) => $query->whereNull('a.ends')->orWhere('a.ends', '>=', now()));
+            ->where('a.starts', '<=', now())->where(fn ($query) => $query->whereNull('a.ends')->orWhere('a.ends', '>', now()))
+            ->where(fn (Builder $scope) => $scope->whereNull('a.team_id')->orWhereExists(fn (Builder $membership) => $membership->selectRaw('1')->from('team_members as tm')
+                ->whereColumn('tm.organization_id', 'a.organization_id')->whereColumn('tm.team_id', 'a.team_id')->whereColumn('tm.member_id', 'a.member_id')
+                ->where('tm.starts', '<=', now()->toDateString())->where(fn (Builder $window) => $window->whereNull('tm.ends')->orWhere('tm.ends', '>=', now()->toDateString()))));
     }
 }
