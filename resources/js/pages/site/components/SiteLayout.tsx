@@ -18,7 +18,7 @@ import {
     type MenuConfig,
     type PublicContact,
 } from '../lib/menus';
-import type { Lang } from '../lib/model';
+import { publicEditorialHref, type PublicEntry, type Lang } from '../lib/model';
 import { Glyph } from './Glyph';
 import { Directory, MenuIcon } from './Directory';
 import { PrivacyControl } from './PrivacyControl';
@@ -77,13 +77,22 @@ function LocalePicker({ lang, path }: { lang: Lang; path: string }) {
     const { t } = useT();
     const label = t('Language');
     const active = locales.find((l) => l.id === lang)!;
-    const { url: pageUrl } = usePage();
+    const { url: pageUrl, props } = usePage<{
+        editorialDetail?: PublicEntry;
+    }>();
+    const detail = props.editorialDetail;
     const target = (code: Lang) => {
         const server = typeof window === 'undefined';
-        if (server && path !== 'contact') return pairedPath(path, code);
+        const destination = detail
+            ? (publicEditorialHref(detail, code) ??
+              (detail.paths == null && detail.published?.[code]?.title
+                  ? pairedPath(path, code)
+                  : pairedPath('', code)))
+            : pairedPath(path, code);
+        if (server && path !== 'contact') return destination;
 
         const base = server ? 'https://relative.invalid' : location.origin;
-        const url = new URL(pairedPath(path, code), base);
+        const url = new URL(destination, base);
         const current = server
             ? new URL(pageUrl, base).searchParams
             : new URLSearchParams(location.search);
@@ -342,16 +351,22 @@ export function SiteLayout({
         .filter(Boolean)
         .join(' ');
     const entries = useEntries();
-    const og = entries.find(
-        (e) =>
-            e.id ===
-            (!path
-                ? 'home'
-                : path === 'about'
-                  ? 'story'
-                  : path.split('/').at(-1)),
+    const { menus, editorialDetail } = usePage<{
+        menus?: MenuConfig | null;
+        editorialDetail?: PublicEntry;
+    }>().props;
+    const og = (
+        editorialDetail ??
+        entries.find(
+            (e) =>
+                e.id ===
+                (!path
+                    ? 'home'
+                    : path === 'about'
+                      ? 'story'
+                      : path.split('/').at(-1)),
+        )
     )?.published?.og?.url;
-    const { menus } = usePage<{ menus?: MenuConfig | null }>().props;
     const config = menus
         ? { ...menus, authoritative: true, contact: contact ?? menus.contact }
         : contact

@@ -40,6 +40,25 @@ final readonly class PublicSiteSeo
         return '/'.$language.'/'.($path === '' ? '' : $path.'/');
     }
 
+    /** @param array<string,string> $paths */
+    public static function editorial(string $language, array $paths, bool $preview): self
+    {
+        $origin = self::origin();
+        if ($preview || $origin === null || ! isset($paths[$language])) {
+            return new self($language);
+        }
+
+        $alternates = [];
+        if (isset($paths['en'], $paths['fr'])) {
+            foreach (self::LANGUAGES as $alternate) {
+                $alternates[$alternate] = $origin.self::path($alternate, $paths[$alternate]);
+            }
+            $alternates['x-default'] = $alternates['en'];
+        }
+
+        return new self($language, $origin.self::path($language, $paths[$language]), $alternates, false);
+    }
+
     /** @param list<string> $publishedLanguages */
     public static function page(string $language, string $path, bool $preview, array $publishedLanguages = self::LANGUAGES, ?string $slug = null): self
     {

@@ -36,6 +36,7 @@ export type PublicEntry = {
     kind: EntryKind;
     published: Content | null;
     updated: string;
+    paths?: Partial<Record<Lang, string>> | null;
 };
 export type Job = {
     id: string;
@@ -56,3 +57,24 @@ export const offerDetailPath = (lang: Lang, id: string, title: string) =>
     /^[a-zA-Z0-9-]{1,48}$/.test(id) && title.trim()
         ? `/${lang}/offers/${id}/`
         : null;
+
+/** Canonical published editorial path; no browser URL reconstruction from translated titles. */
+export function publicEditorialHref(
+    entry: PublicEntry | undefined,
+    lang: Lang,
+): string | null {
+    const path = entry?.paths?.[lang];
+    const section =
+        entry?.kind === 'service'
+            ? 'services'
+            : entry?.kind === 'work'
+              ? 'work'
+              : entry?.kind === 'article'
+                ? 'insights'
+                : null;
+    return section &&
+        typeof path === 'string' &&
+        new RegExp('^' + section + '/[A-Za-z0-9_-]{1,120}$').test(path)
+        ? '/' + lang + '/' + path + '/'
+        : null;
+}

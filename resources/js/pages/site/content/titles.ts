@@ -3,6 +3,8 @@ import { editorial } from '../lib/editorial';
 import type { Lang } from '../lib/model';
 import { useT, type Translate } from '@/lib/i18n';
 import { useEntries } from '../lib/content';
+import { usePage } from '@inertiajs/react';
+import type { PublicEntry } from '../lib/model';
 
 export function pageMeta(lang: Lang, path: string, t: Translate) {
     const names: Record<string, string> = {
@@ -115,6 +117,11 @@ export function pageMeta(lang: Lang, path: string, t: Translate) {
 export function usePageMeta(lang: Lang, path: string) {
     const { t } = useT();
     const entries = useEntries();
+    const { editorialDetail } = usePage<{ editorialDetail?: PublicEntry }>()
+        .props;
+    const authored = editorialDetail?.published?.[lang];
+    if (authored?.title.trim())
+        return { title: authored.title, description: authored.summary };
     const [section, slug] = path.split('/');
     const kind =
         section === 'services'

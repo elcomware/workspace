@@ -6,6 +6,7 @@ import {
 } from '@/components/design-system/documentMarkup';
 import { publicFormats } from '../lib/localeConfig';
 import React from 'react';
+import { usePage } from '@inertiajs/react';
 import { Glyph } from './Glyph';
 import { ShortHero } from './ShortHero';
 import { LibrarySample } from './LibrarySample';
@@ -16,6 +17,7 @@ import {
     offerDetailPath,
     type Content,
     type PublicEntry,
+    publicEditorialHref,
     type Service,
 } from '../lib/model';
 import { startingPrice } from '../lib/planner-estimate';
@@ -39,13 +41,20 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         ),
     );
     const [section, slug] = path.split('/');
-    const service = services.find(
+    const legacyService = services.find(
         (item) => section === 'services' && item.id === slug,
     );
-    const project = work.find((item) => section === 'work' && item.id === slug);
-    const insight = insights.find(
+    const legacyProject = work.find(
+        (item) => section === 'work' && item.id === slug,
+    );
+    const legacyInsight = insights.find(
         (item) => section === 'insights' && item.id === slug,
     );
+    const service = section === 'services' && Boolean(slug);
+    const project = section === 'work' && Boolean(slug);
+    const insight = section === 'insights' && Boolean(slug);
+    const { editorialDetail } = usePage<{ editorialDetail?: PublicEntry }>()
+        .props;
     const topics = {
         identity: t('Brand identity'),
         website: t('Websites'),
@@ -96,7 +105,8 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         handoffs: 'technology',
         'shared-desk': 'environment',
     } as const;
-    const detail = service ?? project ?? insight;
+    const detail =
+        editorialDetail ?? legacyService ?? legacyProject ?? legacyInsight;
     const detailKind = service
         ? 'service'
         : project
@@ -104,21 +114,24 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
           : insight
             ? 'article'
             : null;
-    const current = entries.find(
-        (entry) =>
-            entry.id === detail?.id &&
-            entry.kind === detailKind &&
-            entry.published?.[lang].title.trim(),
-    );
+    const current =
+        editorialDetail ??
+        entries.find(
+            (entry) =>
+                entry.id === detail?.id &&
+                entry.kind === detailKind &&
+                entry.published?.[lang].title.trim(),
+        );
     const detailCopy = current?.published?.[lang];
     const publishedService = current?.published?.service;
     const relatedId =
         (publishedService && publishedService !== 'unsure'
             ? publishedService
             : undefined) ??
-        service?.id ??
-        project?.service ??
-        (insight && insightTopic[insight.id]);
+        legacyService?.id ??
+        legacyProject?.service ??
+        (legacyInsight ? insightTopic[legacyInsight.id] : undefined) ??
+        'identity';
     const related = (kind: PublicEntry['kind']) =>
         entries.find(
             (item) =>
@@ -281,10 +294,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         about: 'people',
         privacy: 'shield',
     };
-    const updated = (id: string) =>
-        entries.find((e) => e.id === id)?.updated ??
-        defaults.find((e) => e.id === id)!.updated;
-    const displayDate = (id: string) => publicFormats(lang).date(updated(id));
     // Publication is the initial render source, including SSR. The
     // editorial templates retain layout, never supply index record copy.
     const published = entries.filter(
@@ -296,14 +305,15 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
     const articles = records('article').sort((a, b) =>
         b.updated.localeCompare(a.updated),
     );
-    const entryLink = (id: string) =>
-        Object.hasOwn(routes, id)
-            ? routes[id]
-            : `/${lang}/#item-${encodeURIComponent(id)}`;
+    const entryLink = (entry: PublicEntry) =>
+        publicEditorialHref(entry, lang) ??
+        (entry.paths == null && Object.hasOwn(routes, entry.id)
+            ? routes[entry.id]
+            : `/${lang}/#item-${encodeURIComponent(entry.id)}`);
     const entryCategory = (entry: PublicEntry & { published: Content }) =>
         entry.published.category ??
         (entry.id === 'library' ? 'website' : entry.published.service);
-    const letterhead = insight?.id === 'brand-guide';
+    const letterhead = insight && detail?.id === 'brand-guide';
     const tools = {
         identity: {
             slug: 'discover',
@@ -389,7 +399,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                             <a
                                 className="service-choice"
                                 key={item.id}
-                                href={entryLink(item.id)}
+                                href={entryLink(item)}
                                 data-entry={item.id}
                             >
                                 <div className="frame">
@@ -486,7 +496,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 <a
                                     className="tile"
                                     key={item.id}
-                                    href={entryLink(item.id)}
+                                    href={entryLink(item)}
                                     data-project={item.id}
                                     data-entry={item.id}
                                     data-service={entryCategory(item)}
@@ -573,7 +583,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                             <a
                                 className="reading"
                                 key={item.id}
-                                href={entryLink(item.id)}
+                                href={entryLink(item)}
                                 data-article={item.id}
                                 data-entry={item.id}
                                 data-body={item.published[lang].body}
@@ -600,10 +610,12 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             {topics[item.published.service]}
                                         </span>
                                         <time
-                                            dateTime={updated(item.id)}
-                                            data-date={updated(item.id)}
+                                            dateTime={item.updated}
+                                            data-date={item.updated}
                                         >
-                                            {displayDate(item.id)}
+                                            {publicFormats(lang).date(
+                                                item.updated,
+                                            )}
                                         </time>
                                     </p>
                                     <h2>{item.published[lang].title}</h2>
@@ -823,7 +835,10 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                                         current.published
                                                             .service
                                                     ]
-                                                  : serviceMarkers[relatedId]}
+                                                  : publishedService ===
+                                                      'unsure'
+                                                    ? topics.unsure
+                                                    : serviceMarkers[relatedId]}
                                         </span>
                                     </p>
                                     <h1>{detailCopy.title}</h1>
@@ -832,10 +847,12 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     </p>
                                     {insight && (
                                         <time
-                                            dateTime={updated(insight.id)}
-                                            data-date={updated(insight.id)}
+                                            dateTime={current.updated}
+                                            data-date={current.updated}
                                         >
-                                            {displayDate(insight.id)}
+                                            {publicFormats(lang).date(
+                                                current.updated,
+                                            )}
                                         </time>
                                     )}
                                     {!insight && (
@@ -882,20 +899,24 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                             <LibrarySample />
                                         )}
                                     </div>
-                                    {!insight && (
-                                        <a
-                                            className="tool-link"
-                                            data-free-tool
-                                            href={href(tool.slug)}
-                                        >
-                                            <Glyph name={tool.icon} size={24} />
-                                            <span>
-                                                <small>{free}</small>
-                                                {tool.name}
-                                            </span>
-                                            <Glyph name="arrow" size={20} />
-                                        </a>
-                                    )}
+                                    {!insight &&
+                                        publishedService !== 'unsure' && (
+                                            <a
+                                                className="tool-link"
+                                                data-free-tool
+                                                href={href(tool.slug)}
+                                            >
+                                                <Glyph
+                                                    name={tool.icon}
+                                                    size={24}
+                                                />
+                                                <span>
+                                                    <small>{free}</small>
+                                                    {tool.name}
+                                                </span>
+                                                <Glyph name="arrow" size={20} />
+                                            </a>
+                                        )}
                                 </div>
                             </header>
                             {service && (
@@ -1141,7 +1162,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     </div>
                                 </section>
                             )}
-                            {project && (
+                            {legacyProject && (
                                 <p className="notice">
                                     {t(
                                         'This design study uses a fictional brief. It proposes a solution for discussion.',
@@ -1240,7 +1261,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                     )}
                                 </>
                             )}
-                            {insight && (
+                            {insight && publishedService !== 'unsure' && (
                                 <aside className="related-resources">
                                     <div>
                                         <h2>
@@ -1326,7 +1347,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 {!service && relatedService && (
                                     <a
                                         data-related="service"
-                                        href={entryLink(relatedService.id)}
+                                        href={entryLink(relatedService)}
                                     >
                                         <span className="eyebrow">
                                             <span className="glyph" data-glyph>
@@ -1350,7 +1371,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 {!project && relatedProject && (
                                     <a
                                         data-related="work"
-                                        href={entryLink(relatedProject.id)}
+                                        href={entryLink(relatedProject)}
                                     >
                                         <span className="eyebrow">
                                             <span className="glyph" data-glyph>
@@ -1374,7 +1395,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                                 {!insight && relatedInsight && (
                                     <a
                                         data-related="article"
-                                        href={entryLink(relatedInsight.id)}
+                                        href={entryLink(relatedInsight)}
                                     >
                                         <span className="eyebrow">
                                             <span className="glyph" data-glyph>
