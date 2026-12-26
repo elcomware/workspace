@@ -307,3 +307,25 @@
     justify-content: flex-end;
     border-top: 1px solid var(--rule);
 }
+
+.access-role-change-list {
+    display: grid;
+    gap: 0.3rem;
+    max-height: 12rem;
+    overflow: auto;
+}
+.access-role-change-list > div {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.3rem;
+    border-bottom: 1px solid var(--rule);
+}
+.access-role-change-list code {
+    overflow-wrap: anywhere;
+}
+.access-role-cell:disabled,
+.access-role-item:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}

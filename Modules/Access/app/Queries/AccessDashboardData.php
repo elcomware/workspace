@@ -26,6 +26,8 @@ use Modules\Access\Models\Unit;
 use Modules\Access\Models\UnitAction;
 use Modules\Access\Services\AccessContext;
 use Modules\Access\Services\ContactDetails;
+use Modules\Access\Services\ResourcePermissionCatalog;
+use Modules\Access\Services\RolePermissionAuthority;
 use Modules\Access\Services\UnitDeskRules;
 
 final class AccessDashboardData
@@ -34,6 +36,8 @@ final class AccessDashboardData
         private readonly AccessContext $access,
         private readonly ContactDetails $contact,
         private readonly UnitDeskRules $rules,
+        private readonly RolePermissionAuthority $roleAuthority,
+        private readonly ResourcePermissionCatalog $resourcePermissions,
         private readonly AnnualTargets $targets,
         private readonly PortfolioSnapshot $projects,
         private readonly FinancialConfigurationReviewLinks $configurationReviews,
@@ -82,12 +86,20 @@ final class AccessDashboardData
         $canReadLegacyAssignments = $can('roles.manage') || $can('members.manage');
         $canReadMemberContacts = $canReadLegacyAssignments || $can('invitations.manage');
 
+        $canEditRoles = $can('roles.manage') && $this->access->allowsPermissionCodes($codes, 'access.roles.update');
         $permissions = $canReadLegacyRoles ? Permission::query()
             ->where('organization_id', $organization->id)
             ->orderBy('code')
             ->get(['id', 'code', 'description'])
+            ->map(function (Permission $permission) use ($codes, $canEditRoles): Permission {
+                return $permission->setAttribute('can_delegate', $canEditRoles && ($this->resourcePermissions->registeredGrant($permission->code)
+                    ? $this->roleAuthority->canDelegate($codes, $permission->code)
+                    : $this->roleAuthority->canDelegateLegacy($codes, $permission->code)));
+            })
             ->all() : [];
 
+        $ownRoleIds = $canReadLegacyRoles ? RoleAssignment::query()->where('organization_id', $organization->id)->where('member_id', $membership->id)
+            ->where(fn ($q) => $q->whereNull('ends')->orWhere('ends', '>', now()))->pluck('role_id')->all() : [];
         $roles = $canReadLegacyRoles ? Role::query()
             ->where('organization_id', $organization->id)
             ->with('permissions:id,code')
@@ -98,6 +110,8 @@ final class AccessDashboardData
                 'code' => $role->code,
                 'title' => $role->title,
                 'permission_ids' => $role->permissions->pluck('id')->all(),
+                'permission_revision' => $this->roleAuthority->revision(array_values($role->permissions->pluck('code')->all())),
+                'editable' => $canEditRoles && $role->code !== 'executive_director' && ! in_array($role->id, $ownRoleIds, true) && ! in_array('access.manage', $role->permissions->pluck('code')->all(), true),
             ])
             ->all() : [];
 

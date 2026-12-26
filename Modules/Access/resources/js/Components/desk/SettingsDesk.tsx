@@ -591,7 +591,7 @@ function Permissions({
             ids.some((id) => !role.permission_ids.includes(id))),
     );
     const own = memberRoles[myMembershipId]?.role_id === selected;
-    const can = capabilities.manageRoles && !own;
+    const can = capabilities.manageRoles && !own && Boolean(role?.editable);
     const visible = permissions.filter(
         (p) =>
             (!heldOnly || ids.includes(p.id)) &&
@@ -763,7 +763,11 @@ function Permissions({
                                                 '/roles/' +
                                                 role.id +
                                                 '/permissions',
-                                            { permission_ids: ids },
+                                            {
+                                                permission_ids: ids,
+                                                expected_revision:
+                                                    role.permission_revision,
+                                            },
                                             options,
                                         )
                                     }
@@ -782,7 +786,9 @@ function Permissions({
                                     <input
                                         type="checkbox"
                                         checked={ids.includes(p.id)}
-                                        disabled={busy || !can}
+                                        disabled={
+                                            busy || !can || !p.can_delegate
+                                        }
                                         onChange={(e) =>
                                             edit(
                                                 e.target.checked
