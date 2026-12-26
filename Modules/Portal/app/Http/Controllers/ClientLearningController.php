@@ -3,6 +3,7 @@
 namespace Modules\Portal\Http\Controllers;
 
 use App\Contracts\Learning\ClientLearning;
+use App\Contracts\Learning\ClientLearningResults;
 use App\Contracts\Portal\ClientLanding;
 use App\Models\User;
 use App\Support\CalendarPeriod;
@@ -29,6 +30,20 @@ final readonly class ClientLearningController
         $valid = $request->validate(['filter' => ['nullable', 'in:current,completed,all'], 'search' => ['nullable', 'string', 'max:120'], 'locale' => ['nullable', 'string', 'max:24'], 'sort' => ['nullable', 'in:recent,name,enrolment']]);
 
         return $this->render($request, $user, $landing, 'portal/learning-home', ['learning' => $learning->page($user, $page, ['filter' => $valid['filter'] ?? 'current', 'search' => trim($valid['search'] ?? ''), 'locale' => $valid['locale'] ?? 'all', 'sort' => $valid['sort'] ?? 'recent'])]);
+    }
+
+    public function results(Request $request, ClientLearningResults $results, ClientLearning $learning, ClientLanding $landing): Response
+    {
+        $user = $this->user($request);
+        abort_unless($learning->available($user), 404);
+        $valid = $request->validate(['grant' => ['nullable', 'integer', 'min:1'], 'search' => ['nullable', 'string', 'max:100'], 'coursePage' => ['nullable', 'integer', 'min:1', 'max:1000'], 'page' => ['nullable', 'integer', 'min:1', 'max:1000'], 'tab' => ['nullable', 'in:results,certificates,transcript']]);
+        $data = $results->read($user, isset($valid['grant']) ? (int) $valid['grant'] : null, trim($valid['search'] ?? ''), (int) ($valid['coursePage'] ?? 1), (int) ($valid['page'] ?? 1), $valid['tab'] ?? 'results');
+        abort_if($data === null, 404);
+        if ($request->expectsJson()) {
+            return response()->json($data)->withHeaders(self::HEADERS);
+        }
+
+        return $this->render($request, $user, $landing, 'portal/learning-results', ['results' => $data]);
     }
 
     public function calendar(Request $request, ClientLearning $learning, ClientLanding $landing): Response

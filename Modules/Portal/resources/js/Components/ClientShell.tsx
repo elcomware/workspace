@@ -17,6 +17,7 @@ import {
     Check,
     GraduationCap,
     CalendarDays,
+    ClipboardCheck,
 } from 'lucide-react';
 import { WorkspaceShell } from '@/components/workspace/workspace-shell';
 import type { WorkspaceNavigation } from '@/components/workspace/navigation';
@@ -167,8 +168,10 @@ export function ClientShell({
                     label: t('My learning'),
                     icon: GraduationCap,
                     href: myLearning,
-                    exactOnly:
-                        portalUrl.split('?')[0] === '/portal/learning/calendar',
+                    exactOnly: [
+                        '/portal/learning/calendar',
+                        '/portal/learning/results',
+                    ].includes(portalUrl.split('?')[0]),
                     ownHeading: true,
                 },
                 {
@@ -176,6 +179,13 @@ export function ClientShell({
                     label: t('Calendar'),
                     icon: CalendarDays,
                     href: '/portal/learning/calendar',
+                    ownHeading: true,
+                },
+                {
+                    key: 'client-learning-results',
+                    label: t('Results'),
+                    icon: ClipboardCheck,
+                    href: '/portal/learning/results',
                     ownHeading: true,
                 },
             ],
