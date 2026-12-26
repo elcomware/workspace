@@ -17,6 +17,8 @@ use Modules\Portal\Http\Controllers\PortalInvitationController;
 
 Route::middleware(['auth', 'verified', 'org.member'])->get('/work/{organization:slug}/access/client-accounts', [ClientAccountController::class, 'index'])->name('access.client-accounts.index');
 
+Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization:slug}/access/client-accounts/{client}/password-reset', [ClientAccountController::class, 'passwordReset'])->whereNumber('client')->middleware('throttle:5,1')->name('access.client-accounts.password-reset');
+
 Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization:slug}/access/client-accounts/{client}/projects/{grant}/revoke', [ClientAccountController::class, 'revokeProject'])->whereNumber(['client', 'grant'])->middleware('throttle:10,1')->name('access.client-accounts.projects.revoke');
 
 Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization:slug}/access/client-accounts/{client}/learning/{grant}', [ClientAccountController::class, 'changeLearning'])->whereNumber(['client', 'grant'])->middleware('throttle:10,1')->name('access.client-accounts.learning.change');
