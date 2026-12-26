@@ -9,6 +9,7 @@ enum ClientDocumentKind: string
     case Transcript = 'transcript';
     case Deliverable = 'deliverable';
     case Invoice = 'invoice';
+    case Purchase = 'purchase';
     case Receipt = 'receipt';
     case Generated = 'generated';
 }

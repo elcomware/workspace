@@ -47,15 +47,19 @@ final class PublicCommerce
         return is_string($slug) && $slug !== '' ? Organization::query()->where('slug', $slug)->first() : null;
     }
 
-    public static function ordersUrl(User $buyer): ?string
+    public static function buyerSeller(User $buyer): ?Organization
     {
         if (! Route::has('portal.commerce.orders') || ! $buyer->hasVerifiedEmail()) {
             return null;
         }
         $seller = self::seller();
 
-        return $seller !== null && ! Membership::query()->where('organization_id', $seller->id)->where('user_id', $buyer->id)->exists()
-            ? route('portal.commerce.orders', [], false) : null;
+        return $seller !== null && ! Membership::query()->where('organization_id', $seller->id)->where('user_id', $buyer->id)->exists() ? $seller : null;
+    }
+
+    public static function ordersUrl(User $buyer): ?string
+    {
+        return self::buyerSeller($buyer) === null ? null : route('portal.commerce.orders', [], false);
     }
 
     public static function reviewUrl(string $code): ?string

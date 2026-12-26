@@ -2,6 +2,7 @@
 
 namespace App\Contracts\Sales;
 
+use App\Contracts\Portal\ClientDocumentCursor;
 use App\Models\Organization;
 use App\Models\User;
 
@@ -15,6 +16,11 @@ final class NullBuyerOrderReads implements BuyerOrderReads
     public function pageCandidates(Organization $organization, User $buyer, int $page): array
     {
         return ['ids' => [], 'hasMore' => false];
+    }
+
+    public function documentCandidates(Organization $organization, User $buyer, string $search, ?ClientDocumentCursor $after, int $limit): array
+    {
+        return [];
     }
 
     public function indexedForTraining(Organization $organization, User $buyer, array $consents): array

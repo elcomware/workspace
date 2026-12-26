@@ -4,6 +4,7 @@ namespace App\Contracts\Sales;
 
 use App\Contracts\Commerce\VerifiedCommerceIntent;
 use App\Contracts\Learning\ConsumedTrainingCheckoutConsent;
+use App\Contracts\Portal\ClientDocumentCursor;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Container\Attributes\Bind;
@@ -18,6 +19,9 @@ interface BuyerOrderReads
      * @return array{ids:list<int>,hasMore:bool}
      */
     public function pageCandidates(Organization $organization, User $buyer, int $page): array;
+
+    /** @return list<array{id:int,date:string}> Bounded candidates only; must revalidate consumed identity and immutable orders. */
+    public function documentCandidates(Organization $organization, User $buyer, string $search, ?ClientDocumentCursor $after, int $limit): array;
 
     /** @param list<ConsumedTrainingCheckoutConsent> $consents
      * @return array<int,BuyerOrderProjection>

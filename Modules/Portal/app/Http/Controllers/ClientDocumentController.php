@@ -2,6 +2,7 @@
 
 namespace Modules\Portal\Http\Controllers;
 
+use App\Contracts\Finance\BuyerPaymentReceipt;
 use App\Contracts\Portal\ClientDocumentCursor;
 use App\Contracts\Portal\ClientDocumentKind;
 use App\Contracts\Portal\ClientDocumentProjectScope;
@@ -20,9 +21,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 final readonly class ClientDocumentController
 {
-    private const KINDS = ['certificate', 'completion', 'transcript', 'deliverable', 'invoice'];
+    private const KINDS = ['certificate', 'completion', 'transcript', 'deliverable', 'invoice', 'purchase', 'generated'];
 
-    public function index(Request $request, ClientDocumentRegister $register, ClientDocumentProjectScopes $scopes): Response
+    public function index(Request $request, ClientDocumentRegister $register, ClientDocumentProjectScopes $scopes, BuyerPaymentReceipt $receipts): Response
     {
         $viewer = $request->user();
         abort_unless($viewer instanceof User && $viewer->hasVerifiedEmail(), 403);
@@ -43,7 +44,16 @@ final readonly class ClientDocumentController
         }
         $next = $result['next'];
         $token = $next === null ? null : Crypt::encryptString(json_encode([$viewer->id, $kind?->value, $search, $next->date, $next->kind->value, $next->id], JSON_THROW_ON_ERROR));
-        $documents = ['rows' => $result['rows'], 'selected' => $selected, 'kind' => $kind === null ? 'all' : $kind->value, 'search' => $search, 'cursor' => $valid['cursor'] ?? null, 'nextCursor' => $token, 'kinds' => self::KINDS];
+        $receiptUrl = null;
+        if ($selected?->kind === ClientDocumentKind::Purchase && $selected->reference !== null) {
+            $seller = PublicCommerce::buyerSeller($viewer);
+            if ($seller !== null && $receipts->read($seller, $viewer, $selected->id) !== null) {
+                $receiptUrl = route('portal.commerce.payment.receipt', ['reference' => $selected->reference], false);
+            }
+        }
+        $generationResultUrl = $selected?->kind === ClientDocumentKind::Generated && config('commerce-generation-results.enabled') === true
+            ? route('portal.commerce.generations.result', ['grantId' => $selected->id], false) : null;
+        $documents = ['rows' => $result['rows'], 'selected' => $selected, 'receiptUrl' => $receiptUrl, 'generationResultUrl' => $generationResultUrl, 'generationCsrf' => $generationResultUrl === null ? null : $request->session()->token(), 'kind' => $kind === null ? 'all' : $kind->value, 'search' => $search, 'cursor' => $valid['cursor'] ?? null, 'nextCursor' => $token, 'kinds' => self::KINDS];
         $headers = ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex', 'Referrer-Policy' => 'no-referrer'];
         if ($request->expectsJson()) {
             return response()->json($documents)->withHeaders($headers);

@@ -4,12 +4,16 @@ namespace Modules\Sales\Services\Contracts;
 
 use App\Contracts\Commerce\BuyerOrderAccess;
 use App\Contracts\Commerce\VerifiedEmailFingerprint;
+use App\Contracts\Portal\ClientDocumentCursor;
+use App\Contracts\Portal\ClientDocumentKind;
+use App\Contracts\Portal\ClientDocumentSource;
 use App\Contracts\Sales\AcceptedOrders;
 use App\Contracts\Sales\BuyerOrderProjection;
 use App\Contracts\Sales\BuyerOrderReads;
 use App\Contracts\Sales\BuyerOrderSummary;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\ClientDocumentQuery;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Modules\Sales\Models\SalesCommerceBuyer;
@@ -61,6 +65,25 @@ final class SalesBuyerOrderReads implements BuyerOrderReads
             ->orderByDesc('id')->offset(($page - 1) * 25)->limit(26)->pluck('id');
 
         return ['ids' => array_values($rows->take(25)->map(fn ($id) => (int) $id)->all()), 'hasMore' => $rows->count() > 25 && $page < 1000];
+    }
+
+    public function documentCandidates(Organization $organization, User $buyer, string $search, ?ClientDocumentCursor $after, int $limit): array
+    {
+        $fingerprint = VerifiedEmailFingerprint::for($buyer->email);
+        if (Auth::guard('web')->id() !== $buyer->id || ! $buyer->hasVerifiedEmail() || $fingerprint === null || $limit < 1 || $limit > ClientDocumentSource::MAX_BATCH) {
+            return [];
+        }
+        $account = SalesCommerceBuyer::query()->where('organization_id', $organization->id)->where('user_id', $buyer->id)->first(['id', 'account_id']);
+        if ($account === null) {
+            return [];
+        }
+        $query = DB::table('sales_orders as o')->join('sales_order_lines as l', fn ($j) => $j->on('o.organization_id', 'l.organization_id')->on('o.id', 'l.sales_order_id'))
+            ->where('o.organization_id', $organization->id)->where('o.account_id', $account->account_id)->where('o.commerce_buyer_id', $account->id)->where('o.buyer_email_fingerprint', $fingerprint)
+            ->whereIn('o.origin', ['digital', 'training'])->where('o.status', 'accepted')->whereNotNull('o.buyer_accepted_on')->select('o.id')->selectRaw('DATE(o.buyer_accepted_on) AS date')->distinct();
+        ClientDocumentQuery::search($query, $search, ['o.reference', 'l.title_en', 'l.title_fr']);
+        $rows = ClientDocumentQuery::order($query, ClientDocumentKind::Purchase, 'DATE(o.buyer_accepted_on)', 'o.id', $after)->limit($limit)->get();
+
+        return array_values($rows->map(fn ($row) => ['id' => (int) $row->id, 'date' => (string) $row->date])->all());
     }
 
     public function indexedForTraining(Organization $organization, User $buyer, array $consents): array
