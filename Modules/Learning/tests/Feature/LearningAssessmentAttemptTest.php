@@ -42,6 +42,7 @@ use Modules\Learning\Services\CertificateDesk;
 use Modules\Learning\Services\CertificatePdf;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\CredentialDirectory;
+use Modules\Learning\Services\LearnerDesk;
 use Modules\Learning\Services\LearningDocumentIndex;
 use Modules\Learning\Services\LearningPlayer;
 use Modules\Learning\Services\LearningRegister;
@@ -333,6 +334,17 @@ final class LearningAssessmentAttemptTest extends TestCase
         $registerPath = "/work/{$org->slug}/learning/records";
         $this->get($registerPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/records')->where('register.stats.total', 2)->where('register.stats.completed', 1)->where('register.total', 2));
         $this->getJson($registerPath.'?state=suspended')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('rows.0.id', $grant->id)->assertJsonMissingPath('rows.0.email')->assertJsonMissingPath('rows.0.answers');
+        $this->getJson($registerPath.'?view=learners&learner='.$learner->id.'&grant='.$grant->id)->assertOk()
+            ->assertJsonPath('stats.total', 2)->assertJsonPath('total', 2)
+            ->assertJsonPath('selected.id', $learner->id)->assertJsonPath('selected.enrolments.0.id', $grant->id)
+            ->assertJsonPath('selected.grant.state', 'suspended')->assertJsonPath('selected.grant.canResume', true)
+            ->assertJsonPath('selected.history.0.to', 'suspended')->assertJsonMissingPath('selected.grant.answers');
+        $this->getJson($registerPath.'?view=learners&learner='.$learner->id.'&grant='.$otherGrant->id)->assertNotFound();
+        $this->getJson($registerPath.'?view=learners&learner='.$learner->id.'&grant='.$grant->id.'&tab=results')->assertOk()
+            ->assertJsonPath('selected.results.grantId', $grant->id)->assertJsonPath('selected.results.rows.1.score', 9000);
+        $this->getJson($registerPath.'?view=learners&learner='.$learner->id.'&grant='.$grant->id.'&tab=documents')->assertOk()
+            ->assertJsonPath('selected.documents.reference', $award->reference)->assertJsonMissingPath('selected.documents.credentials.0.storage_key');
+
         $this->actingAs($foreignOwner)->getJson("/work/{$foreign->slug}/learning/records")->assertOk()->assertJsonPath('total', 0);
         $certificateDesk = "/work/{$org->slug}/learning/certificates";
         $this->actingAs($owner)->get($certificateDesk.'?grant='.$grant->id)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/certificates')->where('desk.stats.recorded', 1)->where('desk.total', 1)->where('desk.rows.0.grantId', $grant->id)->where('desk.rows.0.state', 'withdrawn')->where('desk.selected.credential.status', 'withdrawn')->where('desk.selected.credential.id', $replacement->id)->missing('desk.selected.credential.storage_key')->missing('desk.selected.answers'));
@@ -344,6 +356,12 @@ final class LearningAssessmentAttemptTest extends TestCase
         DB::flushQueryLog();
         $register->load($org, '', 'all', 1, 20);
         $smallQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        $learnerDesk = app(LearnerDesk::class);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $learnerDesk->load($org, $actor, $learner->name, 'all', 1, 20, $learner->id, $grant->id, 'enrolments', 1);
+        $smallLearnerQueries = count(DB::getQueryLog());
         DB::disableQueryLog();
         $certificateRegister = app(CertificateDesk::class);
         DB::enableQueryLog();
@@ -378,6 +396,12 @@ final class LearningAssessmentAttemptTest extends TestCase
         $documentQueriesAfterGrowth = count(DB::getQueryLog());
         DB::disableQueryLog();
         expect($documentQueriesAfterGrowth)->toBe($documentQueries)->and(count($afterGrowth))->toBe(count($documents));
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $learnerDesk->load($org, $actor, $learner->name, 'all', 1, 20, $learner->id, $grant->id, 'enrolments', 1);
+        $bigLearnerQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($bigLearnerQueries)->toBe($smallLearnerQueries);
         expect($bigCertificateQueries)->toBe($smallCertificateQueries)->and($bigCertificateRegister['total'])->toBe(31)->and(count($bigCertificateRegister['rows']))->toBe(20);
         expect(count($certificateRegister->load($org, '', 'unissued', 2, null)['rows']))->toBe(10);
         expect($smallQueries)->toBe(3)->and($bigQueries)->toBe(3)->and($big['total'])->toBe(32)->and(count($big['rows']))->toBe(20);
