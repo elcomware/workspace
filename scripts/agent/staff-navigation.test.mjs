@@ -213,3 +213,25 @@ await test('staff invitation navigation is separate from account and role permis
     assert.ok(!keys(model).includes('access-staff-accounts'));
     assert.ok(!keys(model).includes('access-roles'));
 });
+
+await test('client account navigation is independent of staff account and invitation controls', () => {
+    const model = make({
+        ...context,
+        navigation: { ...context.navigation, canViewClientAccounts: true },
+    });
+    const links = model.sections.flatMap((section) => section.links);
+    assert.ok(
+        links.some(
+            (link) =>
+                link.key === 'access-client-accounts' &&
+                link.href === '/work/qa/access/client-accounts',
+        ),
+    );
+    assert.ok(
+        !links.some(
+            (link) =>
+                link.key === 'access-staff-accounts' ||
+                link.key === 'access-staff-invitations',
+        ),
+    );
+});

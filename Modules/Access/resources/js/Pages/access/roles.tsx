@@ -27,7 +27,7 @@ import { Input } from '@/components/ui/input';
 import InputError from '@/components/input-error';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
-import '@Modules/Access/resources/css/role-directory.css';
+import '@styles/design-system/access-register.css';
 
 type Cell = {
     code: string;

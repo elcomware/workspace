@@ -649,3 +649,70 @@
     margin: 0;
     overflow-wrap: anywhere;
 }
+
+.access-client-summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.access-client-summary .access-staff-stat[data-state='all'] {
+    --staff-state: var(--ink);
+}
+.access-client-summary .access-staff-stat[data-state='projects'] {
+    --staff-state: var(--accent);
+}
+.access-client-summary .access-staff-stat[data-state='purchases'] {
+    --staff-state: var(--success);
+}
+.access-client-summary .access-staff-stat[data-state='learning'] {
+    --staff-state: var(--warning);
+}
+.access-client-source-badges {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    max-inline-size: 40%;
+}
+.access-client-records {
+    display: grid;
+    gap: 0.4rem;
+}
+.access-client-records > div {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    border-bottom: 1px solid var(--rule);
+    padding: 0.55rem 0.25rem;
+}
+.access-client-records > div svg {
+    color: var(--accent);
+}
+@media (max-width: 600px) {
+    .access-client-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+.access-client-inspector dl dt {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.access-client-source-badges > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+.access-client-source-badges [data-source='projects'] {
+    color: var(--accent);
+}
+.access-client-source-badges [data-source='purchases'] {
+    color: var(--success);
+}
+.access-client-source-badges [data-source='learning'] {
+    color: var(--warning);
+}
+@media (max-width: 600px) {
+    .access-client-source-badges > span > span {
+        font-size: var(--fs-xs);
+    }
+}

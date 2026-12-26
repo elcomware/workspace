@@ -23,7 +23,7 @@ import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
 import InputError from '@/components/input-error';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
-import '@Modules/Access/resources/css/role-directory.css';
+import '@styles/design-system/access-register.css';
 
 type State = 'pending' | 'accepted' | 'expired' | 'revoked';
 type Row = {
