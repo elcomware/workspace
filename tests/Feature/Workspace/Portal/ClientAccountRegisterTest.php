@@ -9,6 +9,8 @@ use Modules\Access\Models\Permission;
 use Modules\Access\Models\Role;
 use Modules\Delivery\Actions\CreateProject;
 use Modules\Portal\Actions\GrantPortalAccess;
+use Modules\Portal\Actions\RevokePortalAccess;
+use Modules\Portal\Models\PortalAccess;
 use Modules\Portal\Queries\ClientAccountRegister;
 use Modules\Sales\Actions\CreateAccount;
 use Modules\Sales\Actions\CreateContact;
@@ -33,6 +35,19 @@ it('lists real distinct client identities only for separate delegated account vi
     $this->actingAs($ordinary)->get($path)->assertForbidden()->assertDontSee($client->email);
     $this->actingAs($owner)->get($path)->assertOk()->assertInertia(fn (Assert $p) => $p->component('portal/client-accounts')->where('register.stats.clients', 1)->where('register.stats.projects', 1)->where('register.rows.0.id', $client->id)->where('register.rows.0.projects', 2)->where('register.rows.0.purchases', 0)->where('register.selected.id', $client->id)->where('workspace.navigation.canViewClientAccounts', true))->assertDontSee('Private project title');
     $this->get($path.'?client='.$ordinary->id)->assertNotFound();
+    $this->get($path.'?client='.$client->id.'&detail=projects')->assertOk()
+        ->assertInertia(fn (Assert $p) => $p->where('canViewProjects', true)->has('projectAccess.rows', 2)
+            ->where('projectAccess.rows.0.name', 'Private project title B')->where('projectAccess.rows.0.state', 'available')
+            ->where('projectAccess.rows.0.canApprove', true));
+    $this->get($path.'?client='.$ordinary->id.'&detail=projects')->assertNotFound();
+    $grant = PortalAccess::query()->where('organization_id', $org->id)->where('project_id', $project->id)->sole();
+    app(RevokePortalAccess::class)->handle($org, $actor, $grant);
+    $this->get($path.'?client='.$client->id.'&detail=projects')->assertOk()
+        ->assertInertia(fn (Assert $p) => $p->where('projectAccess.rows.0.state', 'revoked')->where('projectAccess.rows.0.canApprove', false));
+    $project->forceFill(['client_access' => false])->save();
+    $this->get($path.'?client='.$client->id.'&detail=projects')->assertOk()
+        ->assertInertia(fn (Assert $p) => $p->where('projectAccess.rows.0.name', null));
+    $project->forceFill(['client_access' => true])->save();
     $this->get($path.'?source=purchases')->assertOk()->assertInertia(fn (Assert $p) => $p->has('register.rows', 0)->where('register.total', 0));
     $permission = Permission::query()->where('organization_id', $org->id)->where('code', 'access.client_accounts.view')->sole();
     $role = Role::create(['organization_id' => $org->id, 'code' => 'client_register_reader', 'title' => 'Client register reader']);
@@ -41,6 +56,7 @@ it('lists real distinct client identities only for separate delegated account vi
     $provision->addMember($org, $reader, $reader->name, 'client_register_reader', $actor);
     $this->actingAs($reader)->get($path)->assertOk()->assertInertia(fn (Assert $p) => $p->where('workspace.navigation.canViewClientAccounts', true)->where('workspace.navigation.canViewStaffAccounts', false));
     $this->get('/work/'.$org->slug.'/access/staff-accounts')->assertForbidden();
+    $this->get($path.'?client='.$client->id.'&detail=projects')->assertForbidden();
     $this->actingAs($client)->get($path)->assertNotFound();
 
     // A populated page is a bounded register, not a per-client portal lookup.
