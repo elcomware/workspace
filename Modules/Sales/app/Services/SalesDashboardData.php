@@ -316,10 +316,10 @@ final class SalesDashboardData
         // Only the selected lead needs the immutable commercial request; never send
         // large frozen scope/terms for every row or query once per lead.
         foreach ($leads as $index => $lead) {
-            if ($lead['id'] !== $selectedLead || ! is_int($lead['enquiryId'])) {
+            if (! $canPipeline || $lead['id'] !== $selectedLead || ! is_int($lead['enquiryId'])) {
                 continue;
             }
-            $fixed = $this->fixedOrders->selected($organization, $lead['enquiryId'], $canManage && $this->access->allowsPermissionCodes($permissions, 'sales.orders.view'), $canManage && $this->access->allowsPermissionCodes($permissions, 'sales.orders.create'), $lead['stage']);
+            $fixed = $this->fixedOrders->selected($organization, $lead['enquiryId'], $this->access->allowsPermissionCodes($permissions, 'sales.orders.view'), $canAccounts && $this->access->allowsPermissionCodes($permissions, 'sales.orders.create'), $lead['stage']);
             if ($fixed !== null) {
                 $leads[$index]['fixedRequest'] = $fixed['snapshot'];
                 if ($fixed['order'] !== null) {
@@ -348,6 +348,14 @@ final class SalesDashboardData
             ],
 
             'salesAccess' => ['pipeline' => $canPipeline, 'contacts' => $canContacts, 'accounts' => $canAccounts, 'proposals' => $canProposals,
+                'pipelineCreate' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.create'),
+                'pipelineUpdate' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.update'),
+                'pipelineUpdateLinked' => $canPipeline && $canContacts && $canAccounts && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.update') && $this->access->allowsPermissionCodes($permissions, 'sales.contacts.update') && $this->access->allowsPermissionCodes($permissions, 'sales.accounts.update'),
+                'pipelineMove' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.move'),
+                'pipelineClose' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.close'),
+                'pipelineImport' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.create') && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.import'),
+                'pipelineFollowUp' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.follow_up'),
+                'pipelineLog' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.log'),
                 'pipelineExport' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.export'),
                 'accountsCreate' => $canAccounts && $this->access->allowsPermissionCodes($permissions, 'sales.accounts.create'),
                 'contactsCreate' => $canContacts && $canAccounts && $this->access->allowsPermissionCodes($permissions, 'sales.contacts.create'),

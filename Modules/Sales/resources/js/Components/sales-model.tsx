@@ -136,6 +136,14 @@ export type SalesProps = {
         contacts: boolean;
         accounts: boolean;
         proposals: boolean;
+        pipelineCreate: boolean;
+        pipelineUpdate: boolean;
+        pipelineUpdateLinked: boolean;
+        pipelineMove: boolean;
+        pipelineClose: boolean;
+        pipelineImport: boolean;
+        pipelineFollowUp: boolean;
+        pipelineLog: boolean;
         pipelineExport: boolean;
         contactsExport: boolean;
         accountsCreate: boolean;

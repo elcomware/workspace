@@ -34,7 +34,7 @@ final class OrdersController
         $request->validate(['open' => ['nullable', 'integer', 'min:1']]);
 
         $data = $register->forOrganization($organization, $request->filled('open') ? $request->integer('open') : null);
-        if ($data['selected'] !== null && ! $this->access->allowsPermissionCodes($codes, 'sales.manage')) {
+        if ($data['selected'] !== null && ! $this->access->allowsPermissionCodes($codes, 'sales.pipeline.view')) {
             $data['selected']['source_request'] = null;
         }
         $response = Inertia::render('sales/orders', [

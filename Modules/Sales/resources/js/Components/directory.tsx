@@ -1043,7 +1043,7 @@ function PipelineTable({
             ]}
             actions={(l) => {
                 if (l.contactOnly)
-                    return !c.canManage
+                    return !c.salesAccess.pipelineCreate
                         ? []
                         : [
                               {
@@ -1099,7 +1099,7 @@ function PipelineTable({
                               },
                           ]
                         : []),
-                    ...(c.canManage && l.stage === 'New'
+                    ...(c.salesAccess.pipelineMove && l.stage === 'New'
                         ? [
                               {
                                   icon: actionIcons.start,
@@ -1108,7 +1108,7 @@ function PipelineTable({
                               },
                           ]
                         : []),
-                    ...(c.canManage && l.stage === 'Lost'
+                    ...(c.salesAccess.pipelineMove && l.stage === 'Lost'
                         ? [
                               {
                                   icon: actionIcons.reopen,
@@ -1120,20 +1120,32 @@ function PipelineTable({
                 ];
             }}
             bulk={
-                !c.canManage
-                    ? undefined
-                    : [
-                          {
-                              icon: actionIcons.assign,
-                              label: t('Assign open enquiries to me'),
-                              run: (rows) => assign(rows, false),
-                          },
-                          {
-                              icon: actionIcons.followUp,
-                              label: t('Follow up open enquiries tomorrow'),
-                              run: (rows) => assign(rows, true),
-                          },
+                c.salesAccess.pipelineUpdate || c.salesAccess.pipelineFollowUp
+                    ? [
+                          ...(c.salesAccess.pipelineUpdate
+                              ? [
+                                    {
+                                        icon: actionIcons.assign,
+                                        label: t('Assign open enquiries to me'),
+                                        run: (rows: Lead[]) =>
+                                            assign(rows, false),
+                                    },
+                                ]
+                              : []),
+                          ...(c.salesAccess.pipelineFollowUp
+                              ? [
+                                    {
+                                        icon: actionIcons.followUp,
+                                        label: t(
+                                            'Follow up open enquiries tomorrow',
+                                        ),
+                                        run: (rows: Lead[]) =>
+                                            assign(rows, true),
+                                    },
+                                ]
+                              : []),
                       ]
+                    : undefined
             }
         />
     );
@@ -1421,30 +1433,24 @@ export function Directory({ c }: { c: Ctx }) {
                             </button>
                         </div>
                     )}
-                    {c.canManage && (
-                        <>
-                            <button
-                                className="sales-btn sales-import-btn"
-                                aria-label={t('Import prospects')}
-                                onClick={() => setImporting(true)}
-                            >
-                                <Upload />
-                                <span>{t('Import prospects')}</span>
-                            </button>
-                            {
-                                <button
-                                    className="sales-btn sales-primary"
-                                    onClick={() => setAdded(true)}
-                                >
-                                    <Plus />
-                                    {t(
-                                        contacts
-                                            ? 'Add contact'
-                                            : 'New enquiry',
-                                    )}
-                                </button>
-                            }
-                        </>
+                    {c.salesAccess.pipelineImport && (
+                        <button
+                            className="sales-btn sales-import-btn"
+                            aria-label={t('Import prospects')}
+                            onClick={() => setImporting(true)}
+                        >
+                            <Upload />
+                            <span>{t('Import prospects')}</span>
+                        </button>
+                    )}
+                    {c.salesAccess.pipelineCreate && (
+                        <button
+                            className="sales-btn sales-primary"
+                            onClick={() => setAdded(true)}
+                        >
+                            <Plus />
+                            {t(contacts ? 'Add contact' : 'New enquiry')}
+                        </button>
                     )}
                 </div>
             </div>
@@ -1618,7 +1624,7 @@ export function Directory({ c }: { c: Ctx }) {
                     </h3>
                     {c.leads.length ? (
                         <Button onClick={reset}>{t('Clear filters')}</Button>
-                    ) : c.canManage ? (
+                    ) : c.salesAccess.pipelineCreate ? (
                         <>
                             <p>
                                 {t(
@@ -1666,7 +1672,10 @@ export function Directory({ c }: { c: Ctx }) {
                                     data-over={over === lane}
                                     key={lane}
                                     onDragOver={(e) => {
-                                        if (lane === 'Won' || !c.canManage)
+                                        if (
+                                            lane === 'Won' ||
+                                            !c.salesAccess.pipelineMove
+                                        )
                                             return;
                                         e.preventDefault();
                                         setOver(lane);
@@ -1707,7 +1716,8 @@ export function Directory({ c }: { c: Ctx }) {
                                                 className="sales-card"
                                                 data-open={cards.isOpen(l.id)}
                                                 draggable={
-                                                    isOpen(l) && c.canManage
+                                                    isOpen(l) &&
+                                                    c.salesAccess.pipelineMove
                                                 }
                                                 onDragStart={(e) => {
                                                     e.dataTransfer.setData(
@@ -1721,11 +1731,14 @@ export function Directory({ c }: { c: Ctx }) {
                                                 <div
                                                     className="sales-card-heading"
                                                     data-draggable={
-                                                        isOpen(l) && c.canManage
+                                                        isOpen(l) &&
+                                                        c.salesAccess
+                                                            .pipelineMove
                                                     }
                                                 >
                                                     {isOpen(l) &&
-                                                        c.canManage && (
+                                                        c.salesAccess
+                                                            .pipelineMove && (
                                                             <GripVertical
                                                                 className="sales-drag-grip"
                                                                 aria-hidden="true"

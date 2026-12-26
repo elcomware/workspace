@@ -23,7 +23,7 @@ final class ContactDuplicateAdvisoryController
                 && $access->hasPermission($user, $organization, 'sales.accounts.view')
                 && $access->hasPermission($user, $organization, 'sales.contacts.create'), 403);
         } else {
-            abort_unless($access->hasPermission($user, $organization, 'sales.manage'), 403);
+            abort_unless($access->hasPermission($user, $organization, 'sales.pipeline.view') && $access->hasPermission($user, $organization, 'sales.pipeline.create'), 403);
         }
         $validated = $request->validate([
             'contacts' => ['required', 'array', 'list', 'min:1', 'max:100'],
@@ -49,7 +49,7 @@ final class ContactDuplicateAdvisoryController
                 throw ValidationException::withMessages(['contacts.'.$index => __('Enter a valid email or number.')]);
             }
         }
-        $matches = $advisory->matches($organization->id, $contacts, $brief, $scope !== 'contacts');
+        $matches = $advisory->matches($organization->id, $contacts, $brief, $scope !== 'contacts', $access->hasPermission($user, $organization, 'sales.contacts.view'));
 
         return response()->json($matches === null ? ['matches' => null] : ['matches' => $matches], $matches === null ? 503 : 200,
             ['Cache-Control' => 'private, no-store']);
