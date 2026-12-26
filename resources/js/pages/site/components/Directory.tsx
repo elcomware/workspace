@@ -250,12 +250,14 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
     }
     if (slot === 'rail') {
         if (config.authoritative) {
-            const links = publishedShortcuts(config, lang, [
-                'services',
-                'pricing',
-                'resources',
-                'contact',
-            ]);
+            const links =
+                config.rail ??
+                publishedShortcuts(config, lang, [
+                    'services',
+                    'pricing',
+                    'resources',
+                    'contact',
+                ]);
             return (
                 <>
                     {links.map((item) => (

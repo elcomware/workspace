@@ -36,6 +36,11 @@ final class LiveSiteMenu implements PublishedSiteMenu
         }
         $blank = ['en' => '', 'fr' => ''];
         $result = ['header' => [], 'footer' => [], 'tagline' => $blank, 'cta' => $blank + ['id' => 'cta', 'href' => '#', 'icon' => 'messages', 'hidden' => true, 'resolved' => true]];
+        foreach (MenuTree::SHORTCUTS as $placement) {
+            if ($published->contains('placement', $placement)) {
+                $result[$placement] = [];
+            }
+        }
         $locales = Locale::query()->where('organization_id', $organizationId)
             ->whereIn('id', SiteLocale::query()->where('organization_id', $organizationId)->where('site_id', $site->id)->where('enabled', true)->select('locale_id'))
             ->orderByRaw('CASE WHEN id = ? THEN 0 ELSE 1 END', [$site->default_locale_id])->orderBy('id')->get();
@@ -59,7 +64,7 @@ final class LiveSiteMenu implements PublishedSiteMenu
                 continue;
             }
             $own = $byMenu->get($menu->id, collect());
-            $nodes = $this->tree($own, $routes, $locale, $organizationSlug, $language, $enabledLanguages, null, $placement === 'cta' ? 2 : 0, $publishedImages);
+            $nodes = $this->tree($own, $routes, $locale, $organizationSlug, $language, $enabledLanguages, null, MenuTree::flat($placement) ? 2 : 0, $publishedImages);
             if ($placement === 'cta') {
                 $result['cta'] = $nodes[0] ?? $result['cta'];
             } else {

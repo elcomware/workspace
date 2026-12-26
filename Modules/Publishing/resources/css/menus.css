@@ -576,3 +576,36 @@ html .ws-root .mn-builder .mn-show:hover {
 .mn-tree .kit-tree-chevron {
     flex: none;
 }
+
+.mn-shortcut-notice {
+    margin: 10px 12px;
+    color: var(--quiet);
+    font-size: var(--fs-sm);
+}
+.mn-shortcut-notice .cms-button {
+    margin-block-start: 8px;
+}
+.mn-shortcut-preview {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 16px;
+}
+
+.mn-locations {
+    flex-wrap: wrap;
+    min-inline-size: 0;
+}
+@container cms (max-width: 520px) {
+    .mn-builder .mn-targets {
+        flex-wrap: wrap;
+    }
+    .mn-builder .mn-locations {
+        flex: 1 1 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .mn-builder .mn-targets .cms-locale-picker {
+        min-inline-size: 0;
+    }
+}

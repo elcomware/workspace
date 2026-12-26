@@ -373,7 +373,8 @@ export function SiteLayout({
           ? { ...defaultMenus, contact }
           : defaultMenus;
     const shortcuts = config.authoritative
-        ? publishedShortcuts(config, lang, ['contact', 'careers'])
+        ? (config.utility ??
+          publishedShortcuts(config, lang, ['contact', 'careers']))
         : null;
 
     return (

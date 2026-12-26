@@ -43,7 +43,7 @@ final class SaveMenuBuilder
     {
         $this->assertSite($organization, $site);
         $tags = array_values($this->tree->languages($site)->pluck('tag')->map(static fn (mixed $t): string => (string) $t)->all());
-        $clean = $this->normalise($document, $tags, false);
+        $clean = $this->normalise($this->preserveShortcuts($document, $site, $organization->slug), $tags, false);
 
         DB::transaction(function () use ($actor, $site, $clean) {
             $clean = $this->mediaIcons($actor, $site, $clean, 'menu-draft');
@@ -59,13 +59,13 @@ final class SaveMenuBuilder
         $this->assertSite($organization, $site);
         $languages = $this->tree->languages($site);
         $tags = array_values($languages->pluck('tag')->map(static fn (mixed $t): string => (string) $t)->all());
-        $clean = $this->normalise($document, $tags, true);
+        $clean = $this->normalise($this->preserveShortcuts($document, $site, $organization->slug), $tags, true);
 
         DB::transaction(function () use ($organization, $site, $languages, $clean, $actor): void {
             $clean = $this->mediaIcons($actor, $site, $clean, 'menu');
             $this->mediaIcons($actor, $site, [], 'menu-draft');
             $pageIds = [];
-            foreach ([...$clean['header'], ...$clean['footer'], $clean['cta']] as $group) {
+            foreach ([...$clean['header'], ...$clean['footer'], ...($clean['utility'] ?? []), ...($clean['rail'] ?? []), $clean['cta']] as $group) {
                 $this->collectPages($group, $pageIds);
             }
             $routes = PageRoute::query()
@@ -96,6 +96,9 @@ final class SaveMenuBuilder
                 };
 
                 foreach (MenuTree::PLACEMENTS as $placement) {
+                    if (in_array($placement, MenuTree::SHORTCUTS, true) && ! array_key_exists($placement, $clean)) {
+                        continue;
+                    }
                     $menu = Menu::query()->firstOrCreate([
                         'organization_id' => $organization->id,
                         'site_id' => $site->id,
@@ -106,7 +109,7 @@ final class SaveMenuBuilder
                         $menu->forceFill(['tagline' => $clean['tagline'][$locale->tag] ?? ''])->save();
                     }
                     $roots = $placement === 'cta' ? [$clean['cta']] : $clean[$placement];
-                    $this->writeMenu($organization, $menu, $roots, $locale->tag, $target, $placement === 'cta' ? 2 : 0);
+                    $this->writeMenu($organization, $menu, $roots, $locale->tag, $target, MenuTree::flat($placement) ? 2 : 0);
                 }
             }
 
@@ -220,6 +223,25 @@ final class SaveMenuBuilder
         return $tree;
     }
 
+    /** Preserve configured placements when an older editor omits the new fields.
+     * @param  array<string,mixed>  $document
+     * @return array<string,mixed>
+     */
+    private function preserveShortcuts(array $document, Site $site, string $slug): array
+    {
+        if (array_key_exists('utility', $document) && array_key_exists('rail', $document)) {
+            return $document;
+        }
+        $published = $this->tree->published($site, $slug);
+        foreach (MenuTree::SHORTCUTS as $placement) {
+            if (! array_key_exists($placement, $document) && array_key_exists($placement, $published)) {
+                $document[$placement] = $published[$placement];
+            }
+        }
+
+        return $document;
+    }
+
     private function assertSite(Organization $organization, Site $site): void
     {
         abort_unless($site->organization_id === $organization->id, 404);
@@ -230,7 +252,7 @@ final class SaveMenuBuilder
      *
      * @param  array<string, mixed>  $document
      * @param  list<string>  $tags
-     * @return array{contact: array<string, string>, header: list<array<string, mixed>>, footer: list<array<string, mixed>>, tagline: array<string, string>, cta: array<string, mixed>}
+     * @return array{contact: array<string, string>, header: list<array<string, mixed>>, footer: list<array<string, mixed>>, tagline: array<string, string>, cta: array<string, mixed>, utility?: list<array<string,mixed>>, rail?: list<array<string,mixed>>}
      */
     private function normalise(array $document, array $tags, bool $publishing): array
     {
@@ -300,7 +322,15 @@ final class SaveMenuBuilder
                 $fail('Each location can hold up to 16 menus.');
             }
 
-            return array_values(array_map(fn (mixed $g): array => $node($g, 0), $groups));
+            if (MenuTree::flat($name)) {
+                foreach ($groups as $group) {
+                    if (is_array($group) && (! empty($group['columns']) || ! empty($group['links']))) {
+                        $fail('Quick links cannot contain submenus.');
+                    }
+                }
+            }
+
+            return array_values(array_map(fn (mixed $g): array => $node($g, MenuTree::flat($name) ? 2 : 0), $groups));
         };
 
         $contact = [];
@@ -316,12 +346,19 @@ final class SaveMenuBuilder
             $fail('Check the email field in Contact details.');
         }
 
-        return [
+        $clean = [
             'contact' => $contact,
             'header' => $zone('header'),
             'footer' => $zone('footer'),
             'tagline' => $text($document['tagline'] ?? [], 200),
             'cta' => $node($document['cta'] ?? null, 2, true),
         ];
+        foreach (MenuTree::SHORTCUTS as $placement) {
+            if (array_key_exists($placement, $document)) {
+                $clean[$placement] = $zone($placement);
+            }
+        }
+
+        return $clean;
     }
 }

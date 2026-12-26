@@ -41,6 +41,11 @@ final class MenusScreenData
         $draft = is_array($decodedDraft) && isset($decodedDraft['header'], $decodedDraft['footer'], $decodedDraft['cta'])
             ? $decodedDraft
             : $published;
+        foreach (MenuTree::SHORTCUTS as $placement) {
+            if (! array_key_exists($placement, $draft) && array_key_exists($placement, $published)) {
+                $draft[$placement] = $published[$placement];
+            }
+        }
 
         $languages = $this->tree->languages($site)->map(static function (Locale $locale): array {
             $rawLabel = $locale->getAttribute('label');

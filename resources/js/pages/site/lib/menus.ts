@@ -42,6 +42,8 @@ export type MenuConfig = {
     contact?: PublicContact;
     header: MenuGroup[];
     footer: MenuGroup[];
+    utility?: MenuLink[];
+    rail?: MenuLink[];
     tagline: Translation;
     cta: MenuLink;
 };
