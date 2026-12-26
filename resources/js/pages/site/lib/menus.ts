@@ -7,6 +7,8 @@ export type MenuLink = Translation & {
     icon: string;
     hidden: boolean;
     desc?: Translation;
+    iconMedia?: string | null;
+    resolved?: boolean;
 };
 export type MenuColumn = Translation & {
     id: string;
@@ -14,6 +16,8 @@ export type MenuColumn = Translation & {
     icon: string;
     hidden?: boolean;
     links: MenuLink[];
+    iconMedia?: string | null;
+    resolved?: boolean;
 };
 export type MenuGroup = Omit<MenuLink, 'desc'> & { columns: MenuColumn[] };
 export const publicContact = {
@@ -34,6 +38,7 @@ export type PublicContact = typeof publicContact & {
 };
 export type MenuConfig = {
     careersAdded?: boolean;
+    authoritative?: boolean;
     contact?: PublicContact;
     header: MenuGroup[];
     footer: MenuGroup[];
@@ -89,6 +94,61 @@ export function menuHref(href: string, lang: Lang): string {
     } catch {
         return '#';
     }
+}
+
+/** Resolved public CMS links have already been checked against site and publication. */
+export function menuItemHref(
+    item: { href: string; resolved?: boolean },
+    lang: Lang,
+): string {
+    if (!item.resolved) return menuHref(item.href, lang);
+    const href = item.href;
+    if (typeof href !== 'string' || /[\s\\\p{Cc}]/u.test(href)) return '#';
+    if (/^https:\/\//i.test(href)) return menuHref(href, lang);
+    if (!href.startsWith('/') || href.startsWith('//')) return '#';
+    try {
+        const url = new URL(href, 'https://elcomware.invalid');
+        if (
+            url.origin !== 'https://elcomware.invalid' ||
+            url.pathname !== href.split(/[?#]/)[0] ||
+            !/^\/[a-zA-Z0-9/_-]*$/.test(url.pathname)
+        )
+            return '#';
+        return href;
+    } catch {
+        return '#';
+    }
+}
+
+/** Utility/rail shortcuts derive from the published tree, never resurrect hidden items. */
+export function publishedShortcuts(
+    config: MenuConfig,
+    lang: Lang,
+    destinations: readonly string[],
+): MenuLink[] {
+    const flattened: MenuLink[] = [];
+    for (const group of [...config.header, ...config.footer]) {
+        if (group.hidden) continue;
+        flattened.push(group);
+        for (const column of group.columns) {
+            if (column.hidden) continue;
+            flattened.push({ ...column, hidden: false });
+            for (const item of column.links)
+                if (!item.hidden) flattened.push(item);
+        }
+    }
+    const used = new Set<string>();
+    return flattened.filter((item) => {
+        const href = menuItemHref(item, lang);
+        if (!href.startsWith('/' + lang + '/')) return false;
+        const path = href
+            .slice(lang.length + 2)
+            .split(/[?#]/)[0]
+            .replace(/\/$/, '');
+        if (!destinations.includes(path) || used.has(path)) return false;
+        used.add(path);
+        return true;
+    });
 }
 
 function link(

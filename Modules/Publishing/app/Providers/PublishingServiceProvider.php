@@ -3,6 +3,7 @@
 namespace Modules\Publishing\Providers;
 
 use App\Contracts\Publishing\PublishedMenuIcons;
+use App\Contracts\Publishing\PublishedSiteMenu;
 use App\Contracts\Publishing\PublishedWebsite;
 use App\Contracts\Publishing\SiteContent;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -12,6 +13,7 @@ use Modules\Publishing\Models\ContentBlock;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\ResourceItem;
 use Modules\Publishing\Models\Site;
+use Modules\Publishing\Services\Contracts\LiveSiteMenu;
 use Modules\Publishing\Services\Contracts\LiveWebsite;
 use Modules\Publishing\Services\Contracts\PublishingMediaSpace;
 use Modules\Publishing\Services\Contracts\PublishingSiteContent;
@@ -27,6 +29,7 @@ class PublishingServiceProvider extends ModuleServiceProvider
     public array $bindings = [
         PublishedWebsite::class => LiveWebsite::class,
         PublishedMenuIcons::class => LiveWebsite::class,
+        PublishedSiteMenu::class => LiveSiteMenu::class,
         SiteContent::class => PublishingSiteContent::class,
     ];
 

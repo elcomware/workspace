@@ -11,9 +11,9 @@ use App\Contracts\People\VacancyApplicant;
 use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Portal\ClientPortalHighlights;
 use App\Contracts\Publishing\PublishedEntry;
-use App\Contracts\Publishing\PublishedMenuIcons;
 use App\Contracts\Publishing\PublishedOffers;
 use App\Contracts\Publishing\PublishedPage;
+use App\Contracts\Publishing\PublishedSiteMenu;
 use App\Contracts\Publishing\PublishedWebsite;
 use App\Contracts\Sales\EnquiryIntake;
 use App\Contracts\Sales\EnquirySubmissionConflict;
@@ -528,7 +528,7 @@ final class WebsiteController
                 ->as(PublicSiteTranslations::version($locale)),
             'path' => $path,
             'contact' => $this->contact(),
-            'menuIcons' => fn () => app(PublishedMenuIcons::class)->forSite((int) Organization::where('slug', $this->organizationSlug())->value('id')),
+            'menus' => fn () => app(PublishedSiteMenu::class)->forSite((int) Organization::where('slug', $this->organizationSlug())->value('id'), $this->organizationSlug(), $locale),
             'signedIn' => auth()->check(),
             'entries' => fn () => $this->entriesForLanguage($this->feed()['entries'], $lang),
         ];
