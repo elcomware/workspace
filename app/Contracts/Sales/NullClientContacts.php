@@ -11,6 +11,11 @@ final class NullClientContacts implements ClientContacts
         return [];
     }
 
+    public function invitationChoices(int $organizationId, int $accountId, string $search): array
+    {
+        return [];
+    }
+
     public function find(int $organizationId, int $contactId): ?ClientContact
     {
         return null;

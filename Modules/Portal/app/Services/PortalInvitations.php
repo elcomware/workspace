@@ -11,7 +11,9 @@ use App\Models\Membership;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\InvitedIdentity;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -32,12 +34,22 @@ final class PortalInvitations
         private readonly PortalGrantEligibility $eligibility,
     ) {}
 
-    /** @param array{project_id:int, contact_id:int, can_approve:bool, expires_at:?string} $data */
-    public function issue(Organization $organization, Membership $actor, array $data): void
-    {
-        abort_unless($this->issuer($organization, $actor->id) !== null, 403);
+    private const string LEGACY = 'portal.manage';
 
-        DB::transaction(function () use ($organization, $actor, $data): void {
+    private const string ISSUE = 'access.client_invitations.issue';
+
+    private const string VIEW = 'access.client_invitations.view';
+
+    private const string REVOKE = 'access.client_invitations.revoke';
+
+    /** @param array{project_id:int, contact_id:int, can_approve:bool, expires_at:?string} $data */
+    public function issue(Organization $organization, Membership $actor, array $data, bool $canonical = false): void
+    {
+        $permission = $canonical ? self::ISSUE : self::LEGACY;
+        abort_unless($this->issuer($organization, $actor->id, $permission) !== null, 403);
+        abort_if($canonical && Auth::guard('web')->id() !== $actor->user_id, 403);
+
+        DB::transaction(function () use ($organization, $actor, $data, $permission, $canonical): void {
             $project = $this->projects->find($organization->id, $data['project_id']);
             $contact = $this->contacts->find($organization->id, $data['contact_id']);
             if ($project === null || ! $project->clientAccess || $contact === null || $contact->accountId !== $project->accountId || $contact->email === null || trim($contact->email) === '') {
@@ -60,15 +72,27 @@ final class PortalInvitations
                 throw ValidationException::withMessages(['contact_id' => __('This contact already has project access. Manage the existing grant in Client spaces.')]);
             }
 
-            PortalInvitation::query()->where('organization_id', $organization->id)
+            $this->lockIssuer($organization, $actor, $permission);
+            $outstanding = PortalInvitation::query()->where('organization_id', $organization->id)
                 ->where('project_id', $project->id)
                 ->where(fn ($query) => $query->where('contact_id', $contact->id)->orWhere('user_id', $recipient->id))
-                ->whereNull('accepted_at')->whereNull('revoked_at')->update(['revoked_at' => now()]);
+                ->whereNull('accepted_at')->whereNull('revoked_at');
+            $pending = (clone $outstanding)->where('expires_at', '>', now())
+                ->where(fn ($q) => $q->whereNull('access_expires_at')->orWhere('access_expires_at', '>', now()));
+            if (! $canonical) {
+                $pending->where('issuer_permission', '!=', self::LEGACY);
+            }
+            if ($pending->exists()) {
+                throw ValidationException::withMessages(['contact_id' => __('A pending invitation already exists. Cancel it before issuing another.')]);
+            }
+            if (! $canonical) {
+                $outstanding->where('issuer_permission', self::LEGACY)->update(['revoked_at' => now()]);
+            }
 
             $token = bin2hex(random_bytes(32));
             $invite = PortalInvitation::create([
                 'organization_id' => $organization->id, 'project_id' => $project->id,
-                'contact_id' => $contact->id, 'user_id' => $recipient->id, 'invited_by' => $actor->id,
+                'contact_id' => $contact->id, 'user_id' => $recipient->id, 'invited_by' => $actor->id, 'issuer_permission' => $permission,
                 'email' => $email, 'token_hash' => hash('sha256', $token),
                 'can_approve' => $data['can_approve'], 'expires_at' => now()->addHours(48),
                 'access_expires_at' => $data['expires_at'] === null ? null : Carbon::parse($data['expires_at']),
@@ -79,15 +103,24 @@ final class PortalInvitations
         });
     }
 
-    public function revoke(Organization $organization, Membership $actor, int $id): void
+    public function revoke(Organization $organization, Membership $actor, int $id, ?string $reason = null): void
     {
-        abort_unless($this->issuer($organization, $actor->id) !== null, 403);
+        $canonical = $reason !== null;
+        abort_if($canonical && Auth::guard('web')->id() !== $actor->user_id, 403);
 
-        DB::transaction(function () use ($organization, $actor, $id): void {
+        DB::transaction(function () use ($organization, $actor, $id, $reason, $canonical): void {
             $invite = PortalInvitation::query()->where('organization_id', $organization->id)
                 ->whereNull('accepted_at')->whereNull('revoked_at')->lockForUpdate()->findOrFail($id);
+            if ($canonical) {
+                abort_unless($invite->isPending(), 404);
+                $this->access->lockGlobalPermission($organization, $actor, self::VIEW);
+                $this->access->lockGlobalPermission($organization, $actor, self::REVOKE);
+            } else {
+                abort_unless($invite->issuer_permission === self::LEGACY, 403);
+                $this->lockIssuer($organization, $actor, self::LEGACY);
+            }
             $invite->update(['revoked_at' => now()]);
-            $this->audit->record($organization, $actor, 'portal.invitation.revoked', 'portal_invitation', $invite->id, ['project_id' => $invite->project_id]);
+            $this->audit->record($organization, $actor, 'portal.invitation.revoked', 'portal_invitation', $invite->id, ['project_id' => $invite->project_id, ...($canonical ? ['reason' => $reason] : [])]);
         });
     }
 
@@ -108,8 +141,13 @@ final class PortalInvitations
                 ->where('user_id', $recipient->id)->lockForUpdate()->firstOrFail();
             abort_unless($recipient->hasVerifiedEmail() && $this->deliverableProject($invite, $recipient) !== null, 404);
             $organization = Organization::query()->findOrFail($invite->organization_id);
-            $issuer = $this->issuer($organization, $invite->invited_by);
+            $issuer = $this->issuer($organization, $invite->invited_by, $invite->issuer_permission);
             abort_unless($issuer !== null, 404);
+            try {
+                $this->lockIssuer($organization, $issuer, $invite->issuer_permission);
+            } catch (AuthorizationException) {
+                abort(404);
+            }
 
             // A concurrently created active grant is a conflict, never an accepted no-op.
             $grant = $this->grants->handle($organization, $issuer, [
@@ -134,7 +172,7 @@ final class PortalInvitations
         }
 
         $organization = Organization::query()->find($invite->organization_id);
-        if ($organization === null || $this->issuer($organization, $invite->invited_by) === null) {
+        if ($organization === null || $this->issuer($organization, $invite->invited_by, $invite->issuer_permission) === null) {
             return null;
         }
 
@@ -148,11 +186,24 @@ final class PortalInvitations
         return isset($this->eligibility->verifiedProjects($invite->organization_id, [$project->id => $project->accountId])[$project->id]) ? $project : null;
     }
 
-    private function issuer(Organization $organization, int $id): ?Membership
+    private function issuer(Organization $organization, int $id, string $permission): ?Membership
     {
+        if (! in_array($permission, [self::LEGACY, self::ISSUE], true)) {
+            return null;
+        }
         $actor = Membership::query()->where('organization_id', $organization->id)->where('status', 'active')->with('user')->find($id);
 
-        return $actor !== null && $this->access->hasPermission($actor->user, $organization, 'portal.manage') ? $actor : null;
+        return $actor !== null && $this->access->hasPermission($actor->user, $organization, $permission)
+            && ($permission === self::LEGACY || $this->access->hasPermission($actor->user, $organization, self::VIEW)) ? $actor : null;
+    }
+
+    private function lockIssuer(Organization $organization, Membership $actor, string $permission): void
+    {
+        abort_unless(in_array($permission, [self::LEGACY, self::ISSUE], true), 403);
+        if ($permission === self::ISSUE) {
+            $this->access->lockGlobalPermission($organization, $actor, self::VIEW);
+        }
+        $this->access->lockGlobalPermission($organization, $actor, $permission);
     }
 
     private function hasActiveGrant(int $organizationId, int $projectId, int $userId): bool

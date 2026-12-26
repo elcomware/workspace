@@ -11,6 +11,7 @@ const labels: Record<string, string> = {
     request_reset: 'Request reset',
     hold: 'Hold',
     release: 'Release',
+    issue: 'Invite',
     revoke: 'Revoke',
     manage: 'Manage',
     '*': '*',

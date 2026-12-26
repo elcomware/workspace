@@ -21,6 +21,9 @@ interface ClientProjects
      */
     public function sharedProjects(int $organizationId, array $projectIds): array;
 
+    /** @return list<ClientProject> At most 25 scoped invitation choices. */
+    public function invitationChoices(int $organizationId, string $search): array;
+
     public function find(int $organizationId, int $projectId): ?ClientProject;
 
     /**

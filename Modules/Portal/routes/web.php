@@ -24,6 +24,9 @@ Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization
 Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization:slug}/access/client-accounts/{client}/purchases/{grant}', [ClientAccountController::class, 'changePurchase'])->whereNumber(['client', 'grant'])->middleware('throttle:10,1')->name('access.client-accounts.purchases.change');
 
 Route::middleware(['auth', 'verified', 'org.member'])->get('/work/{organization:slug}/access/client-invitations', [ClientInvitationRegisterController::class, 'index'])->name('access.client-invitations.index');
+Route::middleware(['auth', 'verified', 'org.member'])->get('/work/{organization:slug}/access/client-invitations/choices', [ClientInvitationRegisterController::class, 'choices'])->middleware('throttle:60,1')->name('access.client-invitations.choices');
+Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization:slug}/access/client-invitations', [ClientInvitationRegisterController::class, 'store'])->middleware('throttle:10,1')->name('access.client-invitations.store');
+Route::middleware(['auth', 'verified', 'org.member'])->post('/work/{organization:slug}/access/client-invitations/{invitation}/revoke', [ClientInvitationRegisterController::class, 'revoke'])->whereNumber('invitation')->middleware('throttle:10,1')->name('access.client-invitations.revoke');
 
 // Staff portal access management
 Route::middleware(['auth', 'verified', 'org.member'])

@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property int $contact_id
  * @property int $user_id
  * @property int $invited_by
+ * @property string $issuer_permission
  * @property string $email
  * @property string $token_hash
  * @property bool $can_approve
@@ -22,7 +23,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $accepted_at
  * @property Carbon|null $revoked_at
  */
-#[Fillable(['organization_id', 'project_id', 'contact_id', 'user_id', 'invited_by', 'email', 'token_hash', 'can_approve', 'expires_at', 'access_expires_at', 'accepted_at', 'revoked_at'])]
+#[Fillable(['organization_id', 'project_id', 'contact_id', 'user_id', 'invited_by', 'issuer_permission', 'email', 'token_hash', 'can_approve', 'expires_at', 'access_expires_at', 'accepted_at', 'revoked_at'])]
 #[Hidden(['token_hash'])]
 final class PortalInvitation extends Model
 {
