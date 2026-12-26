@@ -26,6 +26,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\PublicCatalogue;
 use App\Support\PublicCommerce;
+use App\Support\PublicEditorialRoute;
 use App\Support\PublicFixedRequest;
 use App\Support\PublicOfferRoute;
 use App\Support\PublicSiteRoutes;
@@ -225,6 +226,31 @@ final class WebsiteController
             return $this->offer($request, $lang, $slug);
         }
 
+        if (PublicEditorialRoute::recognizes($section, $slug)) {
+            $canonical = $section === 'journal' ? 'insights/'.$slug : $path;
+            $entries = $this->feed()['entries'];
+            $index = PublicEditorialRoute::index($entries);
+            $current = PublicEditorialRoute::find($index, $lang, $canonical);
+            if ($current !== null) {
+                if ($canonical !== $path) {
+                    $query = $request->getQueryString();
+
+                    return new RedirectResponse(PublicSiteSeo::path($lang, $canonical).($query ? '?'.$query : ''), 301);
+                }
+
+                return Inertia::render('site/interior', array_replace($this->props($lang, $canonical), [
+                    'entries' => $this->entriesForLanguage($entries, $lang),
+                    'editorialDetail' => $current,
+                ]))->withViewData('publicSeo', PublicSiteSeo::editorial($lang, PublicEditorialRoute::availablePaths($current, $index), $request->has('layout-preview')));
+            }
+            // An unconfigured, empty application retains its bootstrap routes;
+            // a configured public organization never advertises a missing publication.
+            if (Organization::where('slug', $this->organizationSlug())->exists()
+                || ! in_array($slug, PublicSiteRoutes::DETAILS[$section] ?? [], true)) {
+                return $this->missing($lang, $entries);
+            }
+        }
+
         if (in_array($path, PublicSiteRoutes::INTERIOR, true)
             || ($slug !== null && in_array($slug, PublicSiteRoutes::DETAILS[$section] ?? [], true))) {
             return Inertia::render('site/interior', $this->props($lang, $path))
@@ -358,9 +384,12 @@ final class WebsiteController
         abort_if($origin === null, 503);
 
         $paths = ['', ...PublicSiteRoutes::INTERIOR, ...array_diff(array_keys(PublicSiteRoutes::TOOLS), ['page'])];
-        foreach (PublicSiteRoutes::DETAILS as $section => $slugs) {
-            foreach ($slugs as $slug) {
-                $paths[] = $section.'/'.$slug;
+        $organizationId = (int) Organization::where('slug', $this->organizationSlug())->value('id');
+        if (! $organizationId) {
+            foreach (PublicSiteRoutes::DETAILS as $section => $slugs) {
+                foreach ($slugs as $slug) {
+                    $paths[] = $section.'/'.$slug;
+                }
             }
         }
 
@@ -371,8 +400,14 @@ final class WebsiteController
             }
         }
 
-        $organizationId = (int) Organization::where('slug', $this->organizationSlug())->value('id');
         if ($organizationId) {
+            $editorial = app(PublishedWebsite::class)->entries($organizationId);
+            $index = PublicEditorialRoute::index($editorial);
+            foreach ($editorial as $entry) {
+                foreach (PublicEditorialRoute::availablePaths($entry, $index) as $language => $path) {
+                    $urls[] = $origin.PublicSiteSeo::path($language, $path);
+                }
+            }
             foreach (app(PublishedWebsite::class)->sitemapPages($organizationId) as $published) {
                 // The privacy policy has the established localized canonical address.
                 if ($published['slug'] === 'privacy') {
@@ -390,7 +425,7 @@ final class WebsiteController
             }
         }
 
-        return response()->view('site.sitemap', ['urls' => $urls], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+        return response()->view('site.sitemap', ['urls' => array_values(array_unique($urls))], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
     /** @param list<PublishedEntry>|null $entries */
