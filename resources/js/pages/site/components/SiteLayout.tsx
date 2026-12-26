@@ -11,10 +11,16 @@ import type { ReactNode } from 'react';
 import '@styles/site/site.css';
 import './navigation.css';
 import { watchFormats } from '../lib/formats';
-import { defaultMenus, type PublicContact } from '../lib/menus';
+import {
+    defaultMenus,
+    menuItemHref,
+    publishedShortcuts,
+    type MenuConfig,
+    type PublicContact,
+} from '../lib/menus';
 import type { Lang } from '../lib/model';
 import { Glyph } from './Glyph';
-import { Directory } from './Directory';
+import { Directory, MenuIcon } from './Directory';
 import { PrivacyControl } from './PrivacyControl';
 import {
     readPublicTheme,
@@ -345,7 +351,15 @@ export function SiteLayout({
                   ? 'story'
                   : path.split('/').at(-1)),
     )?.published?.og?.url;
-    const config = contact ? { ...defaultMenus, contact } : defaultMenus;
+    const { menus } = usePage<{ menus?: MenuConfig | null }>().props;
+    const config = menus
+        ? { ...menus, authoritative: true, contact: contact ?? menus.contact }
+        : contact
+          ? { ...defaultMenus, contact }
+          : defaultMenus;
+    const shortcuts = config.authoritative
+        ? publishedShortcuts(config, lang, ['contact', 'careers'])
+        : null;
 
     return (
         <>
@@ -368,14 +382,44 @@ export function SiteLayout({
                         <div className="mast-utility">
                             <div className="wrap">
                                 <div className="utility-links">
-                                    <a href={pairedPath('contact', lang)}>
-                                        <Glyph name="mail" size={15} />
-                                        {t('Contact')}
-                                    </a>
-                                    <a href={pairedPath('careers', lang)}>
-                                        <Glyph name="briefcase" size={15} />
-                                        {t('Careers')}
-                                    </a>
+                                    {shortcuts ? (
+                                        shortcuts.map((item) => (
+                                            <a
+                                                key={item.id}
+                                                href={menuItemHref(item, lang)}
+                                            >
+                                                <MenuIcon
+                                                    item={item}
+                                                    size={15}
+                                                />
+                                                {item[lang]}
+                                            </a>
+                                        ))
+                                    ) : (
+                                        <>
+                                            <a
+                                                href={pairedPath(
+                                                    'contact',
+                                                    lang,
+                                                )}
+                                            >
+                                                <Glyph name="mail" size={15} />
+                                                {t('Contact')}
+                                            </a>
+                                            <a
+                                                href={pairedPath(
+                                                    'careers',
+                                                    lang,
+                                                )}
+                                            >
+                                                <Glyph
+                                                    name="briefcase"
+                                                    size={15}
+                                                />
+                                                {t('Careers')}
+                                            </a>
+                                        </>
+                                    )}
                                 </div>
                                 <div className="actions">
                                     <LocalePicker lang={lang} path={path} />

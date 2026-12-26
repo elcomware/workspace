@@ -1,4 +1,3 @@
-import { usePage } from '@inertiajs/react';
 import { useT } from '@/lib/i18n';
 import { ElcomwareLogo } from '@/components/design-system/ElcomwareLogo';
 import React from 'react';
@@ -6,23 +5,22 @@ import { type Lang } from '../lib/model';
 import { Glyph } from './Glyph';
 import { Socials, Contacts } from './Contact';
 import {
-    menuHref,
+    menuItemHref,
+    publishedShortcuts,
     publicContact,
     type MenuConfig,
     type MenuGroup,
 } from '../lib/menus';
 import { siteImage, siteImageFile } from '@/lib/media-slots';
 
-function MenuIcon({
+export function MenuIcon({
     item,
     size,
 }: {
-    item: { id: string; icon: string };
+    item: { id: string; icon: string; iconMedia?: string | null };
     size: number;
 }) {
-    const { menuIcons } = usePage<{ menuIcons?: Record<string, string> }>()
-        .props;
-    const src = menuIcons?.[item.id];
+    const src = item.iconMedia;
     if (typeof src !== 'string') return <Glyph name={item.icon} size={size} />;
     return (
         <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
@@ -62,12 +60,13 @@ function Panel({
     slot: Slot;
     cta: MenuConfig['cta'];
 }) {
-    const href = (link: string) => menuHref(link, lang);
+    const href = (item: { href: string; resolved?: boolean }) =>
+        menuItemHref(item, lang);
     const columns = group.columns.filter((c) => !c.hidden);
     const { t } = useT();
     const personal = group.id === 'workspace';
     const comparison =
-        group.id === 'services'
+        group.id === 'services' && !group.resolved
             ? columns
                   .flatMap((c) => c.links)
                   .find((link) => link.id === 'estimate' && !link.hidden)
@@ -83,7 +82,7 @@ function Panel({
         return (
             <a
                 className={personal ? 'nav-title access-direct' : 'nav-title'}
-                href={href(group.href)}
+                href={href(group)}
             >
                 {label}
             </a>
@@ -124,7 +123,7 @@ function Panel({
                                                 ? 'nav-heading nav-photo'
                                                 : 'nav-heading'
                                         }
-                                        href={href(c.href)}
+                                        href={href(c)}
                                     >
                                         {group.id === 'work' &&
                                             covers[c.id] && (
@@ -149,7 +148,7 @@ function Panel({
                                             key={l.id}
                                             className="nav-destination"
                                             data-nav-id={l.id}
-                                            href={href(l.href)}
+                                            href={href(l)}
                                         >
                                             <MenuIcon item={l} size={18} />
                                             <span>
@@ -167,36 +166,42 @@ function Panel({
                         {group.id === 'about' && (
                             <a
                                 className="nav-still nav-photo"
-                                href={href(group.href)}
+                                href={href(group)}
                             >
                                 <img
                                     src={siteImage('studio', 1024)}
                                     loading="lazy"
                                     alt=""
                                 />
-                                <span>{t('Explore the studio')}</span>
+                                <span>
+                                    {group.resolved
+                                        ? group[lang]
+                                        : t('Explore the studio')}
+                                </span>
                                 <Glyph name="arrow" size={18} />
                             </a>
                         )}
                     </div>
                     {!personal && group.href && (
                         <div className="panel-end">
-                            <a href={href(group.href)}>
+                            <a href={href(group)}>
                                 <MenuIcon item={group} size={17} />
-                                {all[group.id] || group[lang]}
+                                {group.resolved
+                                    ? group[lang]
+                                    : all[group.id] || group[lang]}
                             </a>
                             {comparison && (
                                 <a
                                     className="nav-compare"
                                     data-nav-id={comparison.id}
-                                    href={href(comparison.href)}
+                                    href={href(comparison)}
                                 >
                                     <MenuIcon item={comparison} size={18} />
                                     {comparison[lang]}
                                 </a>
                             )}
                             {group.id !== 'about' && !cta.hidden && (
-                                <a href={href(cta.href)}>
+                                <a href={href(cta)}>
                                     <MenuIcon item={cta} size={17} />
                                     {cta[lang]}
                                 </a>
@@ -213,7 +218,8 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
     const [expanded, expand] = React.useState<string>();
     const { t } = useT();
     const home = '/' + lang + '/',
-        href = (link: string) => menuHref(link, lang);
+        href = (item: { href: string; resolved?: boolean }) =>
+            menuItemHref(item, lang);
     const info = { ...publicContact, ...config.contact };
     if (slot === 'invitation') {
         const { cta } = config;
@@ -234,7 +240,7 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
             <div className="close-story">
                 <div className="wrap close-copy">
                     <h2>{cta.desc?.[lang] || cta[lang]}</h2>
-                    <a href={href(cta.href)} className="btn">
+                    <a href={href(cta)} className="btn">
                         <MenuIcon item={cta} size={21} />
                         {cta[lang]}
                     </a>
@@ -243,6 +249,41 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
         );
     }
     if (slot === 'rail') {
+        if (config.authoritative) {
+            const links = publishedShortcuts(config, lang, [
+                'services',
+                'pricing',
+                'resources',
+                'contact',
+            ]);
+            return (
+                <>
+                    {links.map((item) => (
+                        <a
+                            key={item.id}
+                            href={href(item)}
+                            aria-current={
+                                href(item).split(/[?#]/)[0] ===
+                                home + path + '/'
+                                    ? 'page'
+                                    : undefined
+                            }
+                        >
+                            <MenuIcon item={item} size={21} />
+                            {item[lang]}
+                        </a>
+                    ))}
+                    <a
+                        href="#top"
+                        className="ew-top"
+                        aria-label={t('Back to top')}
+                    >
+                        <Glyph name="up" size={22} />
+                        {t('Top')}
+                    </a>
+                </>
+            );
+        }
         const quick = [
             ['services', 'layers', t('Services')],
             ['pricing', 'plans', t('Compare')],
@@ -305,7 +346,7 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
                     />
                 ))}
                 {slot === 'mobile' && !config.cta.hidden && (
-                    <a className="btn" href={href(config.cta.href)}>
+                    <a className="btn" href={href(config.cta)}>
                         <MenuIcon item={config.cta} size={18} />
                         {config.cta[lang]}
                     </a>
@@ -354,7 +395,7 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
                                     className="foot-group-items"
                                 >
                                     <h3>
-                                        <a href={href(g.href)}>
+                                        <a href={href(g)}>
                                             <MenuIcon item={g} size={17} />
                                             {g[lang]}
                                         </a>
@@ -362,12 +403,17 @@ export function Directory({ slot, lang, path, config }: DirectoryProps) {
                                     {g.columns
                                         .filter((c) => !c.hidden)
                                         .flatMap((c) =>
-                                            c.links
+                                            [
+                                                ...(config.authoritative
+                                                    ? [{ ...c, hidden: false }]
+                                                    : []),
+                                                ...c.links,
+                                            ]
                                                 .filter((l) => !l.hidden)
                                                 .map((l) => (
                                                     <a
                                                         className="foot-link"
-                                                        href={href(l.href)}
+                                                        href={href(l)}
                                                         key={c.id + '-' + l.id}
                                                     >
                                                         <MenuIcon

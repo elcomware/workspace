@@ -172,13 +172,13 @@ final class SaveMenuBuilder
         // Remove what is no longer in the document, children before parents.
         $stale = $existing->filter(fn (MenuItem $item): bool => ! isset($kept[$item->id]))->keyBy('id');
         while ($stale->isNotEmpty()) {
-            $parents = MenuItem::query()->whereIn('parent_id', $stale->keys())->pluck('parent_id')->all();
+            $parents = MenuItem::query()->where('organization_id', $organization->id)->where('menu_id', $menu->id)->whereIn('parent_id', $stale->map(fn (MenuItem $item): int => $item->id)->values()->all())->pluck('parent_id')->all();
             $leaves = $stale->filter(fn (MenuItem $item): bool => ! in_array($item->id, $parents, true));
             if ($leaves->isEmpty()) {
-                break;
+                throw ValidationException::withMessages(['menus' => 'The saved menu hierarchy needs review.']);
             }
-            MenuItem::query()->whereIn('id', $leaves->keys())->delete();
-            $stale = $stale->except($leaves->keys()->all());
+            MenuItem::query()->where('organization_id', $organization->id)->where('menu_id', $menu->id)->whereIn('id', $leaves->map(fn (MenuItem $item): int => $item->id)->values()->all())->delete();
+            $stale = $stale->except($leaves->map(fn (MenuItem $item): int => $item->id)->values()->all());
         }
     }
 

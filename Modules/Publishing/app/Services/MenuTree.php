@@ -2,6 +2,7 @@
 
 namespace Modules\Publishing\Services;
 
+use App\Support\PublicSiteRoutes;
 use Illuminate\Support\Collection;
 use Modules\Publishing\Models\Locale;
 use Modules\Publishing\Models\Menu;
@@ -196,7 +197,16 @@ final class MenuTree
     /** Workspace paths are kept as they are; other local paths are relative to the language root. */
     public static function isWorkspacePath(string $href): bool
     {
-        return $href === '/dashboard' || str_starts_with($href, '/dashboard?') || str_starts_with($href, '/work/') || $href === '/login';
+        $path = parse_url($href, PHP_URL_PATH);
+        if (! is_string($path)) {
+            return false;
+        }
+        $path = rtrim($path, '/');
+        if (PublicSiteRoutes::knownBriefSource(trim($path, '/')) !== null) {
+            return false;
+        }
+
+        return in_array($path, ['/dashboard', '/login', '/portal'], true) || str_starts_with($path, '/work/');
     }
 
     /** Same rule as the prototype's menuHref(): local paths or https without credentials. */
