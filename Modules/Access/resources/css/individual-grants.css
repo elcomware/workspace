@@ -1,0 +1,351 @@
+.access-grant-desk {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+}
+.access-grant-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(10rem, 1fr);
+    gap: 0.75rem;
+    align-items: center;
+}
+.access-grant-top-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+.access-grant-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
+    gap: 0.75rem;
+    align-items: start;
+}
+.access-grant-grid > * {
+    min-width: 0;
+}
+.access-grant-desk.op .op-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: none;
+    width: 100%;
+}
+.access-grant-person {
+    display: inline-flex;
+    gap: 0.35rem;
+    align-items: center;
+}
+.access-grant-reason {
+    display: inline-block;
+    max-width: 9rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.access-grant-desk code,
+.access-grant-modal code {
+    font-size: var(--fs-xs);
+    overflow-wrap: anywhere;
+}
+.access-grant-status {
+    border-radius: var(--r-sm);
+    background: var(--muted);
+    color: var(--ink);
+    font-size: var(--fs-xs);
+    padding: 0.18rem 0.42rem;
+    white-space: nowrap;
+}
+.access-grant-status[data-state='active'] {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 12%, var(--field));
+}
+.access-grant-status[data-state='expiring'] {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--elcomware-gold) 20%, var(--field));
+}
+.access-grant-inspector-body,
+.access-grant-fields {
+    display: grid;
+    gap: 0.65rem;
+    padding: 0.65rem;
+}
+.access-grant-selected {
+    display: flex;
+    align-items: center;
+    gap: 0.48rem;
+    flex-wrap: wrap;
+}
+.access-grant-selected > div:nth-child(2) {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+}
+.access-grant-avatar {
+    display: grid;
+    place-items: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    background: color-mix(in srgb, var(--accent) 12%, var(--field));
+    color: var(--accent);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+}
+.access-grant-facts {
+    display: grid;
+    grid-template-columns: minmax(6rem, 0.8fr) minmax(0, 1.4fr);
+    gap: 0.25rem 0.6rem;
+    margin: 0;
+    font-size: var(--fs-sm);
+}
+.access-grant-facts dt,
+.access-grant-facts dd {
+    border-bottom: 1px solid var(--rule);
+    padding: 0.35rem 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.access-grant-facts dt {
+    color: var(--quiet);
+}
+.access-grant-note {
+    padding: 0.45rem;
+    margin: 0;
+    color: var(--quiet);
+    font-size: var(--fs-xs);
+    background: var(--field);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+}
+.access-grant-inherited {
+    display: flex;
+    gap: 0.3rem;
+    padding: 0.45rem;
+    flex-wrap: wrap;
+}
+.access-grant-inherited > span {
+    padding: 0.25rem 0.4rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+}
+.access-grant-placeholder {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    padding: 1.5rem 0.75rem;
+    text-align: center;
+    color: var(--quiet);
+}
+.access-grant-modal {
+    width: min(46rem, calc(100vw - 1rem));
+}
+.access-grant-revoke {
+    width: min(30rem, calc(100vw - 1rem));
+}
+.access-grant-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+.access-grant-title button {
+    margin-inline-start: auto;
+}
+.access-grant-steps {
+    display: flex;
+    list-style: none;
+    gap: 0.5rem;
+    margin: 0.5rem 0.75rem 0;
+    padding: 0;
+}
+.access-grant-steps li {
+    display: flex;
+    flex: 1;
+    gap: 0.4rem;
+    align-items: center;
+    font-size: var(--fs-sm);
+}
+.access-grant-steps li > span {
+    border: 1px solid var(--rule);
+    width: 1.5rem;
+    height: 1.5rem;
+    display: grid;
+    place-items: center;
+    border-radius: 100%;
+}
+.access-grant-steps li[aria-current='step'] > span {
+    background: var(--accent);
+    color: var(--field);
+}
+.access-grant-modal-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(12rem, 1fr);
+    padding: 0.5rem;
+    gap: 0.65rem;
+    align-items: start;
+}
+.access-grant-modal-grid > .v-panel {
+    padding-bottom: 0.45rem;
+}
+.access-grant-modal-grid > .v-panel > .access-grant-facts {
+    padding: 0.45rem;
+}
+.access-grant-fields label {
+    font-weight: 600;
+    font-size: var(--fs-sm);
+    display: grid;
+    gap: 0.25rem;
+}
+.access-grant-fields textarea {
+    min-height: 4rem;
+    padding: 0.45rem;
+    background: var(--field);
+    border: 1px solid var(--rule);
+    box-shadow: var(--cut-well);
+    border-radius: var(--r-sm);
+    color: var(--ink);
+}
+.access-grant-scope {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+.access-grant-field {
+    min-width: 0;
+}
+.access-grant-dialog-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.4rem;
+    padding: 0.55rem 0.75rem;
+    border-top: 1px solid var(--rule);
+}
+.access-grant-error {
+    color: var(--danger);
+    font-size: var(--fs-sm);
+}
+@media (max-width: 900px) {
+    .access-grant-summary,
+    .access-grant-grid,
+    .access-grant-modal-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 540px) {
+    .access-grant-desk.op .op-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .access-grant-scope {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .access-grant-dialog-actions {
+        flex-wrap: wrap;
+    }
+}
+.access-grant-desk.op .op-metrics {
+    display: grid;
+    gap: 0.4rem;
+    min-width: 0;
+}
+.access-grant-desk.op .op-metrics > div {
+    display: grid;
+    grid-template-columns: 1.8rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0.1rem 0.45rem;
+    padding: 0.45rem;
+    background: var(--field);
+    border: 1px solid var(--rule);
+    border-radius: var(--r-sm);
+    box-shadow: var(--cut-frame);
+}
+.access-grant-desk.op .op-metrics svg {
+    grid-row: 1 / span 2;
+    width: 1.8rem;
+    height: 1.8rem;
+    padding: 0.3rem;
+    border-radius: var(--r-sm);
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 13%, var(--field));
+}
+.access-grant-desk.op .op-metrics > div:nth-child(2) svg {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--elcomware-gold) 24%, var(--field));
+}
+.access-grant-desk.op .op-metrics > div:nth-child(4) svg {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 11%, var(--field));
+}
+.access-grant-desk.op .op-metrics span {
+    font-size: var(--fs-xs);
+    line-height: 1.2;
+}
+.access-grant-desk.op .op-metrics strong {
+    font-size: var(--fs-xl);
+    line-height: 1.12;
+}
+.access-grant-desk .ew-table.ew-table table td:not(.et-check, .et-action) {
+    min-width: 0;
+    font-size: var(--fs-sm);
+    padding: 0.32rem 0.42rem;
+}
+.access-grant-desk .ew-table.ew-table table th {
+    padding-inline: 0.42rem;
+}
+.access-grant-desk .ew-table.ew-table table td.et-action {
+    width: 2.5rem;
+    padding-inline: 0.2rem;
+}
+.access-grant-window {
+    display: grid;
+    white-space: nowrap;
+    font-size: var(--fs-xs);
+}
+.access-grant-window > span:nth-child(2) {
+    color: var(--quiet);
+}
+.access-grant-code {
+    display: inline-block;
+    max-width: 10.5rem;
+    min-width: 0;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+}
+.access-grant-desk .access-grant-reason {
+    max-width: 7rem;
+}
+.access-grant-desk .access-grant-person {
+    white-space: nowrap;
+    text-align: start;
+    padding-inline: 0.2rem;
+}
+html .ew-native-dialog.access-grant-modal:modal {
+    width: min(46rem, calc(100vw - 1.5rem));
+}
+html .ew-native-dialog.access-grant-revoke:modal {
+    width: min(30rem, calc(100vw - 1.5rem));
+}
+.access-grant-modal .access-grant-title {
+    background: var(--elcomware-obsidian-ink);
+    color: var(--elcomware-silver);
+    padding: 0.5rem 0.75rem;
+    font-weight: 650;
+    box-shadow: var(--cut-bottom);
+}
+.access-grant-modal .access-grant-title > svg {
+    color: var(--elcomware-gold);
+}
+.access-grant-modal .access-grant-title .v-button {
+    color: var(--elcomware-silver);
+}
+.access-grant-field .vc-control,
+.access-grant-scope .vc-control {
+    width: 100%;
+    justify-content: space-between;
+}
+.access-grant-status[data-state='active'] {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--elcomware-success) 22%, var(--field));
+}
+.access-grant-status[data-state='revoked'] {
+    color: var(--danger);
+    background: color-mix(in srgb, var(--danger) 10%, var(--field));
+}

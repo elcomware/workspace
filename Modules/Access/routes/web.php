@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Access\Http\Controllers\ApprovalController;
 use Modules\Access\Http\Controllers\EntityAccountingCalendarController;
+use Modules\Access\Http\Controllers\IndividualGrantController;
 use Modules\Access\Http\Controllers\InvitationController;
 use Modules\Access\Http\Controllers\InvitationRedemptionController;
 use Modules\Access\Http\Controllers\LegalEntityController;
@@ -39,6 +40,10 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         ->name('access.')
         ->group(function (): void {
             Route::get('/', [OrganizationController::class, 'show'])->name('index');
+            Route::get('/grants', [IndividualGrantController::class, 'index'])->name('grants.index');
+            Route::get('/grants/choices', [IndividualGrantController::class, 'choices'])->middleware('throttle:60,1')->name('grants.choices');
+            Route::post('/grants', [IndividualGrantController::class, 'store'])->name('grants.store');
+            Route::post('/grants/{grant}/revoke', [IndividualGrantController::class, 'revoke'])->whereNumber('grant')->name('grants.revoke');
 
             Route::post('/locations', [LocationController::class, 'store'])->name('locations.store');
 

@@ -73,6 +73,7 @@ class HandleInertiaRequests extends Middleware
         $canManageLearningInNavigation = false;
         $canAssignTasksInNavigation = false;
         $canManageControlsInNavigation = false;
+        $canViewIndividualGrants = false;
         $canManageEntitiesInNavigation = false;
         $canManageClientSpacesInNavigation = false;
         $canReadFinanceInNavigation = false;
@@ -134,6 +135,7 @@ class HandleInertiaRequests extends Middleware
                 $navigationPermissions = $defaultMembership ? $access->effectivePermissionCodes($defaultMembership) : [];
             }
             $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
+            $canViewIndividualGrants = Route::has('access.grants.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.individual_grants.view');
             $canManageLearningInNavigation = Route::has('learning.index') && ($canManageControlsInNavigation || in_array('learning.manage', $navigationPermissions, true));
             $canManageStrategyInNavigation = $canManageControlsInNavigation || in_array('strategy.manage', $navigationPermissions, true);
             $canManageEntitiesInNavigation = $canManageControlsInNavigation || in_array('entities.manage', $navigationPermissions, true);
@@ -186,6 +188,7 @@ class HandleInertiaRequests extends Middleware
                     'canFacilitateLearning' => fn (): bool => ! $canManageLearningInNavigation && Route::has('learning.marking.index') && $navigationMembership !== null && app(FacilitatorNavigation::class)->assigned($navigationMembership),
                     'canAssignTasks' => $canAssignTasksInNavigation,
                     'canManageControls' => $canManageControlsInNavigation,
+                    'canViewIndividualGrants' => $canViewIndividualGrants,
                     'canManageEntities' => $canManageEntitiesInNavigation,
                     'canManageClientSpaces' => $canManageClientSpacesInNavigation,
                     'canReadFinance' => $canReadFinanceInNavigation,

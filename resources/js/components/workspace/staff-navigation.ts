@@ -75,6 +75,7 @@ function buildSections(
     canManageSales: boolean,
     canManageLearning: boolean,
     canFacilitateLearning: boolean,
+    canViewIndividualGrants: boolean,
     url: string,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
@@ -661,6 +662,23 @@ function buildSections(
                   },
               ]
             : []),
+        ...(canViewIndividualGrants
+            ? [
+                  {
+                      name: t('Access'),
+                      icon: ShieldCheck,
+                      tone: 'clients' as const,
+                      links: [
+                          {
+                              key: 'access-individual-grants',
+                              label: t('Individual grants'),
+                              href: work('access/grants'),
+                              icon: ShieldCheck,
+                          },
+                      ],
+                  },
+              ]
+            : []),
         {
             name: t('Settings & tools'),
             icon: Settings,
@@ -749,6 +767,7 @@ export function staffNavigation(
             workspace.permissions.includes('access.manage'),
         workspace.navigation?.canManageLearning ?? false,
         workspace.navigation?.canFacilitateLearning ?? false,
+        workspace.navigation?.canViewIndividualGrants ?? false,
         url,
     ).filter((section) => section.links.length > 0);
     if (!org)
