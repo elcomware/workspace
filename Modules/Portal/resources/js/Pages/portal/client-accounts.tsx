@@ -11,6 +11,7 @@ import {
     Mail,
     X,
     ShieldOff,
+    KeyRound,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/components/design-system/Button';
@@ -27,7 +28,21 @@ import '@styles/design-system/access-register.css';
 
 type Source = 'projects' | 'purchases' | 'learning';
 type Filter = 'all' | Source;
-type Detail = 'account' | 'projects' | 'learning' | 'purchases';
+type Detail = 'account' | 'projects' | 'learning' | 'purchases' | 'security';
+type ClientSecurity = {
+    canRequestReset: boolean;
+    history: {
+        events: {
+            id: number;
+            action: string;
+            actor: string | null;
+            occurredAt: string;
+            reason: string | null;
+        }[];
+        page: number;
+        hasMore: boolean;
+    } | null;
+};
 type PurchaseOperation = 'hold' | 'release' | 'revoke';
 type PurchaseOperations = Record<PurchaseOperation, boolean>;
 type PurchaseAccess = {
@@ -574,6 +589,85 @@ function RevokeProjectDialog({
     );
 }
 
+function ClientPasswordResetDialog({
+    path,
+    clientId,
+    email,
+    close,
+}: {
+    path: string;
+    clientId: number;
+    email: string;
+    close: () => void;
+}) {
+    const { t } = useT();
+    const form = useForm({ reason: '' });
+    return (
+        <NativeModalFrame
+            className="access-role-modal"
+            aria-labelledby="client-reset-title"
+            onRequestClose={() => !form.processing && close()}
+        >
+            <header className="access-role-modal-head">
+                <h2 id="client-reset-title" className="ew-modal-title">
+                    <KeyRound size={19} />
+                    {t('Request reset')}
+                </h2>
+                <Button
+                    variant="icon"
+                    aria-label={t('Close')}
+                    disabled={form.processing}
+                    onClick={close}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <form
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    form.post(path + '/' + clientId + '/password-reset', {
+                        preserveScroll: true,
+                        onSuccess: close,
+                    });
+                }}
+            >
+                <div className="access-role-modal-fields">
+                    <strong>{email}</strong>
+                    <p>
+                        {t(
+                            'Only the client receives a reset link. Existing access and credentials do not change unless they complete the reset.',
+                        )}
+                    </p>
+                    <label htmlFor="client-reset-reason">{t('Reason')}</label>
+                    <textarea
+                        id="client-reset-reason"
+                        rows={3}
+                        maxLength={500}
+                        required
+                        data-dialog-initial-focus
+                        value={form.data.reason}
+                        onChange={(e) => form.setData('reason', e.target.value)}
+                    />
+                    <InputError message={form.errors.reason} />
+                </div>
+                <footer className="access-role-modal-foot">
+                    <Button disabled={form.processing} onClick={close}>
+                        {t('Cancel')}
+                    </Button>
+                    <Button
+                        variant="primary"
+                        type="submit"
+                        loading={form.processing}
+                        disabled={!form.data.reason.trim()}
+                    >
+                        {t('Request reset')}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
+
 export default function ClientAccounts({
     organization,
     register,
@@ -587,6 +681,8 @@ export default function ClientAccounts({
     canViewPurchases,
     purchaseAccess,
     purchaseOperations,
+    canViewSecurity,
+    clientSecurity,
 }: {
     organization: { slug: string; name: string };
     register: Register;
@@ -600,12 +696,15 @@ export default function ClientAccounts({
     canViewPurchases: boolean;
     purchaseAccess: PurchaseAccess | null;
     purchaseOperations: PurchaseOperations;
+    canViewSecurity: boolean;
+    clientSecurity: ClientSecurity | null;
 }) {
     const { t } = useT(),
         format = useFormat();
     const [search, setSearch] = useState(register.search);
     const path = '/work/' + organization.slug + '/access/client-accounts';
     const selected = register.selected;
+    const [resetting, setResetting] = useState(false);
     const [revoking, setRevoking] = useState<
         ProjectAccess['rows'][number] | null
     >(null);
@@ -625,6 +724,7 @@ export default function ClientAccounts({
             detail_page: number;
         }>,
     ) {
+        setResetting(false);
         setRevoking(null);
         setManagingLearning(null);
         setManagingPurchase(null);
@@ -902,6 +1002,15 @@ export default function ClientAccounts({
                                               },
                                           ]
                                         : []),
+                                    ...(canViewSecurity
+                                        ? [
+                                              {
+                                                  id: 'security' as const,
+                                                  label: t('Security'),
+                                                  icon: ShieldCheck,
+                                              },
+                                          ]
+                                        : []),
                                 ]}
                                 value={detail}
                                 onChange={(next) =>
@@ -912,7 +1021,164 @@ export default function ClientAccounts({
                                     })
                                 }
                             />
-                            {detail === 'projects' && projectAccess ? (
+                            {detail === 'security' && clientSecurity ? (
+                                <div className="access-role-inspector-body">
+                                    <Panel
+                                        title={
+                                            <span className="access-role-title-label">
+                                                <ShieldCheck size={18} />
+                                                {t('Account security')}
+                                            </span>
+                                        }
+                                    >
+                                        <dl>
+                                            <dt>{t('Email')}</dt>
+                                            <dd>{selected.email}</dd>
+                                            <dt>{t('Email verification')}</dt>
+                                            <dd>
+                                                {t(
+                                                    selected.emailVerified
+                                                        ? 'Verified'
+                                                        : 'Not verified',
+                                                )}
+                                            </dd>
+                                            <dt>{t('Password recovery')}</dt>
+                                            <dd>{t('Recipient controlled')}</dd>
+                                        </dl>
+                                        {clientSecurity.canRequestReset && (
+                                            <div className="access-role-modal-foot">
+                                                <Button
+                                                    variant="primary"
+                                                    onClick={() =>
+                                                        setResetting(true)
+                                                    }
+                                                >
+                                                    <KeyRound size={16} />
+                                                    {t('Request reset')}
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </Panel>
+                                    <p className="access-role-note">
+                                        {t(
+                                            'Project, order and learning permissions are managed in their own tabs. This does not control the client’s other accounts or sessions.',
+                                        )}
+                                    </p>
+                                    {clientSecurity.history && (
+                                        <Panel title={t('Security history')}>
+                                            <div className="access-role-members">
+                                                {clientSecurity.history.events.map(
+                                                    (event) => (
+                                                        <div key={event.id}>
+                                                            <KeyRound
+                                                                size={17}
+                                                            />
+                                                            <span>
+                                                                <strong>
+                                                                    {t(
+                                                                        event.action ===
+                                                                            'client.password_reset_sent'
+                                                                            ? 'Password reset email sent'
+                                                                            : 'Password reset email requested.',
+                                                                    )}
+                                                                </strong>
+                                                                <small>
+                                                                    {event.actor ??
+                                                                        t(
+                                                                            'Unavailable',
+                                                                        )}{' '}
+                                                                    ·{' '}
+                                                                    {format.dateTime(
+                                                                        event.occurredAt,
+                                                                    )}
+                                                                </small>
+                                                                {event.reason && (
+                                                                    <small>
+                                                                        {
+                                                                            event.reason
+                                                                        }
+                                                                    </small>
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    ),
+                                                )}
+                                                {!clientSecurity.history.events
+                                                    .length && (
+                                                    <p className="access-role-note">
+                                                        {t(
+                                                            'No security events',
+                                                        )}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            {(clientSecurity.history.page > 1 ||
+                                                clientSecurity.history
+                                                    .hasMore) && (
+                                                <div className="access-role-pager">
+                                                    <Button
+                                                        size="sm"
+                                                        disabled={
+                                                            clientSecurity
+                                                                .history.page <=
+                                                            1
+                                                        }
+                                                        aria-label={t(
+                                                            'Previous page',
+                                                        )}
+                                                        onClick={() =>
+                                                            visit({
+                                                                client: selected.id,
+                                                                detail: 'security',
+                                                                detail_page:
+                                                                    clientSecurity
+                                                                        .history!
+                                                                        .page -
+                                                                    1,
+                                                            })
+                                                        }
+                                                    >
+                                                        <ChevronLeft
+                                                            size={16}
+                                                        />
+                                                    </Button>
+                                                    <span>
+                                                        {format.number(
+                                                            clientSecurity
+                                                                .history.page,
+                                                        )}
+                                                    </span>
+                                                    <Button
+                                                        size="sm"
+                                                        disabled={
+                                                            !clientSecurity
+                                                                .history.hasMore
+                                                        }
+                                                        aria-label={t(
+                                                            'Next page',
+                                                        )}
+                                                        onClick={() =>
+                                                            visit({
+                                                                client: selected.id,
+                                                                detail: 'security',
+                                                                detail_page:
+                                                                    clientSecurity
+                                                                        .history!
+                                                                        .page +
+                                                                    1,
+                                                            })
+                                                        }
+                                                    >
+                                                        <ChevronRight
+                                                            size={16}
+                                                        />
+                                                    </Button>
+                                                </div>
+                                            )}
+                                        </Panel>
+                                    )}
+                                </div>
+                            ) : detail === 'projects' && projectAccess ? (
                                 <div className="access-role-inspector-body">
                                     <Panel title={t('Project access records')}>
                                         <div className="access-role-members">
@@ -1392,6 +1658,14 @@ export default function ClientAccounts({
                     )}
                 </div>
             </div>
+            {selected && resetting && clientSecurity?.canRequestReset && (
+                <ClientPasswordResetDialog
+                    path={path}
+                    clientId={selected.id}
+                    email={selected.email}
+                    close={() => setResetting(false)}
+                />
+            )}
             {selected &&
                 managingPurchase &&
                 digitalOperations(managingPurchase, purchaseOperations).length >
