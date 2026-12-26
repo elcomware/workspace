@@ -1038,3 +1038,54 @@ html
         width: 100%;
     }
 }
+
+/* Action-rich permission domains keep the same rows and inspector without
+   squeezing a large number of unrelated empty operation columns into view. */
+.access-role-workbench .access-role-matrix-actions {
+    min-width: 0;
+}
+.access-role-workbench .access-role-matrix-actions thead th:nth-child(2) {
+    text-align: start;
+    padding-inline-start: 0.35rem;
+}
+.access-role-workbench .access-role-matrix-actions th[scope='row'] {
+    vertical-align: top;
+}
+.access-role-workbench .access-role-matrix-actions .access-role-action-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.12rem;
+}
+.access-role-workbench .access-role-action-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    width: auto;
+    height: auto;
+    min-height: 1.6rem;
+    padding: 0.12rem 0.35rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--r-xs);
+    background: var(--field);
+    box-shadow: var(--cut-top);
+    font-size: var(--fs-xs);
+    white-space: nowrap;
+}
+.access-role-workbench .access-role-action-chip.is-selected {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 10%, var(--field));
+}
+@media (max-width: 760px) {
+    .access-role-workbench .access-role-matrix-actions {
+        min-width: 0;
+    }
+    .access-role-workbench .access-role-matrix-actions thead th:first-child,
+    .access-role-workbench .access-role-matrix-actions th[scope='row'] {
+        width: 8.25rem;
+    }
+    .access-role-workbench .access-role-action-chip {
+        min-height: 1.9rem;
+    }
+}
