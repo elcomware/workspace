@@ -73,7 +73,7 @@ function buildSections(
     canManageFinance: boolean,
     canViewProcessHealth: boolean,
     canOverseeContributions: boolean,
-    canManageSales: boolean,
+    canViewSalesOrders: boolean,
     canManageLearning: boolean,
     canFacilitateLearning: boolean,
     canViewIndividualGrants: boolean,
@@ -293,7 +293,7 @@ function buildSections(
                     href: work('sales', 'proposals'),
                     icon: FileText,
                 },
-                ...(canManageSales
+                ...(canViewSalesOrders
                     ? [
                           {
                               key: 'orders',
@@ -840,8 +840,7 @@ export function staffNavigation(
             workspace.permissions.includes('access.manage'),
         workspace.navigation?.canViewProcessHealth ?? false,
         workspace.navigation?.canOverseeContributions ?? false,
-        workspace.permissions.includes('sales.manage') ||
-            workspace.permissions.includes('access.manage'),
+        workspace.navigation?.canViewSalesOrders ?? false,
         workspace.navigation?.canManageLearning ?? false,
         workspace.navigation?.canFacilitateLearning ?? false,
         workspace.navigation?.canViewIndividualGrants ?? false,

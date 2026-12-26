@@ -1,6 +1,7 @@
 <?php
 
 use App\Contracts\Access\LegalEntities;
+use App\Contracts\Access\OrganizationProvisioning;
 use App\Contracts\Catalogue\PurchasableOffers;
 use App\Contracts\Sales\AcceptedOrders;
 use App\Models\Membership;
@@ -14,6 +15,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Access\Models\Permission;
+use Modules\Access\Models\Role;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SaveOfferEntry;
 use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
@@ -167,4 +170,37 @@ it('allows an empty digital downgrade without destroying existing fixed orders o
         ->and(DB::table('sales_order_lines')->where('sales_order_id', $order->id)->count())->toBe(1);
     $migration->up();
     expect(SalesOrder::query()->findOrFail($order->id)->origin)->toBe('fixed_request');
+});
+
+it('requires independent order operations and projects exact navigation and read-only controls', function (): void {
+    $this->withoutVite();
+    [$org, $actor, $account, $offer, $policy, $code] = salesOrderFixture('sales-resource-order');
+    $order = app(RequestOrder::class)->handle($org, $actor, $account->id, $code, 'XOF', $policy, (string) Str::uuid());
+    $permissions = Permission::query()->where('organization_id', $org->id)
+        ->whereIn('code', ['sales.orders.view', 'sales.orders.manage', 'sales.orders.confirm', 'sales.orders.export', 'sales.manage'])->get()->keyBy('code');
+    $role = Role::create(['organization_id' => $org->id, 'code' => 'order_reader', 'title' => 'Order reader']);
+    $role->permissions()->attach([$permissions['sales.orders.view']->id => ['organization_id' => $org->id]]);
+    $reader = User::factory()->create();
+    $member = app(OrganizationProvisioning::class)->addMember($org, $reader, $reader->name, 'order_reader', $actor);
+    $path = '/work/'.$org->slug.'/sales/orders';
+    $this->actingAs($reader)->get($path.'?open='.$order->id)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('selected.id', $order->id)
+        ->where('orderOperations.create', false)->where('orderOperations.confirm', false)->where('orderOperations.accept', false)->where('orderOperations.cancel', false)->where('orderOperations.export', false)
+        ->where('workspace.navigation.canViewSalesOrders', true));
+    $this->getJson($path.'/options')->assertForbidden();
+    $this->patchJson($path.'/'.$order->id.'/confirm', ['revision' => 1])->assertForbidden();
+    expect(fn () => app(ReviewOrder::class)->confirm($org, $member, $order, 1))->toThrow(AuthorizationException::class);
+    expect($order->fresh()->status)->toBe('requested');
+    $role->permissions()->attach([$permissions['sales.orders.manage']->id => ['organization_id' => $org->id]]);
+    $this->getJson($path.'/options')->assertOk();
+    $this->get($path)->assertInertia(fn (AssertableInertia $p) => $p->where('orderOperations.create', true)->where('orderOperations.confirm', false)->where('orderOperations.export', false));
+    $this->patchJson($path.'/'.$order->id.'/confirm', ['revision' => 1])->assertForbidden();
+    $role->permissions()->attach([$permissions['sales.orders.confirm']->id => ['organization_id' => $org->id]]);
+    $this->patchJson($path.'/'.$order->id.'/confirm', ['revision' => 1])->assertRedirect();
+    expect($order->fresh()->status)->toBe('confirmed');
+    $this->patchJson($path.'/'.$order->id.'/accept', ['revision' => 2])->assertForbidden();
+    $role->permissions()->attach([$permissions['sales.orders.export']->id => ['organization_id' => $org->id]]);
+    $this->get($path)->assertInertia(fn (AssertableInertia $p) => $p->where('orderOperations.export', true));
+    $role->permissions()->sync([$permissions['sales.manage']->id => ['organization_id' => $org->id]]);
+    $this->get($path)->assertForbidden();
+    $this->getJson($path.'/options')->assertForbidden();
 });

@@ -11,8 +11,10 @@ export type WorkspaceContext = {
     organizations: WorkspaceOrganization[];
     currentOrganization: WorkspaceOrganization | null;
     permissions: string[];
+    capabilities?: string[];
     navigation?: {
         canManagePeople: boolean;
+        canViewSalesOrders?: boolean;
         canManageLearning?: boolean;
         canFacilitateLearning?: boolean;
         canAssignTasks: boolean;

@@ -76,9 +76,14 @@ type Option = {
     total: string;
 };
 type Options = { accounts: { id: number; name: string }[]; offers: Option[] };
+type OrderOperations = Record<
+    'create' | 'confirm' | 'accept' | 'cancel' | 'export',
+    boolean
+>;
 type Props = {
     organization: { slug: string; name: string };
     today: string;
+    orderOperations: OrderOperations;
     table: { rows: Row[]; serverState: DataServerState };
     selected: Detail | null;
     counts: Record<string, number>;
@@ -431,10 +436,12 @@ function OrderDetail({
     base,
     order,
     today,
+    orderOperations,
 }: {
     base: string;
     order: Detail;
     today: string;
+    orderOperations: OrderOperations;
 }) {
     const { t, locale } = useT();
     const f = useFormat();
@@ -619,38 +626,58 @@ function OrderDetail({
                                 )}
                             </small>
                         )}
-                        {order.status === 'requested' && !action && (
-                            <div className="sales-order-actions">
-                                <Button onClick={() => setAction('cancel')}>
-                                    {t('Cancel order')}
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    loading={review.processing}
-                                    onClick={() =>
-                                        review.patch(endpoint + '/confirm')
-                                    }
-                                >
-                                    <Check size={15} />
-                                    {t('Confirm order')}
-                                </Button>
-                            </div>
-                        )}
-                        {order.status === 'confirmed' && !action && (
-                            <div className="sales-order-actions">
-                                <Button onClick={() => setAction('cancel')}>
-                                    {t('Cancel order')}
-                                </Button>
-                                <Button
-                                    variant="primary"
-                                    onClick={() => setAction('accept')}
-                                >
-                                    <ClipboardCheck size={15} />
-                                    {t('Record buyer acceptance')}
-                                </Button>
-                            </div>
-                        )}
-                        {action && (
+                        {order.status === 'requested' &&
+                            !action &&
+                            (orderOperations.cancel ||
+                                orderOperations.confirm) && (
+                                <div className="sales-order-actions">
+                                    {orderOperations.cancel && (
+                                        <Button
+                                            onClick={() => setAction('cancel')}
+                                        >
+                                            {t('Cancel order')}
+                                        </Button>
+                                    )}
+                                    {orderOperations.confirm && (
+                                        <Button
+                                            variant="primary"
+                                            loading={review.processing}
+                                            onClick={() =>
+                                                review.patch(
+                                                    endpoint + '/confirm',
+                                                )
+                                            }
+                                        >
+                                            <Check size={15} />
+                                            {t('Confirm order')}
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
+                        {order.status === 'confirmed' &&
+                            !action &&
+                            (orderOperations.cancel ||
+                                orderOperations.accept) && (
+                                <div className="sales-order-actions">
+                                    {orderOperations.cancel && (
+                                        <Button
+                                            onClick={() => setAction('cancel')}
+                                        >
+                                            {t('Cancel order')}
+                                        </Button>
+                                    )}
+                                    {orderOperations.accept && (
+                                        <Button
+                                            variant="primary"
+                                            onClick={() => setAction('accept')}
+                                        >
+                                            <ClipboardCheck size={15} />
+                                            {t('Record buyer acceptance')}
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
+                        {action && orderOperations[action] && (
                             <form
                                 className="sales-order-fields"
                                 onSubmit={(e) => {
@@ -776,6 +803,7 @@ export default function Orders({
     selected,
     counts,
     today,
+    orderOperations,
 }: Props) {
     const { t, locale } = useT();
     const f = useFormat();
@@ -789,7 +817,11 @@ export default function Orders({
         router.get(
             target.toString(),
             {},
-            { preserveScroll: true, preserveState: true, only: ['selected'] },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                only: ['selected', 'orderOperations'],
+            },
         );
     }
     return (
@@ -812,23 +844,32 @@ export default function Orders({
                         rows={table.rows}
                         serverState={table.serverState}
                         onQueryChange={(q) =>
-                            tableVisit(url, q, ['table', 'selected'])
+                            tableVisit(url, q, [
+                                'table',
+                                'selected',
+                                'orderOperations',
+                            ])
                         }
                         inlineFilters
                         maxPageSize={50}
+                        allowExport={orderOperations.export}
                         exportCurrentPage
                         buildActions={
-                            <Button
-                                variant="primary"
-                                size="sm"
-                                onClick={() => setCreating(true)}
-                            >
-                                <Plus size={15} />
-                                {t('New order')}
-                            </Button>
+                            orderOperations.create ? (
+                                <Button
+                                    variant="primary"
+                                    size="sm"
+                                    onClick={() => setCreating(true)}
+                                >
+                                    <Plus size={15} />
+                                    {t('New order')}
+                                </Button>
+                            ) : undefined
                         }
                         empty={t(
-                            'No orders yet. Create a request from an approved package.',
+                            orderOperations.create
+                                ? 'No orders yet. Create a request from an approved package.'
+                                : 'No orders yet.',
                         )}
                         columns={[
                             {
@@ -912,7 +953,7 @@ export default function Orders({
                         ]}
                     />
                 </div>
-                {creating ? (
+                {creating && orderOperations.create ? (
                     <CreateOrder base={base} close={() => setCreating(false)} />
                 ) : selected ? (
                     <OrderDetail
@@ -920,6 +961,7 @@ export default function Orders({
                         base={base}
                         order={selected}
                         today={today}
+                        orderOperations={orderOperations}
                     />
                 ) : (
                     <Panel

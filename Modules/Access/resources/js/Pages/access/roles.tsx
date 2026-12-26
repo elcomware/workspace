@@ -102,6 +102,7 @@ const stateLabels = {
 } as const;
 const resourceLabels: Record<string, string> = {
     'access.roles': 'Roles',
+    'sales.orders': 'Orders',
     'access.role_assignments': 'Role assignments',
     'access.individual_grants': 'Individual grants',
     'access.staff_accounts': 'Team accounts',
@@ -131,6 +132,9 @@ const operationIcons: Record<string, LucideIcon> = {
     update: Pencil,
     delete: Trash2,
     approve: Check,
+    confirm: Check,
+    accept: ShieldCheck,
+    cancel: Ban,
     export: Download,
     suspend: Pause,
     resume: Play,
@@ -149,6 +153,9 @@ const operationCaptions: Record<string, string> = {
     update: 'Permission mini Edit',
     delete: 'Permission mini Delete',
     approve: 'Permission mini Approve',
+    confirm: 'Permission mini Confirm',
+    accept: 'Permission mini Accept',
+    cancel: 'Permission mini Cancel',
     export: 'Permission mini Export',
     suspend: 'Permission mini Suspend',
     resume: 'Permission mini Resume',
@@ -163,6 +170,7 @@ const operationCaptions: Record<string, string> = {
 };
 const resourceIcons: Record<string, LucideIcon> = {
     'access.roles': ShieldCheck,
+    'sales.orders': ShoppingBag,
     'access.role_assignments': Layers3,
     'access.individual_grants': KeyRound,
     'access.staff_accounts': UsersRound,
@@ -519,7 +527,6 @@ export default function Roles({
         role?.legacy.filter((cell) =>
             matches(cell.domain, cell.code, cell.description),
         ) ?? [];
-    const operations = accessOperationColumns(resources);
     const groups = [...new Set(resources.map((row) => row.domain))];
     const pageCount = Math.max(1, Math.ceil(register.total / register.perPage));
     const visit = (search: string, page: number, roleId?: number) => {
@@ -855,60 +862,77 @@ export default function Roles({
                                         </HelpTip>
                                     </div>
                                 </div>
-                                {resources.length > 0 && (
-                                    <div className="access-role-matrix-scroll">
-                                        <table className="access-role-matrix-table">
-                                            <thead>
-                                                <tr>
-                                                    <th>{t('Resource')}</th>
-                                                    {operations.map(
-                                                        ([key, name]) => {
-                                                            const Icon =
-                                                                operationIcons[
-                                                                    key
-                                                                ] ?? KeyRound;
-                                                            return (
-                                                                <th
-                                                                    key={key}
-                                                                    scope="col"
-                                                                    data-operation={
+                                {groups.map((group) => {
+                                    const groupResources = resources.filter(
+                                        (row) => row.domain === group,
+                                    );
+                                    const operations =
+                                        accessOperationColumns(groupResources);
+                                    return (
+                                        <div
+                                            key={group}
+                                            className="access-role-matrix-scroll"
+                                        >
+                                            <table
+                                                className="access-role-matrix-table"
+                                                aria-label={t(
+                                                    domainLabels[group] ??
+                                                        group,
+                                                )}
+                                            >
+                                                <thead>
+                                                    <tr>
+                                                        <th>{t('Resource')}</th>
+                                                        {operations.map(
+                                                            ([key, name]) => {
+                                                                const Icon =
+                                                                    operationIcons[
                                                                         key
-                                                                    }
-                                                                    title={t(
-                                                                        name,
-                                                                    )}
-                                                                    aria-label={t(
-                                                                        name,
-                                                                    )}
-                                                                >
-                                                                    <span className="access-role-operation">
-                                                                        <Icon
-                                                                            size={
-                                                                                15
-                                                                            }
-                                                                        />
-                                                                        <span className="role-operation-short">
-                                                                            {t(
-                                                                                operationCaptions[
-                                                                                    key
-                                                                                ] ??
+                                                                    ] ??
+                                                                    KeyRound;
+                                                                return (
+                                                                    <th
+                                                                        key={
+                                                                            key
+                                                                        }
+                                                                        scope="col"
+                                                                        data-operation={
+                                                                            key
+                                                                        }
+                                                                        title={t(
+                                                                            name,
+                                                                        )}
+                                                                        aria-label={t(
+                                                                            name,
+                                                                        )}
+                                                                    >
+                                                                        <span className="access-role-operation">
+                                                                            <Icon
+                                                                                size={
+                                                                                    15
+                                                                                }
+                                                                            />
+                                                                            <span className="role-operation-short">
+                                                                                {t(
+                                                                                    operationCaptions[
+                                                                                        key
+                                                                                    ] ??
+                                                                                        name,
+                                                                                )}
+                                                                            </span>
+                                                                            <span className="role-operation-full">
+                                                                                {t(
                                                                                     name,
-                                                                            )}
+                                                                                )}
+                                                                            </span>
                                                                         </span>
-                                                                        <span className="role-operation-full">
-                                                                            {t(
-                                                                                name,
-                                                                            )}
-                                                                        </span>
-                                                                    </span>
-                                                                </th>
-                                                            );
-                                                        },
-                                                    )}
-                                                </tr>
-                                            </thead>
-                                            {groups.map((group) => (
-                                                <tbody key={group}>
+                                                                    </th>
+                                                                );
+                                                            },
+                                                        )}
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
                                                     <tr className="access-role-domain">
                                                         <th
                                                             colSpan={
@@ -928,13 +952,8 @@ export default function Roles({
                                                             </span>
                                                         </th>
                                                     </tr>
-                                                    {resources
-                                                        .filter(
-                                                            (row) =>
-                                                                row.domain ===
-                                                                group,
-                                                        )
-                                                        .map((row) => (
+                                                    {groupResources.map(
+                                                        (row) => (
                                                             <tr
                                                                 key={
                                                                     row.resource
@@ -1077,12 +1096,13 @@ export default function Roles({
                                                                     },
                                                                 )}
                                                             </tr>
-                                                        ))}
+                                                        ),
+                                                    )}
                                                 </tbody>
-                                            ))}
-                                        </table>
-                                    </div>
-                                )}
+                                            </table>
+                                        </div>
+                                    );
+                                })}
                                 {legacy.length > 0 && (
                                     <details
                                         open={

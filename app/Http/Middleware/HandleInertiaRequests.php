@@ -67,6 +67,8 @@ class HandleInertiaRequests extends Middleware
         $organizations = [];
         $currentOrganization = null;
         $permissions = [];
+        $resourceCapabilities = [];
+        $canViewSalesOrders = false;
         $navigationMembership = null;
         $canManageStrategyInNavigation = false;
         $canManagePeopleInNavigation = false;
@@ -123,6 +125,7 @@ class HandleInertiaRequests extends Middleware
                         'currency' => $routeOrg->currency,
                     ];
                     $permissions = $access->effectivePermissionCodes($membership);
+                    $resourceCapabilities = $access->resourceCapabilities($permissions);
                     $request->attributes->set('workspace.explicit_permission_snapshot', [
                         'organization_id' => $routeOrg->id,
                         'membership_id' => $membership->id,
@@ -141,6 +144,7 @@ class HandleInertiaRequests extends Middleware
                 $navigationMembership = $defaultMembership;
                 $navigationPermissions = $defaultMembership ? $access->effectivePermissionCodes($defaultMembership) : [];
             }
+            $canViewSalesOrders = Route::has('sales.orders.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'sales.orders.view');
             $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
             $canViewRoleAssignments = Route::has('access.assignments.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.role_assignments.view');
             $canViewStaffInvitations = Route::has('access.staff-invitations.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.staff_invitations.view');
@@ -196,11 +200,13 @@ class HandleInertiaRequests extends Middleware
                 'organizations' => $organizations,
                 'currentOrganization' => $currentOrganization,
                 'permissions' => $permissions,
+                'capabilities' => $resourceCapabilities,
                 'navigation' => [
                     'canManagePeople' => $canManagePeopleInNavigation,
                     'canManageLearning' => $canManageLearningInNavigation,
                     'canFacilitateLearning' => fn (): bool => ! $canManageLearningInNavigation && Route::has('learning.marking.index') && $navigationMembership !== null && app(FacilitatorNavigation::class)->assigned($navigationMembership),
                     'canAssignTasks' => $canAssignTasksInNavigation,
+                    'canViewSalesOrders' => $canViewSalesOrders,
                     'canManageControls' => $canManageControlsInNavigation,
                     'canViewIndividualGrants' => $canViewIndividualGrants,
                     'canViewRoles' => $canViewRoles,
