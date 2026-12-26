@@ -14,7 +14,7 @@ final class ResourcePermissionCatalog
         'access.roles' => ['view', 'create', 'update'],
         'access.role_assignments' => ['view', 'create', 'revoke'],
         'access.individual_grants' => ['view', 'create', 'revoke'],
-        'access.staff_accounts' => ['view'],
+        'access.staff_accounts' => ['view', 'suspend', 'reactivate'],
     ];
 
     /** @var list<string> */
@@ -25,6 +25,8 @@ final class ResourcePermissionCatalog
     {
         return [
             'access.staff_accounts.view' => 'View staff accounts',
+            'access.staff_accounts.suspend' => 'Suspend staff organisation memberships',
+            'access.staff_accounts.reactivate' => 'Reactivate suspended staff memberships',
             'access.staff_accounts.manage' => 'View staff accounts',
             'access.staff_accounts.*' => 'All registered staff account operations',
             'access.roles.view' => 'View staff role definitions',

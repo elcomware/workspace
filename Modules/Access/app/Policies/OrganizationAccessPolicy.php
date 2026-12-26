@@ -43,6 +43,16 @@ final class OrganizationAccessPolicy
         return $this->check($actor, $organization, 'access.staff_accounts.view');
     }
 
+    public function suspendStaffAccount(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.staff_accounts.suspend');
+    }
+
+    public function reactivateStaffAccount(User $actor, Organization $organization): Response
+    {
+        return $this->check($actor, $organization, 'access.staff_accounts.reactivate');
+    }
+
     public function viewRoles(User $actor, Organization $organization): Response
     {
         return $this->check($actor, $organization, 'access.roles.view');
