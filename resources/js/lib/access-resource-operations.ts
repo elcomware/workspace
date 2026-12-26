@@ -1,0 +1,33 @@
+const labels: Record<string, string> = {
+    view: 'View',
+    create: 'Create',
+    update: 'Update',
+    delete: 'Delete',
+    approve: 'Approve',
+    export: 'Export',
+    suspend: 'Suspend',
+    resume: 'Resume',
+    reactivate: 'Reactivate',
+    request_reset: 'Request reset',
+    revoke: 'Revoke',
+    manage: 'Manage',
+    '*': '*',
+};
+
+/** The backend's registered operations are the source of columns, not a fixed CRUD list. */
+export function accessOperationColumns(
+    resources: { operations: Record<string, unknown> }[],
+): [string, string][] {
+    const keys = new Set(
+        resources.flatMap((row) => Object.keys(row.operations)),
+    );
+    const known = Object.keys(labels).filter(
+        (key) => keys.has(key) && key !== 'manage' && key !== '*',
+    );
+    const unknown = [...keys].filter((key) => !(key in labels)).sort();
+    const aliases = ['manage', '*'].filter((key) => keys.has(key));
+    return [...known, ...unknown, ...aliases].map((key) => [
+        key,
+        labels[key] ?? key,
+    ]);
+}
