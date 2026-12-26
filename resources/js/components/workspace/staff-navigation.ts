@@ -76,6 +76,8 @@ function buildSections(
     canManageLearning: boolean,
     canFacilitateLearning: boolean,
     canViewIndividualGrants: boolean,
+    canViewRoles: boolean,
+    canManageTeamAccess: boolean,
     url: string,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
@@ -662,19 +664,33 @@ function buildSections(
                   },
               ]
             : []),
-        ...(canViewIndividualGrants
+        ...(canViewIndividualGrants || canViewRoles
             ? [
                   {
                       name: t('Access'),
                       icon: ShieldCheck,
                       tone: 'clients' as const,
                       links: [
-                          {
-                              key: 'access-individual-grants',
-                              label: t('Individual grants'),
-                              href: work('access/grants'),
-                              icon: ShieldCheck,
-                          },
+                          ...(canViewRoles
+                              ? [
+                                    {
+                                        key: 'access-roles',
+                                        label: t('Roles & permissions'),
+                                        href: work('access/roles'),
+                                        icon: ShieldCheck,
+                                    },
+                                ]
+                              : []),
+                          ...(canViewIndividualGrants
+                              ? [
+                                    {
+                                        key: 'access-individual-grants',
+                                        label: t('Individual grants'),
+                                        href: work('access/grants'),
+                                        icon: ShieldCheck,
+                                    },
+                                ]
+                              : []),
                       ],
                   },
               ]
@@ -691,20 +707,19 @@ function buildSections(
                     icon: Settings,
                     preserveWithinPage: true,
                 },
-                {
-                    key: 'settings-team-access',
-                    label: t('Team access'),
-                    href: org ? `/work/${org}/access?tab=access` : '/work',
-                    icon: UsersRound,
-                    preserveWithinPage: true,
-                },
-                {
-                    key: 'settings-permissions',
-                    label: t('Permissions'),
-                    href: org ? `/work/${org}/access?tab=permissions` : '/work',
-                    icon: ShieldCheck,
-                    preserveWithinPage: true,
-                },
+                ...(canManageTeamAccess
+                    ? [
+                          {
+                              key: 'settings-team-access',
+                              label: t('Team access'),
+                              href: org
+                                  ? `/work/${org}/access?tab=access`
+                                  : '/work',
+                              icon: UsersRound,
+                              preserveWithinPage: true,
+                          },
+                      ]
+                    : []),
                 {
                     key: 'integrations',
                     label: t('Integrations'),
@@ -768,6 +783,8 @@ export function staffNavigation(
         workspace.navigation?.canManageLearning ?? false,
         workspace.navigation?.canFacilitateLearning ?? false,
         workspace.navigation?.canViewIndividualGrants ?? false,
+        workspace.navigation?.canViewRoles ?? false,
+        workspace.navigation?.canManageTeamAccess ?? false,
         url,
     ).filter((section) => section.links.length > 0);
     if (!org)

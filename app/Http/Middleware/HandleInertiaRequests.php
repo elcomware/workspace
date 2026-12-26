@@ -74,6 +74,8 @@ class HandleInertiaRequests extends Middleware
         $canAssignTasksInNavigation = false;
         $canManageControlsInNavigation = false;
         $canViewIndividualGrants = false;
+        $canViewRoles = false;
+        $canManageTeamAccess = false;
         $canManageEntitiesInNavigation = false;
         $canManageClientSpacesInNavigation = false;
         $canReadFinanceInNavigation = false;
@@ -135,6 +137,8 @@ class HandleInertiaRequests extends Middleware
                 $navigationPermissions = $defaultMembership ? $access->effectivePermissionCodes($defaultMembership) : [];
             }
             $canManageControlsInNavigation = in_array('access.manage', $navigationPermissions, true);
+            $canViewRoles = Route::has('access.roles.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.roles.view');
+            $canManageTeamAccess = $canManageControlsInNavigation || array_intersect($navigationPermissions, ['roles.manage', 'members.manage', 'invitations.manage']) !== [];
             $canViewIndividualGrants = Route::has('access.grants.index') && app(AccessControl::class)->allowsPermissionCodes($navigationPermissions, 'access.individual_grants.view');
             $canManageLearningInNavigation = Route::has('learning.index') && ($canManageControlsInNavigation || in_array('learning.manage', $navigationPermissions, true));
             $canManageStrategyInNavigation = $canManageControlsInNavigation || in_array('strategy.manage', $navigationPermissions, true);
@@ -189,6 +193,8 @@ class HandleInertiaRequests extends Middleware
                     'canAssignTasks' => $canAssignTasksInNavigation,
                     'canManageControls' => $canManageControlsInNavigation,
                     'canViewIndividualGrants' => $canViewIndividualGrants,
+                    'canViewRoles' => $canViewRoles,
+                    'canManageTeamAccess' => $canManageTeamAccess,
                     'canManageEntities' => $canManageEntitiesInNavigation,
                     'canManageClientSpaces' => $canManageClientSpacesInNavigation,
                     'canReadFinance' => $canReadFinanceInNavigation,

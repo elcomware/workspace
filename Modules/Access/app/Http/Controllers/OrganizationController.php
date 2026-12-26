@@ -68,9 +68,14 @@ final class OrganizationController
         return to_route('access.index', ['organization' => $organization]);
     }
 
-    public function show(Request $request, Organization $organization, AccessDashboardData $dashboard): Response
+    public function show(Request $request, Organization $organization, AccessDashboardData $dashboard): Response|RedirectResponse
     {
         Gate::authorize('view', $organization);
+        if ($request->query('tab') === 'permissions' && ! Gate::allows('manageRoles', $organization)) {
+            Gate::authorize('viewRoles', $organization);
+
+            return to_route('access.roles.index', ['organization' => $organization]);
+        }
 
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');

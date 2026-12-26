@@ -63,6 +63,7 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             Route::post('/teams', [TeamController::class, 'store'])->name('teams.store');
             Route::post('/teams/{team}/members', [TeamController::class, 'assignMember'])->whereNumber('team')->name('teams.members.store');
 
+            Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');
             Route::post('/roles', [RoleController::class, 'store'])->name('roles.store');
             Route::put('/roles/{role}/permissions', [RoleController::class, 'syncPermissions'])->whereNumber('role')->name('roles.permissions.sync');
 
