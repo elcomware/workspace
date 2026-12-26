@@ -661,6 +661,10 @@ export default function LearningHome({
                                     {t('Results')}
                                 </>
                             }
+                            actions={nextLink(
+                                '/portal/learning/results',
+                                t('Learning results'),
+                            )}
                         >
                             {learning.results && learning.featured ? (
                                 <>

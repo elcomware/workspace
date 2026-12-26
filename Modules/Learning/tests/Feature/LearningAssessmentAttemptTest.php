@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\Learning\ClientLearningResults;
 use App\Contracts\Portal\ClientDocumentCursor;
 use App\Contracts\Portal\ClientDocumentKind;
 use App\Models\Membership;
@@ -344,6 +345,16 @@ final class LearningAssessmentAttemptTest extends TestCase
         expect(count($documentIndex->entries($learner, ClientDocumentKind::Certificate, '', null, 20)))->toBe(2);
         $this->getJson($transcriptPath)->assertOk()->assertJsonPath('total', 3)->assertJsonPath('rows.1.score', 9000)->assertJsonPath('rows.2.score', null);
         $this->get($transcriptPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-transcript')->where('transcript.total', 3));
+        $resultsPath = '/portal/learning/results?grant='.$grant->id;
+        $this->get($resultsPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-results')->where('results.selected.grantId', $grant->id)->where('results.transcript.total', 3));
+        $this->getJson($resultsPath)->assertOk()->assertJsonPath('selected.grantId', $grant->id)->assertJsonPath('transcript.rows.1.score', 9000)->assertJsonPath('transcript.rows.2.score', null)
+            ->assertJsonMissingPath('transcript.rows.1.answers')->assertJsonMissingPath('document.credentials.0.storage_key');
+        $this->getJson($resultsPath.'&tab=certificates')->assertOk()->assertJsonPath('transcript', null)->assertJsonPath('document.id', $award->id);
+        $this->getJson('/portal/learning/results?search=no-such-synthetic-course')->assertOk()->assertJsonPath('selected', null)->assertJsonPath('courseTotal', 0);
+
+        $this->actingAs($otherLearner)->getJson($resultsPath)->assertNotFound();
+        $this->actingAs($learner);
+
         $staffTranscript = "/work/{$org->slug}/learning/completions/".$grant->id.'/transcript';
         $this->actingAs($owner)->get($staffTranscript)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/transcript')->where('transcript.total', 3));
         $registerPath = "/work/{$org->slug}/learning/records";
@@ -371,6 +382,12 @@ final class LearningAssessmentAttemptTest extends TestCase
         DB::flushQueryLog();
         $register->load($org, '', 'all', 1, 20);
         $smallQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        $resultsDirectory = app(ClientLearningResults::class);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $resultsDirectory->read($learner, $grant->id, '', 1, 1, 'results');
+        $smallResultsQueries = count(DB::getQueryLog());
         DB::disableQueryLog();
         $learnerDesk = app(LearnerDesk::class);
         DB::enableQueryLog();
@@ -417,6 +434,12 @@ final class LearningAssessmentAttemptTest extends TestCase
         $bigLearnerQueries = count(DB::getQueryLog());
         DB::disableQueryLog();
         expect($bigLearnerQueries)->toBe($smallLearnerQueries);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $resultsDirectory->read($learner, $grant->id, '', 1, 1, 'results');
+        $bigResultsQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($bigResultsQueries)->toBe($smallResultsQueries);
         expect($bigCertificateQueries)->toBe($smallCertificateQueries)->and($bigCertificateRegister['total'])->toBe(31)->and(count($bigCertificateRegister['rows']))->toBe(20);
         expect(count($certificateRegister->load($org, '', 'unissued', 2, null)['rows']))->toBe(10);
         expect($smallQueries)->toBe(3)->and($bigQueries)->toBe(3)->and($big['total'])->toBe(32)->and(count($big['rows']))->toBe(20);

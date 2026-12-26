@@ -76,6 +76,14 @@
 .unified-content .learning-artwork {
     aspect-ratio: 1.6;
 }
+/* A genuinely absent cover must not reserve a large empty photograph slot. */
+.unified-content[data-cover='false'] {
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    gap: 0.55rem;
+}
+.unified-content[data-cover='false'] .learning-artwork {
+    aspect-ratio: 1;
+}
 .unified-content-info {
     display: grid;
     align-content: start;

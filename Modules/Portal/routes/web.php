@@ -86,6 +86,7 @@ Route::get('/portal/documents', [ClientDocumentController::class, 'index'])->mid
 Route::middleware(['auth', 'verified'])->prefix('/portal/learning')->name('portal.learning.')->group(function (): void {
     Route::get('/', [ClientLearningController::class, 'index'])->name('index');
     Route::get('/calendar', [ClientLearningController::class, 'calendar'])->name('calendar');
+    Route::get('/results', [ClientLearningController::class, 'results'])->name('results');
     Route::get('/{grant}/sessions/{session}', [ClientLearningController::class, 'session'])->whereNumber(['grant', 'session'])->name('session');
     Route::get('/{grant}/sessions/{session}/ics', [ClientLearningController::class, 'ics'])->whereNumber(['grant', 'session'])->middleware('throttle:20,1')->name('session.ics');
     Route::get('/records/{record}/certificate/{credential}', [ClientLearningController::class, 'certificate'])->whereNumber(['record', 'credential'])->name('record.certificate');
