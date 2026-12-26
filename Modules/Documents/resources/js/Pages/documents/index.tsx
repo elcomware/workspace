@@ -88,7 +88,8 @@ type Props = {
     templates: Template[];
     records: DocumentRecord[];
     mergeGroups: MergeGroup[];
-    canManage: boolean;
+    brandOperations: { create: boolean; update: boolean };
+    templateOperations: { create: boolean; update: boolean };
     entryOperations: {
         create: boolean;
         update: boolean;
@@ -655,7 +656,8 @@ export default function DocumentsIndex(props: Props) {
         templates: storedTemplates,
         records,
         mergeGroups,
-        canManage,
+        brandOperations,
+        templateOperations,
         entryOperations,
         canViewBrands,
         canViewTemplates,
@@ -669,6 +671,10 @@ export default function DocumentsIndex(props: Props) {
         archive: canArchive,
         export: canExport,
     } = entryOperations;
+    const canBrandCreate = canViewBrands && brandOperations.create;
+    const canBrandUpdate = canViewBrands && brandOperations.update;
+    const canTemplateCreate = canViewTemplates && templateOperations.create;
+    const canTemplateUpdate = canViewTemplates && templateOperations.update;
     const canEditRecord = (record: DocumentRecord) =>
         canUpdate &&
         (record.status !== 'Archived' || canArchive) &&
@@ -774,7 +780,13 @@ export default function DocumentsIndex(props: Props) {
         id: '',
         name: '',
     });
-    const [brand, setBrand] = useState<Brand>(brands[0]);
+    const [brand, setBrand] = useState<Brand>(() =>
+        canBrandCreate && !canBrandUpdate
+            ? { ...brands[0], uses: [] }
+            : brands[0],
+    );
+    const custom = storedBrands.some((x) => x.id === brand.id);
+    const canEditBrand = canBrandCreate || (custom && canBrandUpdate);
     const [note, notify] = useState(() =>
         initialIncoming
             ? t('Transferred for your review. No message has been sent.')
@@ -792,7 +804,9 @@ export default function DocumentsIndex(props: Props) {
     const [templateBaseline, setTemplateBaseline] = useState<Template | null>(
         null,
     );
-    const templating = templateBaseline !== null;
+    const templating =
+        templateBaseline !== null &&
+        (templateBaseline.id ? canTemplateUpdate : canTemplateCreate);
     const templateDirty =
         templateBaseline !== null &&
         (['name', 'title', 'body', 'kind', 'closing', 'brandId'] as const).some(
@@ -866,7 +880,7 @@ export default function DocumentsIndex(props: Props) {
     useEffect(() => {
         if (
             (!dirty && !templateDirty) ||
-            (!canEditDraft && !canManage) ||
+            (!canEditDraft && !templating) ||
             restoring
         )
             return;
@@ -918,7 +932,7 @@ export default function DocumentsIndex(props: Props) {
         authUser,
         base,
         busy,
-        canManage,
+        templating,
         canEditDraft,
         checkDraftSave,
         dirty,
@@ -946,7 +960,7 @@ export default function DocumentsIndex(props: Props) {
     const newBrand = (changes: Partial<Brand>) =>
         setBrand((b) => ({ ...b, ...changes }));
     function openTemplate(next: Template) {
-        if (busy || !canManage) return;
+        if (busy || !(next.id ? canTemplateUpdate : canTemplateCreate)) return;
         setTemplate(next);
         setTemplateBaseline(next);
         notify('');
@@ -1254,7 +1268,11 @@ export default function DocumentsIndex(props: Props) {
     function saveTemplate() {
         if (busy) return;
         if (
-            !canManage ||
+            !(storedTemplates.some(
+                (entry) => entry.name === template.name.trim(),
+            )
+                ? canTemplateUpdate
+                : canTemplateCreate) ||
             !template.name.trim() ||
             !template.title.trim() ||
             !plainBody(template.body).trim()
@@ -1307,12 +1325,15 @@ export default function DocumentsIndex(props: Props) {
 
     function saveBrand(copy: boolean) {
         if (busy) return;
-        if (!canManage || !brandingReady(brand)) {
+        const existingId =
+            !copy && /^b(\d+)$/.test(brand.id) ? brand.id.slice(1) : null;
+        if (
+            !(existingId ? canBrandUpdate : canBrandCreate) ||
+            !brandingReady(brand)
+        ) {
             notify(t('Add a letterhead name and organisation.'));
             return;
         }
-        const existingId =
-            !copy && /^b(\d+)$/.test(brand.id) ? brand.id.slice(1) : null;
         lock(true);
         const payload = {
             name: brand.name,
@@ -1336,7 +1357,11 @@ export default function DocumentsIndex(props: Props) {
                     uncertainSave();
                     return;
                 }
-                setBrand({ ...brand, id: savedId });
+                setBrand({
+                    ...brand,
+                    id: savedId,
+                    uses: canBrandUpdate ? brand.uses : [],
+                });
                 notify(
                     t(
                         'Saved for the team. Existing document versions retain their original letterheads.',
@@ -1506,7 +1531,6 @@ export default function DocumentsIndex(props: Props) {
         ) : null;
     const exports = exportsFor(readyDraft);
 
-    const custom = storedBrands.some((x) => x.id === brand.id);
     const currentBrand =
         tab === 'Templates'
             ? defaultBrand(template.brandId)
@@ -1551,7 +1575,9 @@ export default function DocumentsIndex(props: Props) {
                     ) : !canUpdate &&
                       !canArchive &&
                       !canExport &&
-                      !canManage ? (
+                      !canEditBrand &&
+                      !canTemplateCreate &&
+                      !canTemplateUpdate ? (
                         <span className="ds-state">{t('View only')}</span>
                     ) : null}
                     {tab === 'Compose' && (
@@ -2351,7 +2377,11 @@ export default function DocumentsIndex(props: Props) {
                                     key={b.id}
                                     type="button"
                                     onClick={() => {
-                                        setBrand(b);
+                                        setBrand(
+                                            canBrandCreate && !canBrandUpdate
+                                                ? { ...b, uses: [] }
+                                                : b,
+                                        );
                                         notify('');
                                     }}
                                     aria-pressed={b.id === brand.id}
@@ -2371,7 +2401,7 @@ export default function DocumentsIndex(props: Props) {
                                 </button>
                             ))}
                         </div>
-                        {!canManage ? (
+                        {!canEditBrand ? (
                             <div className="ds-label">
                                 <ShieldCheck size={16} />
                                 {t('View only')}
@@ -2572,6 +2602,14 @@ export default function DocumentsIndex(props: Props) {
                                             <label key={kind}>
                                                 <input
                                                     type="checkbox"
+                                                    disabled={
+                                                        !canBrandUpdate &&
+                                                        storedBrands.some((b) =>
+                                                            b.uses?.includes(
+                                                                kind,
+                                                            ),
+                                                        )
+                                                    }
                                                     checked={
                                                         !!brand.uses?.includes(
                                                             kind,
@@ -2603,27 +2641,35 @@ export default function DocumentsIndex(props: Props) {
                                     </div>
                                 </fieldset>
                                 <div className="suite-row">
-                                    {custom && (
+                                    {custom && canBrandCreate && (
                                         <button
                                             type="button"
-                                            className="suite-btn"
+                                            className={
+                                                canBrandUpdate
+                                                    ? 'suite-btn'
+                                                    : 'suite-btn primary'
+                                            }
                                             disabled={busy}
                                             onClick={() => saveBrand(true)}
                                         >
                                             {t('Save a copy')}
                                         </button>
                                     )}
-                                    <button
-                                        type="button"
-                                        className="suite-btn primary"
-                                        disabled={busy}
-                                        onClick={() => saveBrand(false)}
-                                    >
-                                        <Save size={15} />
-                                        {custom
-                                            ? t('Update letterhead')
-                                            : t('Save team letterhead')}
-                                    </button>
+                                    {(custom
+                                        ? canBrandUpdate
+                                        : canBrandCreate) && (
+                                        <button
+                                            type="button"
+                                            className="suite-btn primary"
+                                            disabled={busy}
+                                            onClick={() => saveBrand(false)}
+                                        >
+                                            <Save size={15} />
+                                            {custom
+                                                ? t('Update letterhead')
+                                                : t('Save team letterhead')}
+                                        </button>
+                                    )}
                                 </div>
                             </>
                         )}
@@ -2646,7 +2692,7 @@ export default function DocumentsIndex(props: Props) {
                                     </HelpTip>
                                 </h3>
                             </div>
-                            {canManage && (
+                            {canTemplateCreate && (
                                 <button
                                     type="button"
                                     className="suite-btn"
@@ -2723,7 +2769,9 @@ export default function DocumentsIndex(props: Props) {
                                                         : 'Preview',
                                                 )}
                                             </button>
-                                            {canManage && (
+                                            {(shared
+                                                ? canTemplateUpdate
+                                                : canTemplateCreate) && (
                                                 <button
                                                     type="button"
                                                     className="suite-btn"
@@ -2783,6 +2831,10 @@ export default function DocumentsIndex(props: Props) {
                                     <input
                                         maxLength={140}
                                         value={template.name}
+                                        readOnly={
+                                            !!templateBaseline?.id &&
+                                            !canTemplateCreate
+                                        }
                                         onChange={(e) =>
                                             edit({ name: e.target.value })
                                         }
@@ -2836,7 +2888,15 @@ export default function DocumentsIndex(props: Props) {
                             <button
                                 type="button"
                                 className="suite-btn primary"
-                                disabled={busy}
+                                disabled={
+                                    busy ||
+                                    !(storedTemplates.some(
+                                        (entry) =>
+                                            entry.name === template.name.trim(),
+                                    )
+                                        ? canTemplateUpdate
+                                        : canTemplateCreate)
+                                }
                                 onClick={saveTemplate}
                             >
                                 {t('Save team template')}
