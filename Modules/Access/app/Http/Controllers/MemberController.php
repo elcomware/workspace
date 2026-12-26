@@ -40,6 +40,7 @@ final class MemberController
             'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
             'register' => $register,
             'canViewAudit' => Gate::allows('viewAudit', $organization),
+            'canInviteStaff' => Gate::allows('viewStaffInvitations', $organization) && Gate::allows('createStaffInvitations', $organization),
         ]);
     }
 

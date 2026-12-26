@@ -1,9 +1,10 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import {
     ChevronLeft,
     ChevronRight,
     Search,
     Mail,
+    MailPlus,
     Clock3,
     CheckCircle2,
     Ban,
@@ -11,6 +12,10 @@ import {
     X,
 } from 'lucide-react';
 import { useState } from 'react';
+import {
+    RemotePick,
+    type Choice,
+} from '@Modules/Access/resources/js/Components/RemotePick';
 import { Button } from '@/components/design-system/Button';
 import { Panel } from '@/components/design-system/Panel';
 import { Combobox } from '@/components/design-system/Controls';
@@ -142,20 +147,214 @@ function RevokeDialog({
     );
 }
 
+function InviteWizard({ path, close }: { path: string; close: () => void }) {
+    const { t } = useT(),
+        format = useFormat();
+    const [step, setStep] = useState(0);
+    const [choice, setChoice] = useState<Choice | null>(null);
+    const [problem, setProblem] = useState('');
+    const form = useForm({
+        email: '',
+        role_id: null as number | null,
+        expires_days: 7,
+        send: true,
+    });
+    const steps = ['Identity', 'Role & access', 'Review'] as const;
+    const complete = step === 0 ? !!form.data.email.trim() : !!choice;
+    const daysLabel = (days: number) =>
+        t(days === 1 ? ':count day' : ':count days', {
+            count: format.number(days),
+        });
+    function submit(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!complete || form.processing) return;
+        setProblem('');
+        if (step < 2) {
+            setStep(step + 1);
+            return;
+        }
+        form.post(path.replace('/staff-invitations', '/invitations'), {
+            preserveScroll: true,
+            onSuccess: close,
+            onError: (errors) => {
+                setProblem(Object.values(errors)[0] ?? '');
+                if (errors.email) setStep(0);
+                else if (errors.role_id || errors.expires_days) setStep(1);
+            },
+        });
+    }
+    return (
+        <NativeModalFrame
+            className="access-role-modal access-invite-wizard"
+            aria-labelledby="invite-wizard-title"
+            onRequestClose={() => !form.processing && close()}
+        >
+            <header className="access-role-modal-head">
+                <h2 id="invite-wizard-title" className="ew-modal-title">
+                    <MailPlus size={19} />
+                    {t('Invite staff')}
+                </h2>
+                <Button
+                    variant="icon"
+                    aria-label={t('Close')}
+                    disabled={form.processing}
+                    onClick={close}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <ol
+                className="access-invite-steps"
+                aria-label={t('Invitation steps')}
+            >
+                {steps.map((label, index) => (
+                    <li
+                        key={label}
+                        aria-current={index === step ? 'step' : undefined}
+                        data-complete={index < step}
+                    >
+                        <span>{index + 1}</span>
+                        {t(label)}
+                    </li>
+                ))}
+            </ol>
+            <form onSubmit={submit}>
+                <div className="access-role-modal-fields">
+                    {step === 0 ? (
+                        <>
+                            <label htmlFor="invite-email">
+                                {t('Member email')}
+                            </label>
+                            <input
+                                className="access-invite-input"
+                                id="invite-email"
+                                type="email"
+                                required
+                                maxLength={254}
+                                autoComplete="email"
+                                data-dialog-initial-focus
+                                value={form.data.email}
+                                onChange={(e) =>
+                                    form.setData('email', e.target.value)
+                                }
+                            />
+                            <p>
+                                {t(
+                                    'The recipient signs in and verifies this email before joining. No password is chosen for them.',
+                                )}
+                            </p>
+                            <InputError message={form.errors.email} />
+                        </>
+                    ) : step === 1 ? (
+                        <>
+                            <RemotePick
+                                path={path}
+                                kind="role"
+                                label={t('Organisation-wide role')}
+                                value={choice}
+                                onChange={(role) => {
+                                    setChoice(role);
+                                    form.setData(
+                                        'role_id',
+                                        role?.value ?? null,
+                                    );
+                                }}
+                            />
+                            <p>
+                                {t(
+                                    'Only roles you are authorised to assign are available here.',
+                                )}
+                            </p>
+                            <label>{t('Link expires in')}</label>
+                            <Combobox
+                                label={t('Link expires in')}
+                                value={String(form.data.expires_days)}
+                                options={[1, 3, 7, 14, 30].map((days) => ({
+                                    value: String(days),
+                                    label: daysLabel(days),
+                                }))}
+                                onChange={(days) =>
+                                    form.setData('expires_days', Number(days))
+                                }
+                            />
+                            <InputError
+                                message={
+                                    form.errors.role_id ??
+                                    form.errors.expires_days
+                                }
+                            />
+                        </>
+                    ) : (
+                        <>
+                            <dl className="access-invite-review">
+                                <dt>{t('Member email')}</dt>
+                                <dd>{form.data.email}</dd>
+                                <dt>{t('Organisation-wide role')}</dt>
+                                <dd>{choice?.label}</dd>
+                                <dt>{t('Link expires in')}</dt>
+                                <dd>{daysLabel(form.data.expires_days)}</dd>
+                                <dt>{t('Invitation delivery')}</dt>
+                                <dd>{t('Email invitation')}</dd>
+                            </dl>
+                            <p>
+                                {t(
+                                    'Access begins only when the verified recipient accepts the invitation.',
+                                )}
+                            </p>
+                        </>
+                    )}
+                    {problem && <InputError message={problem} />}
+                </div>
+                <footer className="access-role-modal-foot">
+                    {step > 0 && (
+                        <Button
+                            disabled={form.processing}
+                            onClick={() => {
+                                setProblem('');
+                                setStep(step - 1);
+                            }}
+                        >
+                            {t('Back')}
+                        </Button>
+                    )}
+                    <Button disabled={form.processing} onClick={close}>
+                        {t('Cancel')}
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        disabled={!complete}
+                        loading={form.processing}
+                    >
+                        {t(step === 2 ? 'Send staff invitation' : 'Next')}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
+
 export default function StaffInvitations({
     organization,
     register,
     canRevoke,
+    canCreate,
 }: {
     organization: { slug: string; name: string };
     register: Register;
     canRevoke: boolean;
+    canCreate: boolean;
 }) {
     const { t } = useT(),
         format = useFormat();
     const path = '/work/' + organization.slug + '/access/staff-invitations';
     const [search, setSearch] = useState(register.search);
     const [revoking, setRevoking] = useState(false);
+    const initialNew =
+        new URL(usePage().url, 'https://workspace.invalid').searchParams.get(
+            'new',
+        ) === '1';
+    const [creating, setCreating] = useState(canCreate && initialNew);
     const selected = register.selected;
     const visit = (
         query: Partial<{
@@ -235,6 +434,18 @@ export default function StaffInvitations({
                                     {t('Staff invitations')} (
                                     {format.number(register.total)})
                                 </span>
+                            }
+                            actions={
+                                canCreate && (
+                                    <Button
+                                        size="sm"
+                                        variant="primary"
+                                        onClick={() => setCreating(true)}
+                                    >
+                                        <MailPlus size={16} />
+                                        {t('Invite staff')}
+                                    </Button>
+                                )
                             }
                         >
                             <div className="access-role-toolbar">
@@ -426,6 +637,15 @@ export default function StaffInvitations({
                     )}
                 </div>
             </div>
+            {creating && canCreate && (
+                <InviteWizard
+                    path={path}
+                    close={() => {
+                        setCreating(false);
+                        if (initialNew) visit({ invitation: null });
+                    }}
+                />
+            )}
             {revoking && selected && (
                 <RevokeDialog
                     key={selected.id}

@@ -182,6 +182,7 @@ export type AccessCapabilities = {
     manageTeams: boolean;
     manageRoles: boolean;
     manageInvitations: boolean;
+    viewStaffInvitations: boolean;
     manageMembers: boolean;
     replaceRoles?: boolean;
     requestApproval: boolean;
