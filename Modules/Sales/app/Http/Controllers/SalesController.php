@@ -5,6 +5,7 @@ namespace Modules\Sales\Http\Controllers;
 use App\Contracts\Access\AccessControl;
 use App\Models\Membership;
 use App\Models\Organization;
+use App\Support\Access\RequestPermissionSnapshot;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,14 +27,28 @@ use Modules\Sales\Services\SalesDashboardData;
 
 final class SalesController
 {
-    public function __construct(private readonly AccessControl $access) {}
+    public function __construct(private readonly AccessControl $access, private readonly RequestPermissionSnapshot $permissions) {}
 
     public function index(Request $request, Organization $organization, SalesDashboardData $data): Response
     {
         /** @var Membership $membership */
         $membership = $request->attributes->get('active_membership');
+        $codes = $this->permissions->codes($request, $organization, $membership);
+        $view = $request->query('view');
+        $required = match ($view) {
+            'contacts' => 'sales.contacts.view',
+            'proposals' => 'sales.proposals.view',
+            default => 'sales.pipeline.view',
+        };
+        abort_unless($this->access->allowsPermissionCodes($codes, $required), 403);
+        if ($view === 'contacts' && preg_match('/^[eo][0-9]+$/D', $request->string('open')->toString()) === 1) {
+            abort_unless($this->access->allowsPermissionCodes($codes, 'sales.pipeline.view'), 403);
+        }
+        if ($view === 'proposals' && preg_match('/^[eo][0-9]+$/D', $request->string('open')->toString()) === 1) {
+            abort_unless($this->access->allowsPermissionCodes($codes, 'sales.pipeline.view'), 403);
+        }
 
-        return Inertia::render('sales/index', $data->forOrganization($organization, $membership));
+        return Inertia::render('sales/index', $data->forOrganization($organization, $membership, $codes));
     }
 
     public function storeAccount(Request $request, Organization $organization, CreateAccount $action): RedirectResponse

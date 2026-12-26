@@ -17,4 +17,7 @@ use Illuminate\Container\Attributes\Bind;
 interface PipelineSummary extends PrioritySource
 {
     public function summary(int $organizationId): Pipeline;
+
+    /** User-facing projection only queries the independently authorized resource summaries. */
+    public function summaryScoped(int $organizationId, bool $pipeline, bool $proposals): Pipeline;
 }

@@ -32,6 +32,7 @@ export type RelatedEnquiry = {
     date: string;
 };
 export type Profile = {
+    canViewEnquiries: boolean;
     contact: Contact | null;
     account: Account | null;
     lead: RelatedEnquiry | null;

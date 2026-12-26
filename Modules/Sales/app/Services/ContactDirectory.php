@@ -14,7 +14,7 @@ final class ContactDirectory
      * @param  array<int,string>  $campaigns
      * @return array{ids:list<string>,state:array<string,mixed>,counts:array<string,int>}
      */
-    public static function page(int $orgId, array $members, array $campaigns): array
+    public static function page(int $orgId, array $members, array $campaigns, bool $includeLeads = true): array
     {
         $contacts = DB::table('contacts as c')->join('accounts as a', 'a.id', '=', 'c.account_id')
             ->where('c.organization_id', $orgId)
@@ -22,7 +22,7 @@ final class ContactDirectory
                 coalesce(nullif(c.email, ''), c.phone, '') as about, 'Account contact' as source,
                 'Unassigned' as owner, 'Contact' as stage, c.created_at as created, 0 as is_lead, '' as objective");
 
-        $all = self::leads($orgId, $members, $campaigns)->unionAll($contacts);
+        $all = $includeLeads ? self::leads($orgId, $members, $campaigns)->unionAll($contacts) : $contacts;
         // Phone numbers may be entered in local formatting or with an international prefix.
         $phone = "replace(replace(replace(replace(replace(replace(about, '+', ''), ' ', ''), '(', ''), ')', ''), '.', ''), '-', '')";
         $normalized = DB::query()->fromSub($all, 'entries')
