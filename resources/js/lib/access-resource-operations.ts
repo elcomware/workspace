@@ -9,6 +9,8 @@ const labels: Record<string, string> = {
     resume: 'Resume',
     reactivate: 'Reactivate',
     request_reset: 'Request reset',
+    hold: 'Hold',
+    release: 'Release',
     revoke: 'Revoke',
     manage: 'Manage',
     '*': '*',

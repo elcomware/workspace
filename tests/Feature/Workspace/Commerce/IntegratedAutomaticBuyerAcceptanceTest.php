@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
+use Modules\Access\Models\Permission;
+use Modules\Access\Models\Role;
 use Modules\Catalogue\Actions\PublishPurchasePolicy;
 use Modules\Catalogue\Actions\SavePurchasePolicyDraft;
 use Modules\Delivery\Actions\CreateProject;
@@ -46,7 +48,6 @@ use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Actions\ScheduleLearningSession;
 use Modules\Portal\Actions\GrantPortalAccess;
 use Modules\Portal\Queries\ClientDigitalPurchaseAccessRegister;
-use Modules\Portal\Services\Commerce\ManageEntitlementRestrictions;
 use Modules\Portal\Services\CommerceIntents;
 use Modules\Sales\Models\Contact;
 use Modules\Sales\Models\SalesOrder;
@@ -235,10 +236,32 @@ final class IntegratedAutomaticBuyerAcceptanceTest extends TestCase
         $this->actingAs(User::query()->findOrFail($actor->user_id))->get($clientAccessPath)->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('purchaseAccess.rows.0.state', 'window_open')->where('purchaseAccess.rows.0.grantId', $grant)
                 ->where('purchaseAccess.rows.0.reference', $order->reference)->missing('purchaseAccess.rows.0.downloadUrl')->missing('purchaseAccess.rows.0.payment')->missing('purchaseAccess.rows.0.evidence_digest'));
-        $restriction = app(ManageEntitlementRestrictions::class);
-        $holdId = $restriction->hold($org, $actor, $grant, 0, 'Synthetic administrative hold');
+        $changePath = '/work/'.$org->slug.'/access/client-accounts/'.$buyer->id.'/purchases/'.$grant;
+        $holdData = ['decision' => 'hold', 'expected_revision' => 0, 'reason' => 'Synthetic administrative hold'];
+        $this->postJson('/work/'.$org->slug.'/access/client-accounts/'.$exemplar->id.'/purchases/'.$grant, $holdData)->assertNotFound();
+        if ($kind === 'file') {
+            $role = Role::create(['organization_id' => $org->id, 'code' => 'digital_hold_operator', 'title' => 'Digital hold operator']);
+            $permissionIds = Permission::query()->where('organization_id', $org->id)->whereIn('code', ['access.client_accounts.view', 'access.client_purchases.view', 'access.client_purchases.hold'])->pluck('id');
+            foreach ($permissionIds as $permissionId) {
+                $role->permissions()->attach([$permissionId => ['organization_id' => $org->id]]);
+            }
+            $holder = User::factory()->create();
+            app(OrganizationProvisioning::class)->addMember($org, $holder, $holder->name, 'digital_hold_operator', $actor);
+            $this->actingAs($holder)->get($clientAccessPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('purchaseOperations.hold', true)->where('purchaseOperations.release', false)->where('purchaseOperations.revoke', false));
+        }
+        $this->postJson($changePath, $holdData)->assertRedirect();
+        $this->postJson($changePath, $holdData)->assertUnprocessable();
+        $holdId = (int) DB::table('commerce_entitlement_events')->where('grant_id', $grant)->where('kind', 'hold')->value('id');
         $this->get($clientAccessPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('purchaseAccess.rows.0.state', 'held')->where('purchaseAccess.rows.0.revision', 1));
-        $restriction->release($org, $actor, $grant, 1, $holdId, 'Synthetic restore');
+        if ($kind === 'file') {
+            $this->postJson($changePath, ['decision' => 'release', 'expected_revision' => 1, 'hold_id' => $holdId, 'reason' => 'Not delegated'])->assertForbidden();
+            $this->postJson($changePath, ['decision' => 'revoke', 'expected_revision' => 1, 'reason' => 'Not delegated'])->assertForbidden();
+            $this->get($clientAccessPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('purchaseAccess.rows.0.holdCount', 1)->where('purchaseAccess.rows.0.holdIds', []));
+            $this->actingAs($buyer)->post('/portal/commerce/downloads/'.$grant)->assertNotFound();
+            $this->actingAs(User::query()->findOrFail($actor->user_id));
+        }
+        $this->postJson($changePath, ['decision' => 'release', 'expected_revision' => 1, 'hold_id' => $holdId + 1000, 'reason' => 'Wrong hold'])->assertUnprocessable();
+        $this->postJson($changePath, ['decision' => 'release', 'expected_revision' => 1, 'hold_id' => $holdId, 'reason' => 'Synthetic restore'])->assertRedirect();
         $this->get($clientAccessPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('purchaseAccess.rows.0.state', 'window_open')->where('purchaseAccess.rows.0.revision', 2));
         DB::enableQueryLog();
         $register = app(ClientDigitalPurchaseAccessRegister::class)->read($org, $buyer->id, 1);
@@ -313,6 +336,19 @@ final class IntegratedAutomaticBuyerAcceptanceTest extends TestCase
         $this->actingAs($buyer)->post($url)->assertNotFound();
         $this->assertDatabaseCount('commerce_entitlement_grants', 1);
         $this->assertDatabaseCount('payments', 1);
+        // Removing a local administrative hold cannot release an independent financial dispute.
+        $this->actingAs(User::query()->findOrFail($actor->user_id))->postJson($changePath, ['decision' => 'hold', 'expected_revision' => 2, 'reason' => 'Synthetic separate hold'])->assertRedirect();
+        $secondHold = (int) DB::table('commerce_entitlement_events')->where('grant_id', $grant)->where('kind', 'hold')->where('revision', 3)->value('id');
+        $this->postJson($changePath, ['decision' => 'release', 'expected_revision' => 3, 'hold_id' => $secondHold, 'reason' => 'Synthetic local release'])->assertRedirect();
+        $this->actingAs($buyer)->post($url)->assertNotFound();
+        $this->actingAs(User::query()->findOrFail($actor->user_id))->postJson($changePath, ['decision' => 'revoke', 'expected_revision' => 4, 'reason' => 'Synthetic withdrawal'])->assertRedirect();
+        $this->get($clientAccessPath)->assertOk()->assertInertia(fn (Assert $page) => $page->where('purchaseAccess.rows.0.state', 'revoked')->where('purchaseAccess.rows.0.revision', 5));
+        // Wait for the normal private-download rate limit in the synthetic clock.
+        $this->travel(61)->seconds();
+        $this->actingAs($buyer)->post($url)->assertNotFound();
+        if ($kind === 'file') {
+            $this->get('/portal')->assertOk()->assertInertia(fn (Assert $page) => $page->where('highlights.learning.title', 'Digital learning'));
+        }
         $this->actingAs(User::query()->findOrFail($actor->user_id))->get('/work/'.$org->slug.'/access/client-accounts?client='.$buyer->id)
             ->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/client-accounts')
             ->where('register.stats.clients', 2)->where('register.stats.purchases', 2)
