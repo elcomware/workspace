@@ -53,7 +53,11 @@ final class SalesController
 
     public function storeAccount(Request $request, Organization $organization, CreateAccount $action): RedirectResponse
     {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'sales.manage'), 403);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        $codes = $this->permissions->codes($request, $organization, $actor);
+        abort_unless($this->access->allowsPermissionCodes($codes, 'sales.accounts.view')
+            && $this->access->allowsPermissionCodes($codes, 'sales.accounts.create'), 403);
 
         $request->validate([
             'name' => ['required', 'string', 'max:180'],
@@ -64,8 +68,6 @@ final class SalesController
             'owner_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        /** @var Membership $actor */
-        $actor = $request->attributes->get('active_membership');
         $account = $action->handle($organization, $actor, [
             'name' => $request->string('name')->toString(),
             'kind' => $request->string('kind')->toString(),
@@ -83,7 +85,12 @@ final class SalesController
 
     public function storeContact(Request $request, Organization $organization, CreateContact $action): RedirectResponse
     {
-        abort_unless($this->access->hasPermission($request->user(), $organization, 'sales.manage'), 403);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        $codes = $this->permissions->codes($request, $organization, $actor);
+        abort_unless($this->access->allowsPermissionCodes($codes, 'sales.contacts.view')
+            && $this->access->allowsPermissionCodes($codes, 'sales.accounts.view')
+            && $this->access->allowsPermissionCodes($codes, 'sales.contacts.create'), 403);
 
         $request->validate([
             'account_id' => ['required', 'integer', 'min:1'],
@@ -94,8 +101,6 @@ final class SalesController
             'consented' => ['sometimes', 'boolean'],
         ]);
 
-        /** @var Membership $actor */
-        $actor = $request->attributes->get('active_membership');
         $contact = $action->handle($organization, $actor, [
             'account_id' => $request->integer('account_id'),
             'name' => $request->string('name')->toString(),

@@ -2,6 +2,7 @@
 
 namespace Modules\Sales\Actions;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -12,7 +13,7 @@ use Modules\Sales\Models\Account;
 
 final class CreateAccount
 {
-    public function __construct(private readonly AuditTrail $audit) {}
+    public function __construct(private readonly AuditTrail $audit, private readonly AccessControl $access) {}
 
     /**
      * @param  array{
@@ -44,6 +45,9 @@ final class CreateAccount
         $country = $data['country'] !== null && trim($data['country']) !== '' ? Str::upper(trim($data['country'])) : null;
 
         return DB::transaction(function () use ($organization, $actor, $data, $website, $country, $ownerId): Account {
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.accounts.view');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.accounts.create');
+
             $account = Account::create([
                 'organization_id' => $organization->id,
                 'name' => trim($data['name']),

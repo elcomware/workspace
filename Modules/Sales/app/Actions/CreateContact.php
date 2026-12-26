@@ -2,6 +2,7 @@
 
 namespace Modules\Sales\Actions;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Models\Membership;
 use App\Models\Organization;
@@ -12,7 +13,7 @@ use Modules\Sales\Models\Contact;
 
 final class CreateContact
 {
-    public function __construct(private readonly AuditTrail $audit) {}
+    public function __construct(private readonly AuditTrail $audit, private readonly AccessControl $access) {}
 
     /**
      * @param  array{
@@ -42,6 +43,10 @@ final class CreateContact
         $jobTitle = $data['job_title'] !== null && trim($data['job_title']) !== '' ? trim($data['job_title']) : null;
 
         return DB::transaction(function () use ($organization, $actor, $account, $data, $email, $phone, $jobTitle): Contact {
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.contacts.view');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.accounts.view');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.contacts.create');
+
             $contact = Contact::create([
                 'organization_id' => $organization->id,
                 'account_id' => $account->id,

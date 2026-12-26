@@ -16,15 +16,27 @@ final class ContactDuplicateAdvisoryController
         // Never redirect a form request and flash the private advisory inputs.
         $request->headers->set('Accept', 'application/json');
         $user = $request->user();
-        abort_unless($user !== null && $access->hasPermission($user, $organization, 'sales.manage'), 403);
+        $scope = $request->input('scope');
+        abort_unless($user !== null, 403);
+        if ($scope === 'contacts') {
+            abort_unless($access->hasPermission($user, $organization, 'sales.contacts.view')
+                && $access->hasPermission($user, $organization, 'sales.accounts.view')
+                && $access->hasPermission($user, $organization, 'sales.contacts.create'), 403);
+        } else {
+            abort_unless($access->hasPermission($user, $organization, 'sales.manage'), 403);
+        }
         $validated = $request->validate([
             'contacts' => ['required', 'array', 'list', 'min:1', 'max:100'],
             'contacts.*' => ['required', 'string', 'max:254'],
             'brief' => ['sometimes', 'required', 'string', 'max:2500'],
+            'scope' => ['sometimes', 'in:contacts'],
         ]);
         /** @var list<string> $contacts */
         $contacts = $validated['contacts'];
         $brief = $request->has('brief') ? $request->string('brief')->toString() : null;
+        if ($brief !== null && $scope === 'contacts') {
+            throw ValidationException::withMessages(['brief' => __('Check one contact with a brief.')]);
+        }
         if ($brief !== null && count($contacts) !== 1) {
             throw ValidationException::withMessages(['contacts' => __('Check one contact with a brief.')]);
         }
@@ -37,7 +49,7 @@ final class ContactDuplicateAdvisoryController
                 throw ValidationException::withMessages(['contacts.'.$index => __('Enter a valid email or number.')]);
             }
         }
-        $matches = $advisory->matches($organization->id, $contacts, $brief);
+        $matches = $advisory->matches($organization->id, $contacts, $brief, $scope !== 'contacts');
 
         return response()->json($matches === null ? ['matches' => null] : ['matches' => $matches], $matches === null ? 503 : 200,
             ['Cache-Control' => 'private, no-store']);

@@ -138,6 +138,8 @@ export type SalesProps = {
         proposals: boolean;
         pipelineExport: boolean;
         contactsExport: boolean;
+        accountsCreate: boolean;
+        contactsCreate: boolean;
         proposalsExport: boolean;
     };
     currentMemberId: number;
