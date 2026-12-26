@@ -320,7 +320,7 @@ final class LeadController
         ]);
         $kind = $request->string('kind')->toString();
         $resource = $kind === 'Proposal' ? 'sales.proposals' : 'sales.pipeline';
-        $operations = [$resource.'.draft', 'documents.manage'];
+        $operations = [$resource.'.draft', 'documents.entries.view', 'documents.entries.create'];
         $this->salesAuthority->authorize($request, $organization, $operations, $resource.'.view');
         $this->salesAuthority->run($organization, $this->actor($request), $operations, fn (Membership $actor) => $drafts->draft($organization, $actor, $kind, $request->string('title')->toString(), $request->string('body')->toString()), $resource.'.view');
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Draft created in the document studio']);

@@ -201,6 +201,9 @@ final class BootstrapOrganization
                 if ($code !== 'volunteer') {
                     $permissionCodes = array_merge($permissionCodes, ['documents.entries.view', 'documents.brands.view', 'documents.templates.view']);
                 }
+                if (in_array('documents.manage', $permissionCodes, true)) {
+                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => str_starts_with($permission, 'documents.entries.') && $permission !== 'documents.entries.view_all'));
+                }
                 if ($code === 'executive_director') {
                     $permissionCodes[] = 'documents.entries.view_all';
                 }

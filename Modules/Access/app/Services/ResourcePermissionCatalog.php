@@ -12,7 +12,7 @@ final class ResourcePermissionCatalog
     /** @var array<string, list<string>> */
     private const array OPERATIONS = [
         'access.roles' => ['view', 'create', 'update'],
-        'documents.entries' => ['view', 'view_all'],
+        'documents.entries' => ['view', 'view_all', 'create', 'update', 'review', 'finalize', 'archive', 'export'],
         'documents.brands' => ['view'],
         'documents.templates' => ['view'],
         'sales.orders' => ['view', 'create', 'confirm', 'accept', 'cancel', 'export'],
@@ -43,6 +43,14 @@ final class ResourcePermissionCatalog
         return [
             'documents.entries.view' => 'View own documents',
             'documents.entries.view_all' => 'View all organisation documents',
+            'documents.entries.create' => 'Create document drafts',
+            'documents.entries.update' => 'Revise accessible documents',
+            'documents.entries.review' => 'Submit document versions for review',
+            'documents.entries.finalize' => 'Mark a document final',
+            'documents.entries.archive' => 'Archive or reopen accessible documents',
+            'documents.entries.export' => 'Export visible documents',
+            'documents.entries.manage' => 'View, create and revise own documents',
+            'documents.entries.*' => 'All registered document operations',
             'documents.brands.view' => 'View shared brand profiles',
             'documents.templates.view' => 'View shared document templates',
             'access.client_purchase_claims.issue' => 'Prepare and replace a verified buyer claim',
