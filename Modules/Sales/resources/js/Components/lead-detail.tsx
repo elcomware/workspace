@@ -260,7 +260,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                             {t('Edit details')}
                         </button>
                     )}
-                    {c.canManage && (
+                    {c.salesAccess.pipelineDraft && (
                         <button
                             className="sales-btn"
                             onClick={() => draftNote(c, l)}
@@ -293,7 +293,7 @@ export function LeadDetail({ c, l }: { c: Ctx; l: Lead }) {
                     ) : (
                         c.salesAccess.proposals &&
                         isOpen(l) &&
-                        (currentQuote || c.canManage) && (
+                        (currentQuote || c.salesAccess.proposalsCreate) && (
                             <button
                                 className="sales-btn sales-primary"
                                 onClick={() =>

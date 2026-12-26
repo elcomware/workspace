@@ -350,10 +350,11 @@ final class LeadWorkflow
 
     public function share(Organization $organization, Membership $actor, Proposal $proposal): void
     {
-        if ($proposal->status !== 'draft') {
-            throw ValidationException::withMessages(['proposal' => 'Only a draft proposal can be shared.']);
-        }
         DB::transaction(function () use ($organization, $actor, $proposal): void {
+            $proposal = Proposal::where('organization_id', $organization->id)->whereKey($proposal->id)->lockForUpdate()->firstOrFail();
+            if ($proposal->status !== 'draft' || $proposal->expires_on->toDateString() < now()->toDateString()) {
+                throw ValidationException::withMessages(['proposal' => 'Only a current draft proposal can be shared.']);
+            }
             $opportunity = Opportunity::query()->where('organization_id', $organization->id)->whereKey($proposal->opportunity_id)->lockForUpdate()->firstOrFail();
             if ($this->isLost($organization, $opportunity)) {
                 throw ValidationException::withMessages(['proposal' => 'Reopen the enquiry before sharing a proposal.']);
@@ -368,10 +369,11 @@ final class LeadWorkflow
 
     public function decline(Organization $organization, Membership $actor, Proposal $proposal, ?string $reason): void
     {
-        if (! in_array($proposal->status, ['sent', 'shared'], true)) {
-            throw ValidationException::withMessages(['proposal' => 'Only a shared proposal can be declined.']);
-        }
         DB::transaction(function () use ($organization, $actor, $proposal, $reason): void {
+            $proposal = Proposal::where('organization_id', $organization->id)->whereKey($proposal->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($proposal->status, ['sent', 'shared'], true)) {
+                throw ValidationException::withMessages(['proposal' => 'Only a shared proposal can be declined.']);
+            }
             $proposal->forceFill(['status' => 'rejected'])->save();
             $opportunity = Opportunity::query()->where('organization_id', $organization->id)->whereKey($proposal->opportunity_id)->lockForUpdate()->firstOrFail();
             if (! $this->isLost($organization, $opportunity)) {

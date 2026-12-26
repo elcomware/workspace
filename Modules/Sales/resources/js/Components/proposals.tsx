@@ -135,7 +135,7 @@ export function Proposals({ c }: { c: Ctx }) {
                         </>
                     }
                     actions={
-                        c.canManage && (
+                        c.salesAccess.proposalsCreate && (
                             <Button
                                 size="sm"
                                 variant="primary"
@@ -230,28 +230,22 @@ export function Proposals({ c }: { c: Ctx }) {
                             label: t('Open proposal'),
                             run: () => c.go('proposals', q.id),
                         },
-                        ...(l
+                        ...(l && c.salesAccess.pipeline
                             ? [
                                   {
                                       icon: actionIcons.open,
                                       label: t('View enquiry'),
                                       run: () => c.go('crm', l.id),
                                   },
-                                  ...(c.canManage
-                                      ? [
-                                            {
-                                                icon: actionIcons.duplicate,
-                                                label: t('Create branded copy'),
-                                                run: () =>
-                                                    draftQuote(
-                                                        formatter,
-                                                        c,
-                                                        l,
-                                                        q,
-                                                    ),
-                                            },
-                                        ]
-                                      : []),
+                              ]
+                            : []),
+                        ...(l && c.salesAccess.proposalsDraft
+                            ? [
+                                  {
+                                      icon: actionIcons.duplicate,
+                                      label: t('Create branded copy'),
+                                      run: () => draftQuote(formatter, c, l, q),
+                                  },
                               ]
                             : []),
                         ...(q.projectId
@@ -391,7 +385,9 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
     const [reason, setReason] = useState('');
     const [preview, setPreview] = useState(false);
     const [editing, setEditing] = useState(
-        (!quote || quote.status === 'Draft') && c.canManage,
+        !quote
+            ? c.salesAccess.proposalsCreate
+            : quote.status === 'Draft' && c.salesAccess.proposalsUpdate,
     );
     const signed = !!l.contractReference;
     const [choice, setChoice] = useState('');
@@ -430,7 +426,16 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
         } else setError(err);
     }
     function save(share: boolean) {
-        if (busy || !isOpen(l) || signed) return;
+        if (
+            busy ||
+            !isOpen(l) ||
+            signed ||
+            (quote
+                ? !c.salesAccess.proposalsUpdate
+                : !c.salesAccess.proposalsCreate) ||
+            (share && !c.salesAccess.proposalsShare)
+        )
+            return;
         if (
             !form.title.trim() ||
             !form.items.length ||
@@ -481,7 +486,14 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
         );
     }
     function decide(accept: boolean) {
-        if (!quote || busy) return;
+        if (
+            !quote ||
+            busy ||
+            (accept
+                ? !c.salesAccess.proposalsAccept
+                : !c.salesAccess.proposalsDecline)
+        )
+            return;
         setBusy(true);
         if (accept)
             c.post(
@@ -497,11 +509,7 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
             );
     }
     const review =
-        c.canManage &&
-        preview &&
-        quote?.status === 'Shared' &&
-        isOpen(l) &&
-        !signed;
+        preview && quote?.status === 'Shared' && isOpen(l) && !signed;
     const readOnly = !editing || !isOpen(l) || signed;
     const paper = (
         <section className="sales-paper sales-proposal-paper">
@@ -584,7 +592,15 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                 <DocumentContact c={c} />
                 <small>
                     {t(
-                        'Estimate for review. Acceptance signs a contract for the agreed scope.',
+                        status === 'Accepted'
+                            ? 'Accepted proposal. The agreed scope is recorded in the contract.'
+                            : status === 'Declined'
+                              ? 'Proposal declined. This version is retained in the record.'
+                              : status === 'Superseded'
+                                ? 'A later revision replaced this version.'
+                                : status === 'Draft'
+                                  ? 'Draft proposal. Review before sharing.'
+                                  : 'Estimate for review. Acceptance signs a contract for the agreed scope.',
                     )}
                 </small>
             </footer>
@@ -648,10 +664,16 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                     </div>
                 )}
             </dl>
-            <Button variant="ghost" size="sm" onClick={() => c.go('crm', l.id)}>
-                {t('View enquiry')}
-                <ChevronRight size={14} aria-hidden />
-            </Button>
+            {c.salesAccess.pipeline && (
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => c.go('crm', l.id)}
+                >
+                    {t('View enquiry')}
+                    <ChevronRight size={14} aria-hidden />
+                </Button>
+            )}
         </Panel>
     );
     return (
@@ -681,22 +703,27 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                     </div>
                 </div>
                 <div className="sales-actions">
-                    {c.canManage && readOnly && !review && quote && (
-                        <Button
-                            onClick={() => draftQuote(formatter, c, l, quote)}
-                        >
-                            <FileText />
-                            {t('Create branded copy')}
-                        </Button>
-                    )}
-                    {readOnly && (
+                    {c.salesAccess.proposalsDraft &&
+                        readOnly &&
+                        !review &&
+                        quote && (
+                            <Button
+                                onClick={() =>
+                                    draftQuote(formatter, c, l, quote)
+                                }
+                            >
+                                <FileText />
+                                {t('Create branded copy')}
+                            </Button>
+                        )}
+                    {readOnly && c.salesAccess.proposalsExport && (
                         <Button onClick={() => window.print()}>
                             <Printer />
                             {t('Print / PDF')}
                         </Button>
                     )}
                     {readOnly &&
-                        c.canManage &&
+                        c.salesAccess.proposalsUpdate &&
                         isOpen(l) &&
                         !signed &&
                         !review &&
@@ -728,7 +755,6 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                             </Button>
                         )}
                     {readOnly &&
-                        c.canManage &&
                         isOpen(l) &&
                         !signed &&
                         quote?.status === 'Shared' && (
@@ -986,15 +1012,17 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                                 >
                                     {t('Save draft')}
                                 </Button>
-                                <Button
-                                    variant="primary"
-                                    type="submit"
-                                    value="share"
-                                    disabled={busy}
-                                >
-                                    <Send />
-                                    {t('Share for review')}
-                                </Button>
+                                {c.salesAccess.proposalsShare && (
+                                    <Button
+                                        variant="primary"
+                                        type="submit"
+                                        value="share"
+                                        disabled={busy}
+                                    >
+                                        <Send />
+                                        {t('Share for review')}
+                                    </Button>
+                                )}
                             </div>
                         </div>
                     </form>
@@ -1014,7 +1042,7 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                     <aside className="sales-proposal-side">
                         {proposalSummary}
                         {quote?.status === 'Draft' &&
-                            c.canManage &&
+                            c.salesAccess.proposalsShare &&
                             isOpen(l) &&
                             !signed && (
                                 <div className="sales-end">
@@ -1039,7 +1067,9 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                         {quote?.status === 'Shared' &&
                             isOpen(l) &&
                             !signed &&
-                            !review && (
+                            !review &&
+                            (c.salesAccess.proposalsAccept ||
+                                c.salesAccess.proposalsDecline) && (
                                 <p className="sales-notice">
                                     {t(
                                         'Shared for review. Use Client preview to record the client’s decision.',
@@ -1051,105 +1081,138 @@ export function Proposal({ c, l, quote }: { c: Ctx; l: Lead; quote?: Quote }) {
                                 {t('A later revision replaced this version.')}
                             </p>
                         )}
-                        {review && (
-                            <Panel
-                                className="sales-decision sales-proposal-decision"
-                                title={
-                                    <>
-                                        <span className="v-icon-tile is-sm">
-                                            <CheckCircle2
-                                                size={16}
-                                                aria-hidden
-                                            />
-                                        </span>
-                                        {t('Review as :name', { name: l.name })}
-                                    </>
-                                }
-                            >
-                                <p className="sales-help">
-                                    {t(
-                                        expired
-                                            ? 'This proposal has expired. Return to the team view to revise it.'
-                                            : 'Accepting this proposal opens a project for the agreed work and records your decision.',
-                                    )}
-                                </p>
-                                {!decline && !expired && stages.length > 1 && (
-                                    <label>
-                                        {t('Which work should we start with?')}
-
-                                        <select
-                                            value={choice}
-                                            onChange={(e) =>
-                                                setChoice(e.target.value)
-                                            }
-                                        >
-                                            <option value="">
-                                                {t('Choose the first priority')}
-                                            </option>
-                                            {stages.map(([stage, service]) => (
-                                                <option
-                                                    key={stage}
-                                                    value={stage}
-                                                >
-                                                    {t(serviceNames[service])}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </label>
-                                )}
-                                {decline ? (
-                                    <>
-                                        <label>
-                                            {t('Feedback')}
-
-                                            <textarea
-                                                rows={3}
-                                                maxLength={1000}
-                                                value={reason}
-                                                onChange={(e) =>
-                                                    setReason(e.target.value)
-                                                }
-                                                placeholder={t(
-                                                    'What should change?',
+                        {review &&
+                            (c.salesAccess.proposalsAccept ||
+                                c.salesAccess.proposalsDecline) && (
+                                <Panel
+                                    className="sales-decision sales-proposal-decision"
+                                    title={
+                                        <>
+                                            <span className="v-icon-tile is-sm">
+                                                <CheckCircle2
+                                                    size={16}
+                                                    aria-hidden
+                                                />
+                                            </span>
+                                            {t('Record buyer decision')}
+                                        </>
+                                    }
+                                >
+                                    <p className="sales-help">
+                                        {t(
+                                            expired
+                                                ? 'This proposal has expired. Return to the team view to revise it.'
+                                                : c.salesAccess.proposalsAccept
+                                                  ? 'Record the confirmed buyer decision. Acceptance opens the agreed project and signs the contract.'
+                                                  : 'Record the buyer’s confirmed decline and feedback.',
+                                        )}
+                                    </p>
+                                    {c.salesAccess.proposalsAccept &&
+                                        !decline &&
+                                        !expired &&
+                                        stages.length > 1 && (
+                                            <label>
+                                                {t(
+                                                    'Which work should we start with?',
                                                 )}
-                                            />
-                                        </label>
+
+                                                <select
+                                                    value={choice}
+                                                    onChange={(e) =>
+                                                        setChoice(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                >
+                                                    <option value="">
+                                                        {t(
+                                                            'Choose the first priority',
+                                                        )}
+                                                    </option>
+                                                    {stages.map(
+                                                        ([stage, service]) => (
+                                                            <option
+                                                                key={stage}
+                                                                value={stage}
+                                                            >
+                                                                {t(
+                                                                    serviceNames[
+                                                                        service
+                                                                    ],
+                                                                )}
+                                                            </option>
+                                                        ),
+                                                    )}
+                                                </select>
+                                            </label>
+                                        )}
+                                    {decline ? (
+                                        <>
+                                            <label>
+                                                {t('Feedback')}
+
+                                                <textarea
+                                                    rows={3}
+                                                    maxLength={1000}
+                                                    value={reason}
+                                                    onChange={(e) =>
+                                                        setReason(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder={t(
+                                                        'What should change?',
+                                                    )}
+                                                />
+                                            </label>
+                                            <div className="sales-end">
+                                                <Button
+                                                    onClick={() =>
+                                                        setDecline(false)
+                                                    }
+                                                >
+                                                    {t('Cancel')}
+                                                </Button>
+                                                <Button
+                                                    variant="primary"
+                                                    disabled={busy}
+                                                    onClick={() =>
+                                                        decide(false)
+                                                    }
+                                                >
+                                                    {t('Decline proposal')}
+                                                </Button>
+                                            </div>
+                                        </>
+                                    ) : (
                                         <div className="sales-end">
-                                            <Button
-                                                onClick={() =>
-                                                    setDecline(false)
-                                                }
-                                            >
-                                                {t('Cancel')}
-                                            </Button>
-                                            <Button
-                                                variant="primary"
-                                                disabled={busy}
-                                                onClick={() => decide(false)}
-                                            >
-                                                {t('Decline proposal')}
-                                            </Button>
+                                            {c.salesAccess.proposalsDecline && (
+                                                <Button
+                                                    onClick={() =>
+                                                        setDecline(true)
+                                                    }
+                                                >
+                                                    {t('Decline')}
+                                                </Button>
+                                            )}
+                                            {c.salesAccess.proposalsAccept && (
+                                                <Button
+                                                    variant="primary"
+                                                    disabled={
+                                                        busy ||
+                                                        expired ||
+                                                        !start
+                                                    }
+                                                    onClick={() => decide(true)}
+                                                >
+                                                    <Check />
+                                                    {t('Accept proposal')}
+                                                </Button>
+                                            )}
                                         </div>
-                                    </>
-                                ) : (
-                                    <div className="sales-end">
-                                        <Button
-                                            onClick={() => setDecline(true)}
-                                        >
-                                            {t('Decline')}
-                                        </Button>
-                                        <Button
-                                            variant="primary"
-                                            disabled={busy || expired || !start}
-                                            onClick={() => decide(true)}
-                                        >
-                                            <Check />
-                                            {t('Accept proposal')}
-                                        </Button>
-                                    </div>
-                                )}
-                            </Panel>
-                        )}
+                                    )}
+                                </Panel>
+                            )}
                         {l.stage === 'Lost' && (
                             <p className="sales-notice">
                                 This enquiry is closed. Reopen it in the

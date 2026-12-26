@@ -130,7 +130,6 @@ export type SalesProps = {
         phone: string;
         email: string;
     };
-    canManage: boolean;
     salesAccess: {
         pipeline: boolean;
         contacts: boolean;
@@ -148,6 +147,13 @@ export type SalesProps = {
         contactsExport: boolean;
         accountsCreate: boolean;
         contactsCreate: boolean;
+        proposalsCreate: boolean;
+        proposalsUpdate: boolean;
+        proposalsShare: boolean;
+        proposalsDecline: boolean;
+        proposalsAccept: boolean;
+        proposalsDraft: boolean;
+        pipelineDraft: boolean;
         proposalsExport: boolean;
     };
     currentMemberId: number;

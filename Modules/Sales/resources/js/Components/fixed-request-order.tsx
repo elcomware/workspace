@@ -17,8 +17,7 @@ export function FixedRequestOrderAction({ c, lead }: { c: Ctx; lead: Lead }) {
     const review = lead.fixedRequest;
     const state = lead.fixedRequestOrder;
 
-    if (!review || !state || !c.canManage || lead.enquiryId === null)
-        return null;
+    if (!review || !state || lead.enquiryId === null) return null;
 
     if (state.state === 'linked' && state.order_id !== null) {
         return (
