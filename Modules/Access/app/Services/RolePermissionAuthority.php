@@ -77,6 +77,27 @@ final readonly class RolePermissionAuthority
         return true;
     }
 
+    /** @return list<array{value:int,label:string}> */
+    public function assignableChoices(int $org, Membership $actor, string $search): array
+    {
+        $roles = Role::query()->where('organization_id', $org)->where('code', '!=', 'executive_director')->when($search !== '', fn ($q) => $q->where(fn ($filter) => $filter->whereLike('title', '%'.$search.'%')->orWhereLike('code', '%'.$search.'%')))->orderBy('title')->orderBy('id')->limit(100)->get(['id', 'organization_id', 'code', 'title']);
+        $permissions = DB::table('role_permissions as rp')->join('permissions as p', fn ($j) => $j->on('p.organization_id', 'rp.organization_id')->on('p.id', 'rp.permission_id'))->where('rp.organization_id', $org)->whereIn('rp.role_id', $roles->pluck('id'))->get(['rp.role_id', 'p.code'])->groupBy('role_id');
+        $actorCodes = $this->access->effectivePermissionCodes($actor);
+
+        $choices = [];
+        foreach ($roles as $role) {
+            $codes = array_values($permissions->get($role->id, collect())->pluck('code')->filter(fn ($code): bool => is_string($code))->map(fn ($code): string => (string) $code)->all());
+            if ($this->canAssign($role->code, $codes, $actorCodes)) {
+                $choices[] = ['value' => $role->id, 'label' => $role->title];
+            }
+            if (count($choices) === 25) {
+                break;
+            }
+        }
+
+        return $choices;
+    }
+
     /** @return list<string> */
     public function delegatableCodes(Membership $actor): array
     {

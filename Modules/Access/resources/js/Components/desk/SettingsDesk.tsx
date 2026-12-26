@@ -15,7 +15,7 @@ import {
     ShieldCheck,
     Undo2,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 
 import type { AccessPageProps, PublicContact } from '../types';
 import { ProtectedConfigurationReviews } from './ProtectedConfigurationReviews';
@@ -376,8 +376,6 @@ function TeamAccess({
     base,
     organization,
     members,
-    invitations,
-    invitableRoleIds,
     roles,
     memberRoles,
     capabilities,
@@ -386,10 +384,6 @@ function TeamAccess({
     const { t } = useT();
     const formatter = useFormat();
     const [busy, setBusy] = useState(false);
-    const pending = invitations.filter((i) => !i.accepted_at && !i.expired);
-    const inviteRoles = roles.filter((role) =>
-        invitableRoleIds.includes(role.id),
-    );
     const [error, setError] = useState('');
     const roleOf = (id: number) => memberRoles[id];
 
@@ -403,35 +397,6 @@ function TeamAccess({
                 preserveScroll: true,
                 preserveState: true,
                 onSuccess: () => setError(''),
-                onError: (errors) =>
-                    setError(Object.values(errors)[0] ?? t('Not saved.')),
-            },
-        );
-    }
-
-    function add(e: FormEvent<HTMLFormElement>) {
-        e.preventDefault();
-        const form = e.currentTarget;
-        const data = new FormData(form);
-        const email = data.get('email');
-        const role = data.get('role');
-
-        if (typeof email !== 'string' || typeof role !== 'string') {
-            return;
-        }
-
-        router.post(
-            `${base}/invitations`,
-            { email: email.trim(), role_id: +role, send: true },
-            {
-                onStart: () => setBusy(true),
-                onFinish: () => setBusy(false),
-                preserveScroll: true,
-                preserveState: true,
-                onSuccess: () => {
-                    form.reset();
-                    setError('');
-                },
                 onError: (errors) =>
                     setError(Object.values(errors)[0] ?? t('Not saved.')),
             },
@@ -458,44 +423,13 @@ function TeamAccess({
                 </strong>
             </div>
             {error && <p role="alert">{error}</p>}
-            {capabilities.manageInvitations && inviteRoles.length > 0 && (
-                <form className="org-invite" onSubmit={add}>
-                    <input
-                        disabled={busy}
-                        aria-label={t('Member email')}
-                        name="email"
-                        type="email"
-                        required
-                        maxLength={254}
-                        placeholder={t('Member email')}
-                    />
-                    <select aria-label={t('Role')} name="role" required>
-                        {inviteRoles.map((r) => (
-                            <option key={r.id} value={r.id}>
-                                {r.title}
-                            </option>
-                        ))}
-                    </select>
-                    <button disabled={busy} className="ws-action">
-                        {t('Send staff invitation')}
-                    </button>
-                </form>
-            )}
-            {pending.length > 0 && (
-                <details className="org-pending">
-                    <summary>
-                        {t('Pending invitations')} ·{' '}
-                        {formatter.number(pending.length)}
-                    </summary>
-                    {pending.map((i) => (
-                        <p key={i.id}>
-                            {i.email} · {i.role_title} ·{' '}
-                            {t('Expires :date', {
-                                date: formatter.date(i.expires_at),
-                            })}
-                        </p>
-                    ))}
-                </details>
+            {capabilities.viewStaffInvitations && (
+                <Link
+                    href={base + '/staff-invitations'}
+                    className="v-button v-secondary v-size-sm"
+                >
+                    {t('Staff invitations')}
+                </Link>
             )}
             <DataTable
                 id={'team-access-' + organization.slug}

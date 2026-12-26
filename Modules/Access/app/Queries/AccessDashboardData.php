@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Modules\Access\Models\ApprovalRequest;
 use Modules\Access\Models\ApprovalStep;
 use Modules\Access\Models\AuditEvent;
-use Modules\Access\Models\Invitation;
 use Modules\Access\Models\Location;
 use Modules\Access\Models\MemberProfile;
 use Modules\Access\Models\Permission;
@@ -82,9 +81,9 @@ final class AccessDashboardData
             ])
             ->all();
 
-        $canReadLegacyRoles = $can('roles.manage') || $can('invitations.manage');
+        $canReadLegacyRoles = $can('roles.manage');
         $canReadLegacyAssignments = $can('roles.manage') || $can('members.manage');
-        $canReadMemberContacts = $canReadLegacyAssignments || $can('invitations.manage');
+        $canReadMemberContacts = $canReadLegacyAssignments;
 
         $canEditRoles = $can('roles.manage') && $this->access->allowsPermissionCodes($codes, 'access.roles.update');
         $canReplaceRoles = $can('roles.manage') && $this->access->allowsPermissionCodes($codes, 'access.role_assignments.create') && $this->access->allowsPermissionCodes($codes, 'access.role_assignments.revoke');
@@ -117,14 +116,7 @@ final class AccessDashboardData
             ])
             ->all() : [];
 
-        $invitePermissionIds = array_map(
-            static fn (Permission $permission): int => $permission->id,
-            array_filter($permissions, static fn (Permission $permission): bool => in_array($permission->code, $codes, true)),
-        );
-        $invitableRoleIds = $can('invitations.manage') ? array_column(array_filter(
-            $roles,
-            static fn (array $role): bool => in_array('access.manage', $codes, true) || array_diff($role['permission_ids'], $invitePermissionIds) === [],
-        ), 'id') : [];
+        $invitableRoleIds = [];
 
         $assignments = $canReadLegacyAssignments ? RoleAssignment::query()
             ->where('organization_id', $organization->id)
@@ -171,22 +163,7 @@ final class AccessDashboardData
             })
             ->all();
 
-        $invitations = $can('invitations.manage')
-            ? Invitation::query()
-                ->where('organization_id', $organization->id)
-                ->with('role:id,title')
-                ->orderByDesc('id')
-                ->get(['id', 'email', 'role_id', 'expires_at', 'accepted_at', 'revoked_at', 'created_at'])
-                ->map(fn (Invitation $inv): array => [
-                    'id' => $inv->id,
-                    'email' => $inv->email,
-                    'role_title' => $inv->role->title,
-                    'expires_at' => $inv->expires_at->toISOString(),
-                    'accepted_at' => $inv->accepted_at?->toISOString(),
-                    'expired' => $inv->accepted_at === null && ($inv->revoked_at !== null || $inv->expires_at->isPast()),
-                ])
-                ->all()
-            : [];
+        $invitations = [];
 
         // General Access membership and the ability to request or audit a
         // decision do not grant access to the private approval queue.
@@ -284,7 +261,8 @@ final class AccessDashboardData
                 'manageUnits' => $can('units.manage'),
                 'manageTeams' => $can('teams.manage'),
                 'manageRoles' => $can('roles.manage'),
-                'manageInvitations' => $can('invitations.manage'),
+                'manageInvitations' => $this->access->allowsPermissionCodes($codes, 'access.staff_invitations.create'),
+                'viewStaffInvitations' => $this->access->allowsPermissionCodes($codes, 'access.staff_invitations.view'),
                 'manageMembers' => $can('members.manage'),
                 'replaceRoles' => $canReplaceRoles,
                 'requestApproval' => $can('approvals.request'),

@@ -4,6 +4,7 @@ namespace Modules\Access\Actions;
 
 use App\Models\Membership;
 use App\Models\Organization;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -24,7 +25,9 @@ final class CreateInvitation
         return DB::transaction(function () use ($organization, $actor, $data): array {
             Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail();
 
-            if (! $this->authority->permits($actor, $organization->id, $data['role_id'])) {
+            try {
+                $this->authority->lockPermitted($organization, $actor, $data['role_id']);
+            } catch (AuthorizationException) {
                 throw ValidationException::withMessages(['role_id' => __('You cannot invite someone to this role.')]);
             }
 
