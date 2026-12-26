@@ -84,6 +84,7 @@ function buildSections(
     canViewStaffInvitations: boolean,
     canManageTeamAccess: boolean,
     url: string,
+    canViewClientInvitations = false,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
         org ? `/work/${org}/${module}${view ? `?view=${view}` : ''}` : '/work';
@@ -674,7 +675,8 @@ function buildSections(
         canViewRoleAssignments ||
         canViewStaffAccounts ||
         canViewClientAccounts ||
-        canViewStaffInvitations
+        canViewStaffInvitations ||
+        canViewClientInvitations
             ? [
                   {
                       name: t('Access'),
@@ -698,6 +700,16 @@ function buildSections(
                                         label: t('Client accounts'),
                                         href: work('access/client-accounts'),
                                         icon: UsersRound,
+                                    },
+                                ]
+                              : []),
+                          ...(canViewClientInvitations
+                              ? [
+                                    {
+                                        key: 'access-client-invitations',
+                                        label: t('Client invitations'),
+                                        href: work('access/client-invitations'),
+                                        icon: Mail,
                                     },
                                 ]
                               : []),
@@ -840,6 +852,7 @@ export function staffNavigation(
         workspace.navigation?.canViewStaffInvitations ?? false,
         workspace.navigation?.canManageTeamAccess ?? false,
         url,
+        workspace.navigation?.canViewClientInvitations ?? false,
     ).filter((section) => section.links.length > 0);
     if (!org)
         for (const section of sections)
