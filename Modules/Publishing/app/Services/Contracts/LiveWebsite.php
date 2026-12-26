@@ -7,6 +7,7 @@ use App\Contracts\Publishing\PublishedHomeLocale;
 use App\Contracts\Publishing\PublishedMenuIcons;
 use App\Contracts\Publishing\PublishedPage;
 use App\Contracts\Publishing\PublishedWebsite;
+use App\Support\PublicEditorialRoute;
 use App\Support\PublicSiteSeo;
 use Modules\Publishing\Models\Locale;
 use Modules\Publishing\Models\Menu;
@@ -67,10 +68,20 @@ final class LiveWebsite implements PublishedMenuIcons, PublishedWebsite
             }
             $kind = (string) $entry['kind'];
             $id = in_array($kind, ['home', 'story'], true) ? $kind : basename($route->path);
-            $result[] = new PublishedEntry($id, $kind, (string) $entry['updated'], $entry['published']);
+            $paths = [];
+            foreach ($routes as $language => $localized) {
+                if ($localized->versions->isNotEmpty() && ($path = PublicEditorialRoute::path($kind, $localized->path)) !== null) {
+                    $paths[$language] = $path;
+                }
+            }
+            $result[] = new PublishedEntry($id, $kind, (string) $entry['updated'], $entry['published'], paths: $paths);
         }
 
-        return $result;
+        $index = PublicEditorialRoute::index($result);
+
+        return array_map(static fn (PublishedEntry $entry): PublishedEntry => new PublishedEntry(
+            $entry->id, $entry->kind, $entry->updated, $entry->published, paths: PublicEditorialRoute::availablePaths($entry, $index),
+        ), $result);
     }
 
     public function sitemapPages(int $organizationId): array

@@ -26,6 +26,7 @@ import { entries, useEntries } from '../lib/content';
 import { plannerEstimate, startingPrice } from '../lib/planner-estimate';
 import {
     offerDetailPath,
+    publicEditorialHref,
     money,
     type Lang,
     type PublicEntry,
@@ -187,6 +188,13 @@ function Home({
 }: PageProps & Pick<FrontProps, 'blocks' | 'canvas'>) {
     const { t } = useT();
     const root = '/' + lang + '/';
+    const serviceLink = (id: string) =>
+        publicEditorialHref(
+            content.find(
+                (entry) => entry.kind === 'service' && entry.id === id,
+            ),
+            lang,
+        ) ?? root + 'services/' + id + '/';
     const [scene, setScene] = useState('home');
     const [focus, setFocus] = useState('');
     const dialog = useRef<HTMLDialogElement>(null);
@@ -564,10 +572,7 @@ function Home({
                                         className="fr-explore"
                                         href={
                                             slide && !gallery.length
-                                                ? root +
-                                                  'services/' +
-                                                  current.id +
-                                                  '/'
+                                                ? serviceLink(current.id)
                                                 : root + 'work/'
                                         }
                                     >
@@ -684,10 +689,7 @@ function Home({
                     >
                         <div className="wrap">
                             {services.map(({ id, published }, i) => (
-                                <a
-                                    key={id}
-                                    href={root + 'services/' + id + '/'}
-                                >
+                                <a key={id} href={serviceLink(id)}>
                                     <Glyph
                                         name={
                                             published!.icon || serviceIcons[i]
@@ -906,10 +908,10 @@ function Home({
                                                                 >
                                                                     <a
                                                                         href={
-                                                                            root +
-                                                                            'services/' +
-                                                                            id +
-                                                                            '/#' +
+                                                                            serviceLink(
+                                                                                id,
+                                                                            ) +
+                                                                            '#' +
                                                                             offerId
                                                                         }
                                                                     >
@@ -941,12 +943,7 @@ function Home({
                                                     </ul>
                                                     <a
                                                         className="text-link"
-                                                        href={
-                                                            root +
-                                                            'services/' +
-                                                            id +
-                                                            '/'
-                                                        }
+                                                        href={serviceLink(id)}
                                                     >
                                                         {t(
                                                             'Explore this service',
@@ -1003,92 +1000,93 @@ function Home({
                                         } as React.CSSProperties
                                     }
                                 >
-                                    {notes.map(
-                                        ({ id, published: p, updated }, i) => {
-                                            const standard = entries.some(
-                                                (entry) =>
-                                                    entry.kind === 'article' &&
-                                                    entry.id === id,
-                                            );
-                                            return (
-                                                <a
-                                                    key={id}
-                                                    className={
-                                                        i === 0
-                                                            ? 'fr-article fr-feature'
-                                                            : 'fr-article fr-brief'
+                                    {notes.map((entry, i) => {
+                                        const {
+                                            id,
+                                            published: p,
+                                            updated,
+                                        } = entry;
+                                        const standard = entries.some(
+                                            (entry) =>
+                                                entry.kind === 'article' &&
+                                                entry.id === id,
+                                        );
+                                        return (
+                                            <a
+                                                key={id}
+                                                className={
+                                                    i === 0
+                                                        ? 'fr-article fr-feature'
+                                                        : 'fr-article fr-brief'
+                                                }
+                                                href={
+                                                    publicEditorialHref(
+                                                        entry,
+                                                        lang,
+                                                    ) ??
+                                                    (standard &&
+                                                    entry.paths == null
+                                                        ? root +
+                                                          'insights/' +
+                                                          id +
+                                                          '/'
+                                                        : '#item-' +
+                                                          encodeURIComponent(
+                                                              id,
+                                                          ))
+                                                }
+                                            >
+                                                <Pic
+                                                    name={
+                                                        p!.cover?.url ||
+                                                        p!.image
                                                     }
-                                                    href={
-                                                        standard
-                                                            ? root +
-                                                              'insights/' +
-                                                              id +
-                                                              '/'
-                                                            : '#item-' +
-                                                              encodeURIComponent(
-                                                                  id,
-                                                              )
-                                                    }
-                                                >
-                                                    <Pic
-                                                        name={
-                                                            p!.cover?.url ||
-                                                            p!.image
-                                                        }
-                                                    />
-                                                    <div>
-                                                        <span className="fr-meta">
-                                                            <Glyph
-                                                                name={
-                                                                    p!.icon ||
-                                                                    'book'
-                                                                }
-                                                                size={17}
-                                                            />
-                                                            {i === 0 && (
-                                                                <strong>
-                                                                    {t(
-                                                                        'Latest article',
-                                                                    )}
-                                                                </strong>
-                                                            )}
-                                                            {Number.isFinite(
-                                                                Date.parse(
-                                                                    updated,
-                                                                ),
-                                                            ) && (
-                                                                <time
-                                                                    dateTime={
-                                                                        updated
-                                                                    }
-                                                                    data-date={
-                                                                        updated
-                                                                    }
-                                                                >
-                                                                    {updated.slice(
-                                                                        0,
-                                                                        10,
-                                                                    )}
-                                                                </time>
-                                                            )}
-                                                        </span>
-                                                        <h3>
-                                                            {p![lang].title}
-                                                        </h3>
+                                                />
+                                                <div>
+                                                    <span className="fr-meta">
+                                                        <Glyph
+                                                            name={
+                                                                p!.icon ||
+                                                                'book'
+                                                            }
+                                                            size={17}
+                                                        />
                                                         {i === 0 && (
-                                                            <p>
-                                                                {
-                                                                    p![lang]
-                                                                        .summary
-                                                                }
-                                                            </p>
+                                                            <strong>
+                                                                {t(
+                                                                    'Latest article',
+                                                                )}
+                                                            </strong>
                                                         )}
-                                                    </div>
-                                                    <ArrowUpRight size={21} />
-                                                </a>
-                                            );
-                                        },
-                                    )}
+                                                        {Number.isFinite(
+                                                            Date.parse(updated),
+                                                        ) && (
+                                                            <time
+                                                                dateTime={
+                                                                    updated
+                                                                }
+                                                                data-date={
+                                                                    updated
+                                                                }
+                                                            >
+                                                                {updated.slice(
+                                                                    0,
+                                                                    10,
+                                                                )}
+                                                            </time>
+                                                        )}
+                                                    </span>
+                                                    <h3>{p![lang].title}</h3>
+                                                    {i === 0 && (
+                                                        <p>
+                                                            {p![lang].summary}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                                <ArrowUpRight size={21} />
+                                            </a>
+                                        );
+                                    })}
                                     <a
                                         href={root + 'resources/'}
                                         className="fr-resources"

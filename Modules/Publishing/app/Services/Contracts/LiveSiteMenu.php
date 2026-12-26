@@ -3,6 +3,7 @@
 namespace Modules\Publishing\Services\Contracts;
 
 use App\Contracts\Publishing\PublishedSiteMenu;
+use App\Support\PublicEditorialRoute;
 use App\Support\PublicSiteRoutes;
 use App\Support\PublicSiteSeo;
 use Illuminate\Support\Collection;
@@ -118,6 +119,9 @@ final class LiveSiteMenu implements PublishedSiteMenu
         $path = trim($route->path, '/');
         if ($path === '' || $path === 'home') {
             return PublicSiteSeo::path($language, '');
+        }
+        if (($editorial = PublicEditorialRoute::path($route->page->kind, $path)) !== null) {
+            return PublicSiteSeo::path($language, $editorial);
         }
         if (PublicSiteRoutes::knownBriefSource($path) !== null || PublicSiteRoutes::offerAlias($path) !== null) {
             return PublicSiteSeo::path($language, $path);
