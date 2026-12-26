@@ -117,7 +117,7 @@ class DashboardController extends Controller
             if ($view === 'overview') {
                 $context = new PriorityContext($organization->id, $organization->slug, $user->id, $memberId, $effective, $today);
                 $queues = $people->queues($organization->id);
-                $unread = $sameDisplay ? $display['unread'] : $inbox->unreadCount($user->id, $organization->id);
+                $unread = $membership !== null && in_array('communications.conversations.view', $capabilities, true) ? ($sameDisplay ? $display['unread'] : $inbox->unreadCount($membership, $permissions)) : 0;
                 $workspace += [
                     'pipeline' => $sales->summaryScoped($organization->id, in_array('sales.pipeline.view', $capabilities, true), in_array('sales.proposals.view', $capabilities, true)),
                     'scorecard' => $strategy->year($organization->id, (int) substr($today, 0, 4)),

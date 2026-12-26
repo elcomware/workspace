@@ -141,7 +141,7 @@ function shortcuts(slug: string): Shortcut[] {
             label: 'Inbox',
             icon: Inbox,
             href: w('communications'),
-            permission: 'communications.manage',
+            permission: 'communications.conversations.view',
         },
         {
             key: 'strategy',
@@ -596,7 +596,7 @@ export function RoleDesk(panel: Panel) {
     );
     measure(
         'inbox',
-        'communications.manage',
+        'communications.conversations.view',
         'Unread messages',
         desk.unread,
         w('communications'),

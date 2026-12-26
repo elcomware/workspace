@@ -89,6 +89,7 @@ function buildSections(
     canViewSalesContacts = false,
     canViewSalesProposals = false,
     canViewDocuments = false,
+    canViewCommunications = false,
 ): NavSection[] {
     const work = (module: string, view?: string) =>
         org ? `/work/${org}/${module}${view ? `?view=${view}` : ''}` : '/work';
@@ -183,18 +184,22 @@ function buildSections(
                       ],
                   },
               ]),
-        {
-            name: '',
-            links: [
-                {
-                    key: 'inbox',
-                    badge: unread,
-                    label: t('Inbox'),
-                    href: work('communications'),
-                    icon: Inbox,
-                },
-            ],
-        },
+        ...(canViewCommunications
+            ? [
+                  {
+                      name: '',
+                      links: [
+                          {
+                              key: 'inbox',
+                              badge: unread,
+                              label: t('Inbox'),
+                              href: work('communications'),
+                              icon: Inbox,
+                          },
+                      ],
+                  },
+              ]
+            : []),
         {
             name: t('Direction'),
             icon: Compass,
@@ -883,6 +888,7 @@ export function staffNavigation(
         workspace.navigation?.canViewSalesContacts ?? false,
         workspace.navigation?.canViewSalesProposals ?? false,
         workspace.navigation?.canViewDocuments ?? false,
+        workspace.navigation?.canViewCommunications ?? false,
     ).filter((section) => section.links.length > 0);
     if (!org)
         for (const section of sections)
@@ -933,14 +939,17 @@ export function staffNavigation(
         search: t('Search workspace'),
         preferenceKey: 'ew-sidebar',
         sections,
-        alert: org
-            ? {
-                  href: `/work/${org.slug}/communications`,
-                  label: t('Inbox, :count unread', { count: workspace.unread }),
-                  title: t('View inbox'),
-                  active: workspace.unread > 0,
-              }
-            : undefined,
+        alert:
+            org && workspace.navigation?.canViewConversations
+                ? {
+                      href: `/work/${org.slug}/communications`,
+                      label: t('Inbox, :count unread', {
+                          count: workspace.unread,
+                      }),
+                      title: t('View inbox'),
+                      active: workspace.unread > 0,
+                  }
+                : undefined,
         profile: [
             { label: t('Profile'), href: '/settings/profile', icon: UserRound },
             {

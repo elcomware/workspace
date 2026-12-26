@@ -15,6 +15,8 @@ export type WorkspaceContext = {
     navigation?: {
         canManagePeople: boolean;
         canViewDocuments?: boolean;
+        canViewCommunications?: boolean;
+        canViewConversations?: boolean;
         canViewSalesOrders?: boolean;
         canViewSalesPipeline?: boolean;
         canViewSalesContacts?: boolean;

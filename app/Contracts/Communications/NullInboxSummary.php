@@ -2,9 +2,11 @@
 
 namespace App\Contracts\Communications;
 
+use App\Models\Membership;
+
 final class NullInboxSummary implements InboxSummary
 {
-    public function unreadCount(int $userId, int $organizationId): int
+    public function unreadCount(Membership $member, array $permissions): int
     {
         return 0;
     }

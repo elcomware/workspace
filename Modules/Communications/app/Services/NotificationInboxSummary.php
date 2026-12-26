@@ -2,8 +2,9 @@
 
 namespace Modules\Communications\Services;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Communications\InboxSummary;
-use Illuminate\Support\Facades\DB;
+use App\Models\Membership;
 use Modules\Communications\Models\ConversationMessage;
 
 /**
@@ -12,20 +13,17 @@ use Modules\Communications\Models\ConversationMessage;
  */
 final class NotificationInboxSummary implements InboxSummary
 {
-    public function unreadCount(int $userId, int $organizationId): int
-    {
-        $member = DB::table('memberships')
-            ->where('organization_id', $organizationId)
-            ->where('user_id', $userId)
-            ->where('status', 'active')
-            ->exists();
+    public function __construct(private readonly AccessControl $access) {}
 
-        if (! $member) {
+    /** @param list<string> $permissions */
+    public function unreadCount(Membership $member, array $permissions): int
+    {
+        if ($member->status !== 'active' || ! $this->access->allowsPermissionCodes($permissions, 'communications.conversations.view')) {
             return 0;
         }
 
         return ConversationMessage::query()
-            ->where('organization_id', $organizationId)
+            ->where('organization_id', $member->organization_id)
             ->where('direction', 'client')
             ->whereNull('read_at')
             ->count();

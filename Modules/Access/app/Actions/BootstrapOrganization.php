@@ -196,6 +196,9 @@ final class BootstrapOrganization
                 if (in_array('access.manage', $permissionCodes, true) || in_array('invitations.manage', $permissionCodes, true)) {
                     $permissionCodes = array_merge($permissionCodes, ['access.staff_invitations.view', 'access.staff_invitations.create', 'access.staff_invitations.revoke']);
                 }
+                if (in_array($code, ['executive_director', 'operations_officer', 'cms_editor'], true)) {
+                    $permissionCodes = array_merge($permissionCodes, ['communications.conversations.view', 'communications.mail.view']);
+                }
                 if ($code !== 'volunteer') {
                     $permissionCodes = array_merge($permissionCodes, ['documents.entries.view', 'documents.brands.view', 'documents.templates.view']);
                 }
