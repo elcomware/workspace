@@ -21,7 +21,6 @@ use Modules\Access\Models\RoleAssignment;
 use Modules\Access\Queries\AccessHistory;
 use Modules\Access\Queries\RoleAssignmentDirectory;
 use Modules\Access\Queries\RoleDirectory;
-use Modules\Access\Services\AccessContext;
 use Modules\Access\Services\RolePermissionAuthority;
 
 final class RoleController
@@ -148,7 +147,7 @@ final class RoleController
         return response()->json($history->read($organization, 'role_assignment', $assignment, (int) ($data['page'] ?? 1)))->header('Cache-Control', 'private, no-store');
     }
 
-    public function assignmentChoices(Request $request, Organization $organization, AccessContext $access, RolePermissionAuthority $authority): JsonResponse
+    public function assignmentChoices(Request $request, Organization $organization, RolePermissionAuthority $authority): JsonResponse
     {
         Gate::authorize('createRoleAssignments', $organization);
         $data = $request->validate(['kind' => ['required', 'in:member,role,unit,team'], 'search' => ['nullable', 'string', 'max:100'], 'member' => ['nullable', 'integer', 'min:1']]);
@@ -160,32 +159,11 @@ final class RoleController
             'member' => DB::table('memberships as m')->join('users as u', 'u.id', '=', 'm.user_id')->where('m.organization_id', $org)->where('m.id', '!=', $actor->id)->where('m.status', 'active')->whereNotNull('u.email_verified_at')->when($search !== '', fn ($q) => $q->whereLike('u.name', '%'.$search.'%'))->orderBy('u.name')->orderBy('m.id')->limit(25)->get(['m.id as value', 'u.name as label']),
             'unit' => DB::table('units')->where('organization_id', $org)->when($search !== '', fn ($q) => $q->whereLike('name', '%'.$search.'%'))->orderBy('name')->orderBy('id')->limit(25)->get(['id as value', 'name as label']),
             'team' => DB::table('teams as t')->join('team_members as tm', fn ($q) => $q->on('tm.organization_id', 't.organization_id')->on('tm.team_id', 't.id'))->where('t.organization_id', $org)->where('tm.member_id', $data['member'] ?? 0)->where('tm.starts', '<=', now()->toDateString())->where(fn ($q) => $q->whereNull('tm.ends')->orWhere('tm.ends', '>=', now()->toDateString()))->when($search !== '', fn ($q) => $q->whereLike('t.name', '%'.$search.'%'))->distinct()->orderBy('t.name')->orderBy('t.id')->limit(25)->get(['t.id as value', 't.name as label']),
-            'role' => $this->assignableRoles($org, $actor, $access, $authority, $search),
+            'role' => $authority->assignableChoices($org, $actor, $search),
             default => abort(422),
         };
 
         return response()->json(['choices' => $rows])->header('Cache-Control', 'private, no-store');
-    }
-
-    /** @return list<array{value:int,label:string}> */
-    private function assignableRoles(int $org, Membership $actor, AccessContext $access, RolePermissionAuthority $authority, string $search): array
-    {
-        $roles = Role::query()->where('organization_id', $org)->where('code', '!=', 'executive_director')->when($search !== '', fn ($q) => $q->where(fn ($filter) => $filter->whereLike('title', '%'.$search.'%')->orWhereLike('code', '%'.$search.'%')))->orderBy('title')->orderBy('id')->limit(100)->get(['id', 'organization_id', 'code', 'title']);
-        $permissions = DB::table('role_permissions as rp')->join('permissions as p', fn ($j) => $j->on('p.organization_id', 'rp.organization_id')->on('p.id', 'rp.permission_id'))->where('rp.organization_id', $org)->whereIn('rp.role_id', $roles->pluck('id'))->get(['rp.role_id', 'p.code'])->groupBy('role_id');
-        $actorCodes = $access->effectivePermissionCodes($actor);
-
-        $choices = [];
-        foreach ($roles as $role) {
-            $codes = array_values($permissions->get($role->id, collect())->pluck('code')->filter(fn ($code): bool => is_string($code))->map(fn ($code): string => (string) $code)->all());
-            if ($authority->canAssign($role->code, $codes, $actorCodes)) {
-                $choices[] = ['value' => $role->id, 'label' => $role->title];
-            }
-            if (count($choices) === 25) {
-                break;
-            }
-        }
-
-        return $choices;
     }
 
     public function assign(Request $request, Organization $organization, StaffRoleAssignments $action): RedirectResponse

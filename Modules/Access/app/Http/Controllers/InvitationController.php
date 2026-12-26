@@ -5,6 +5,7 @@ namespace Modules\Access\Http\Controllers;
 use App\Models\Membership;
 use App\Models\Organization;
 use App\Support\InvitedIdentity;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,7 @@ use Modules\Access\Actions\CreateInvitation;
 use Modules\Access\Actions\RevokeStaffInvitation;
 use Modules\Access\Notifications\StaffInvitation;
 use Modules\Access\Queries\StaffInvitationDirectory;
+use Modules\Access\Services\RolePermissionAuthority;
 
 final class InvitationController
 {
@@ -27,6 +29,7 @@ final class InvitationController
             'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
             'register' => $directory->read($organization, trim((string) ($data['search'] ?? '')), $data['state'] ?? 'all', (int) ($data['page'] ?? 1), isset($data['invitation']) ? (int) $data['invitation'] : null),
             'canRevoke' => Gate::allows('revokeStaffInvitations', $organization),
+            'canCreate' => Gate::allows('createStaffInvitations', $organization),
         ]);
     }
 
@@ -43,9 +46,21 @@ final class InvitationController
         return back();
     }
 
+    public function choices(Request $request, Organization $organization, RolePermissionAuthority $authority): JsonResponse
+    {
+        Gate::authorize('viewStaffInvitations', $organization);
+        Gate::authorize('createStaffInvitations', $organization);
+        $data = $request->validate(['kind' => ['required', 'in:role'], 'search' => ['nullable', 'string', 'max:100']]);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+
+        return response()->json(['choices' => $authority->assignableChoices($organization->id, $actor, trim((string) ($data['search'] ?? '')))])->header('Cache-Control', 'private, no-store');
+    }
+
     public function store(Request $request, Organization $organization, CreateInvitation $action, InvitedIdentity $identities): RedirectResponse
     {
-        Gate::authorize('manageInvitations', $organization);
+        Gate::authorize('viewStaffInvitations', $organization);
+        Gate::authorize('createStaffInvitations', $organization);
 
         $request->validate([
             'email' => ['required', 'email', 'max:254'],

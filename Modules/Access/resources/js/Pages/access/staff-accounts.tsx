@@ -195,10 +195,12 @@ export default function StaffAccounts({
     organization,
     register,
     canViewAudit,
+    canInviteStaff,
 }: {
     organization: { slug: string; name: string };
     register: Register;
     canViewAudit: boolean;
+    canInviteStaff: boolean;
 }) {
     const { t } = useT(),
         format = useFormat();
@@ -291,6 +293,17 @@ export default function StaffAccounts({
                                     {t('Team accounts')} (
                                     {format.number(register.total)})
                                 </span>
+                            }
+                            actions={
+                                canInviteStaff && (
+                                    <Link
+                                        className="v-button v-primary v-size-sm"
+                                        href={base + '/staff-invitations?new=1'}
+                                    >
+                                        <MailPlus size={16} />
+                                        {t('Invite staff')}
+                                    </Link>
+                                )
                             }
                         >
                             <div className="access-role-toolbar">
