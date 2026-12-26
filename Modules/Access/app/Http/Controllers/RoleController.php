@@ -18,6 +18,7 @@ use Modules\Access\Actions\SyncRolePermissions;
 use Modules\Access\Actions\UpdateCanonicalRolePermissions;
 use Modules\Access\Models\Role;
 use Modules\Access\Models\RoleAssignment;
+use Modules\Access\Queries\AccessHistory;
 use Modules\Access\Queries\RoleAssignmentDirectory;
 use Modules\Access\Queries\RoleDirectory;
 use Modules\Access\Services\AccessContext;
@@ -40,6 +41,7 @@ final class RoleController
             'canUpdateRole' => $canUpdateRole,
             'editableCodes' => $canUpdateRole ? $authority->delegatableCodes($actor) : [],
             'canViewAssignments' => $canViewAssignments,
+            'canViewAudit' => Gate::allows('viewAudit', $organization),
             'canCreateRole' => Gate::allows('createRoles', $organization),
             'canManageLegacyRoles' => Gate::allows('manageRoles', $organization),
         ]);
@@ -122,7 +124,28 @@ final class RoleController
             'register' => $directory->read($organization, $actor, trim((string) ($data['search'] ?? '')), $data['scope'] ?? 'all', (int) ($data['page'] ?? 1), isset($data['assignment']) ? (int) $data['assignment'] : null, isset($data['role']) ? (int) $data['role'] : null, $canRevoke),
             'canCreate' => Gate::allows('createRoleAssignments', $organization),
             'canRevoke' => $canRevoke,
+            'canViewAudit' => Gate::allows('viewAudit', $organization),
         ]);
+    }
+
+    public function roleHistory(Request $request, Organization $organization, int $role, AccessHistory $history): JsonResponse
+    {
+        Gate::authorize('viewRoles', $organization);
+        Gate::authorize('viewAudit', $organization);
+        Role::query()->where('organization_id', $organization->id)->whereKey($role)->firstOrFail(['id']);
+        $data = $request->validate(['page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
+
+        return response()->json($history->read($organization, 'role', $role, (int) ($data['page'] ?? 1)))->header('Cache-Control', 'private, no-store');
+    }
+
+    public function assignmentHistory(Request $request, Organization $organization, int $assignment, AccessHistory $history): JsonResponse
+    {
+        Gate::authorize('viewRoleAssignments', $organization);
+        Gate::authorize('viewAudit', $organization);
+        RoleAssignment::query()->where('organization_id', $organization->id)->whereKey($assignment)->firstOrFail(['id']);
+        $data = $request->validate(['page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
+
+        return response()->json($history->read($organization, 'role_assignment', $assignment, (int) ($data['page'] ?? 1)))->header('Cache-Control', 'private, no-store');
     }
 
     public function assignmentChoices(Request $request, Organization $organization, AccessContext $access, RolePermissionAuthority $authority): JsonResponse

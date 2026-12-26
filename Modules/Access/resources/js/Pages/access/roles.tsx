@@ -1,10 +1,12 @@
 import { Head, router, useForm } from '@inertiajs/react';
+import { AccessEventHistory } from '@Modules/Access/resources/js/Components/AccessEventHistory';
 import {
     Check,
     ChevronLeft,
     ChevronRight,
     CircleHelp,
     KeyRound,
+    History,
     Layers3,
     Minus,
     Plus,
@@ -339,6 +341,7 @@ export default function Roles({
     organization,
     register,
     canViewAssignments,
+    canViewAudit,
     canCreateRole,
     canUpdateRole,
     editableCodes,
@@ -347,6 +350,7 @@ export default function Roles({
     organization: { slug: string; name: string };
     register: Register;
     canViewAssignments: boolean;
+    canViewAudit: boolean;
     canCreateRole: boolean;
     canUpdateRole: boolean;
     editableCodes: string[];
@@ -362,7 +366,9 @@ export default function Roles({
     const [resourceSearch, setResourceSearch] = useState('');
     const [domain, setDomain] = useState('all');
     const [selectedCode, setSelectedCode] = useState('');
-    const [tab, setTab] = useState<'permissions' | 'members'>('permissions');
+    const [tab, setTab] = useState<'permissions' | 'members' | 'audit'>(
+        'permissions',
+    );
     const role = register.selected;
     const cells = useMemo(
         () =>
@@ -942,6 +948,7 @@ export default function Roles({
                     <Panel className="access-role-inspector">
                         <TabList
                             id="role-inspector"
+                            className="access-role-inspector-tabs"
                             label={t('Role details')}
                             attached
                             items={[
@@ -959,8 +966,21 @@ export default function Roles({
                                           },
                                       ]
                                     : []),
+                                ...(canViewAudit
+                                    ? [
+                                          {
+                                              id: 'audit' as const,
+                                              label: t('History'),
+                                              icon: History,
+                                          },
+                                      ]
+                                    : []),
                             ]}
-                            value={tab}
+                            value={
+                                tab === 'audit' && !canViewAudit
+                                    ? 'permissions'
+                                    : tab
+                            }
                             onChange={setTab}
                         />
                         {role && tab === 'permissions' && selected ? (
@@ -1008,6 +1028,13 @@ export default function Roles({
                                         'Actual access also depends on scope and active assignments.',
                                     )}
                                 </p>
+                            </div>
+                        ) : role && tab === 'audit' && canViewAudit ? (
+                            <div className="access-role-inspector-body">
+                                <AccessEventHistory
+                                    key={role.id + ':' + role.revision}
+                                    path={path + '/' + role.id + '/history'}
+                                />
                             </div>
                         ) : role && tab === 'members' && canViewAssignments ? (
                             <div className="access-role-inspector-body">
