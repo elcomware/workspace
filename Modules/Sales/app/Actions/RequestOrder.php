@@ -35,7 +35,8 @@ final class RequestOrder
         $hash = hash('sha256', serialize([$accountId, $offerCode, $currency, $policyId]));
 
         return DB::transaction(function () use ($organization, $actor, $accountId, $offerCode, $currency, $policyId, $requestId, $hash): SalesOrder {
-            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.manage');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.orders.view');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.orders.create');
             // Serialize a request identifier even when its conflicting submission changes account.
             Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail(['id']);
             $existing = SalesOrder::query()->where('organization_id', $organization->id)->where('request_id', $requestId)->first();

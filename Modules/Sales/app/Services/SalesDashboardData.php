@@ -311,7 +311,7 @@ final class SalesDashboardData
             if ($lead['id'] !== $selectedLead || ! is_int($lead['enquiryId'])) {
                 continue;
             }
-            $fixed = $this->fixedOrders->selected($organization, $lead['enquiryId'], $canManage, $lead['stage']);
+            $fixed = $this->fixedOrders->selected($organization, $lead['enquiryId'], $canManage && $this->access->allowsPermissionCodes($permissions, 'sales.orders.view'), $canManage && $this->access->allowsPermissionCodes($permissions, 'sales.orders.create'), $lead['stage']);
             if ($fixed !== null) {
                 $leads[$index]['fixedRequest'] = $fixed['snapshot'];
                 if ($fixed['order'] !== null) {

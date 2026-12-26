@@ -199,6 +199,22 @@ final class AccessContext implements AccessControl
         return array_intersect($this->permissionCandidates($permissionCode), $codes) !== [];
     }
 
+    public function resourceCapabilities(array $codes): array
+    {
+        $grants = array_fill_keys($codes, true);
+        $allowed = [];
+        foreach ($this->resourcePermissions->concreteRequirements() as $requirement) {
+            foreach ($this->resourcePermissions->eligibleGrants($requirement) as $candidate) {
+                if (isset($grants[$candidate])) {
+                    $allowed[] = $requirement;
+                    break;
+                }
+            }
+        }
+
+        return $allowed;
+    }
+
     /**
      * Old module-wide codes remain compatible until their route families migrate.
      * Canonical resource requirements use only the registered same-resource grants.

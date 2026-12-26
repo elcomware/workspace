@@ -37,6 +37,11 @@ final class NullAccessControl implements AccessControl
         return false;
     }
 
+    public function resourceCapabilities(array $codes): array
+    {
+        return [];
+    }
+
     public function lockGlobalPermission(Organization $organization, Membership $actor, string $permissionCode): Membership
     {
         throw new AuthorizationException;

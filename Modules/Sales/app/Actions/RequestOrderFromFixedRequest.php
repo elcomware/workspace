@@ -29,6 +29,8 @@ final class RequestOrderFromFixedRequest
     {
         return DB::transaction(function () use ($organization, $actor, $enquiryId, $accountId): SalesOrder {
             // Same authorization and organisation lock order as canonical RequestOrder.
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.orders.view');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.orders.create');
             $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.manage');
             Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail(['id']);
             $enquiry = Enquiry::query()->where('organization_id', $organization->id)->whereKey($enquiryId)->lockForUpdate()->firstOrFail();

@@ -94,3 +94,20 @@ it('registers resource-local manage and wildcard aliases without automatically a
     $migration->up();
     expect(DB::table('role_permissions')->count())->toBe($before);
 });
+
+it('projects only concrete resource capabilities and maps existing test roles without wildcard expansion', function (): void {
+    $access = app(AccessControl::class);
+    expect($access->resourceCapabilities(['sales.orders.manage']))->toBe(['sales.orders.view', 'sales.orders.create'])
+        ->and($access->resourceCapabilities(['sales.orders.*']))->toBe(['sales.orders.view', 'sales.orders.create', 'sales.orders.confirm', 'sales.orders.accept', 'sales.orders.cancel', 'sales.orders.export'])
+        ->and($access->resourceCapabilities(['sales.manage', 'access.manage']))->toBe([]);
+    $org = app(BootstrapOrganization::class)->handle(User::factory()->create(), 'Order upgrade', 'order-upgrade');
+    $role = Role::create(['organization_id' => $org->id, 'code' => 'prior_sales', 'title' => 'Prior sales']);
+    $old = Permission::query()->where('organization_id', $org->id)->where('code', 'sales.manage')->sole();
+    $role->permissions()->attach([$old->id => ['organization_id' => $org->id]]);
+    $migration = require base_path('Modules/Access/database/migrations/2026_12_29_000061_register_sales_order_operations.php');
+    $migration->up();
+    $before = $role->permissions()->count();
+    $migration->up();
+    expect($role->permissions()->count())->toBe($before)
+        ->and($role->permissions()->pluck('permissions.code')->sort()->values()->all())->toBe(['sales.manage', 'sales.orders.accept', 'sales.orders.cancel', 'sales.orders.confirm', 'sales.orders.create', 'sales.orders.export', 'sales.orders.view']);
+});
