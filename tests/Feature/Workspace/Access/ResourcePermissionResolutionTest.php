@@ -10,6 +10,7 @@ use Modules\Access\Actions\GrantRoleAssignment;
 use Modules\Access\Models\Permission;
 use Modules\Access\Models\Role;
 use Modules\Access\Models\Unit;
+use Modules\Access\Services\RolePermissionAuthority;
 
 it('resolves canonical grants using tenant, membership, exact action and assignment scope', function () {
     $owner = User::factory()->create();
@@ -60,4 +61,36 @@ it('backfills only concrete operations for historical role administrators and ke
     expect($codes)->toBe(['access.role_assignments.create', 'access.role_assignments.revoke', 'access.role_assignments.view', 'access.roles.create', 'access.roles.update', 'access.roles.view', 'roles.manage'])
         ->and($unrelated->permissions()->count())->toBe(0)
         ->and(DB::table('role_assignments')->count())->toBe($before);
+});
+
+it('registers resource-local manage and wildcard aliases without automatically assigning them', function (): void {
+    $owner = User::factory()->create();
+    $reader = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($owner, 'Alias fixture', 'alias-fixture');
+    $actor = Membership::query()->where('organization_id', $org->id)->where('user_id', $owner->id)->sole();
+    $member = Membership::create(['organization_id' => $org->id, 'user_id' => $reader->id, 'status' => 'active']);
+    $aliases = ['access.client_accounts.manage', 'access.client_accounts.*', 'access.client_projects.manage', 'access.client_projects.*', 'access.client_learning.manage', 'access.client_learning.*', 'access.staff_security.manage', 'access.staff_security.*'];
+    $permissions = Permission::query()->where('organization_id', $org->id)->whereIn('code', $aliases)->get()->keyBy('code');
+    expect($permissions->count())->toBe(count($aliases));
+    $access = app(AccessControl::class);
+    expect(array_intersect($aliases, $access->effectivePermissionCodes($actor)))->toBe([]);
+    $role = Role::create(['organization_id' => $org->id, 'code' => 'learning_alias_reader', 'title' => 'Learning alias reader']);
+    $role->permissions()->attach([$permissions['access.client_learning.manage']->id => ['organization_id' => $org->id]]);
+    app(GrantRoleAssignment::class)->handle($org, $actor, ['member_id' => $member->id, 'role_id' => $role->id, 'starts' => now()->subDay()->toIso8601String()]);
+    expect($access->hasPermission($reader, $org, 'access.client_learning.view'))->toBeTrue()
+        ->and($access->hasPermission($reader, $org, 'access.client_learning.suspend'))->toBeFalse()
+        ->and($access->hasPermission($reader, $org, 'access.client_projects.view'))->toBeFalse();
+    $role->permissions()->attach([$permissions['access.client_learning.*']->id => ['organization_id' => $org->id]]);
+    expect($access->hasPermission($reader, $org, 'access.client_learning.resume'))->toBeTrue()
+        ->and($access->hasPermission($reader, $org, 'access.client_learning.revoke'))->toBeTrue()
+        ->and($access->hasPermission($reader, $org, 'access.staff_security.request_reset'))->toBeFalse();
+    $authority = app(RolePermissionAuthority::class);
+    expect($authority->canDelegate(['access.client_learning.view'], 'access.client_learning.manage'))->toBeTrue()
+        ->and($authority->canDelegate(['access.client_learning.view'], 'access.client_learning.*'))->toBeFalse()
+        ->and($authority->canDelegate($access->effectivePermissionCodes($actor), 'access.client_learning.*'))->toBeTrue();
+    $migration = require base_path('Modules/Access/database/migrations/2026_12_29_000054_register_remaining_access_aliases.php');
+    $before = DB::table('role_permissions')->count();
+    $migration->up();
+    $migration->up();
+    expect(DB::table('role_permissions')->count())->toBe($before);
 });

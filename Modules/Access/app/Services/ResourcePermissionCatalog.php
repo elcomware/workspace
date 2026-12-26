@@ -29,6 +29,14 @@ final class ResourcePermissionCatalog
     public function definitions(): array
     {
         return [
+            'access.client_accounts.manage' => 'Manage client accounts (view only)',
+            'access.client_accounts.*' => 'All registered client account operations',
+            'access.client_projects.manage' => 'Manage client project access (view only)',
+            'access.client_projects.*' => 'All registered client project access operations',
+            'access.client_learning.manage' => 'Manage client learning access (view only)',
+            'access.client_learning.*' => 'All registered client learning access operations',
+            'access.staff_security.manage' => 'Manage staff security (view only)',
+            'access.staff_security.*' => 'All registered staff security operations',
             'access.staff_invitations.view' => 'View staff invitations',
             'access.staff_invitations.create' => 'Create staff invitations within delegated authority',
             'access.staff_invitations.revoke' => 'Revoke pending staff invitations',

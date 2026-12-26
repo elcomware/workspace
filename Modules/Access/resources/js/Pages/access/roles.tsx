@@ -1,3 +1,4 @@
+import { accessOperationColumns } from '@/lib/access-resource-operations';
 import { Head, router, useForm } from '@inertiajs/react';
 import { AccessEventHistory } from '@Modules/Access/resources/js/Components/AccessEventHistory';
 import {
@@ -72,17 +73,6 @@ type Register = {
     selected: RoleDetail | null;
     domains: string[];
 };
-const operations = [
-    ['view', 'View'],
-    ['create', 'Create'],
-    ['update', 'Update'],
-    ['delete', 'Delete'],
-    ['approve', 'Approve'],
-    ['export', 'Export'],
-    ['revoke', 'Revoke'],
-    ['manage', 'Manage'],
-    ['*', '*'],
-] as const;
 const stateLabels = {
     granted: 'Granted',
     inherited: 'Inherited',
@@ -92,6 +82,12 @@ const resourceLabels: Record<string, string> = {
     'access.roles': 'Roles',
     'access.role_assignments': 'Role assignments',
     'access.individual_grants': 'Individual grants',
+    'access.staff_accounts': 'Team accounts',
+    'access.staff_invitations': 'Staff invitations',
+    'access.staff_security': 'Staff security',
+    'access.client_accounts': 'Client accounts',
+    'access.client_projects': 'Project access records',
+    'access.client_learning': 'Learning access records',
 };
 const domainLabels: Record<string, string> = {
     access: 'Access',
@@ -422,6 +418,7 @@ export default function Roles({
         role?.legacy.filter((cell) =>
             matches(cell.domain, cell.code, cell.description),
         ) ?? [];
+    const operations = accessOperationColumns(resources);
     const groups = [...new Set(resources.map((row) => row.domain))];
     const pageCount = Math.max(1, Math.ceil(register.total / register.perPage));
     const visit = (search: string, page: number, roleId?: number) => {
@@ -746,14 +743,16 @@ export default function Roles({
                                                                 1
                                                             }
                                                         >
-                                                            <Layers3
-                                                                size={16}
-                                                            />
-                                                            {t(
-                                                                domainLabels[
-                                                                    group
-                                                                ] ?? group,
-                                                            )}
+                                                            <span className="access-role-domain-label">
+                                                                <Layers3
+                                                                    size={16}
+                                                                />
+                                                                {t(
+                                                                    domainLabels[
+                                                                        group
+                                                                    ] ?? group,
+                                                                )}
+                                                            </span>
                                                         </th>
                                                     </tr>
                                                     {resources
