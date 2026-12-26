@@ -1,7 +1,7 @@
 import type { CanvasView } from '../lib/canvas-bridge';
 import { useT } from '@/lib/i18n';
 import { Section } from './PageSection';
-import type { PageBlock } from '../lib/page-blocks';
+import { pageHref, type PageBlock } from '../lib/page-blocks';
 import React, { useEffect, useRef, useState } from 'react';
 import {
     ArrowUpRight,
@@ -78,6 +78,8 @@ function Pic({
 
 type FrontProps = {
     blocks?: PageBlock[];
+    storyUnavailable?: boolean;
+    homeUnavailable?: boolean;
     lang: Lang;
     view?: 'home' | 'pricing';
     canvas?: CanvasView;
@@ -92,7 +94,14 @@ function catalogue(content: PublicEntry[]) {
     return { services, offers: group('offer') };
 }
 
-export function Front({ blocks, lang, view = 'home', canvas }: FrontProps) {
+export function Front({
+    blocks,
+    lang,
+    view = 'home',
+    canvas,
+    storyUnavailable,
+    homeUnavailable,
+}: FrontProps) {
     const content = useEntries();
     const { t } = useT();
     const offline = false;
@@ -149,10 +158,15 @@ export function Front({ blocks, lang, view = 'home', canvas }: FrontProps) {
             )}
             {view === 'pricing' ? (
                 <Planner lang={lang} content={content} />
+            ) : homeUnavailable && !proof && !blocks ? (
+                <div className="wrap fr-section">
+                    <h1>{t('This page is no longer available.')}</h1>
+                </div>
             ) : (
                 <Home
                     blocks={blocks}
                     canvas={canvas}
+                    storyUnavailable={storyUnavailable}
                     lang={lang}
                     content={
                         proof
@@ -185,7 +199,8 @@ function Home({
     content,
     blocks,
     canvas,
-}: PageProps & Pick<FrontProps, 'blocks' | 'canvas'>) {
+    storyUnavailable,
+}: PageProps & Pick<FrontProps, 'blocks' | 'canvas' | 'storyUnavailable'>) {
     const { t } = useT();
     const root = '/' + lang + '/';
     const serviceLink = (id: string) =>
@@ -252,14 +267,19 @@ function Home({
         },
     };
     // A service can be unpublished or reordered while the carousel is open.
-    const gallery =
-        blocks?.find((b) => b.section === 'hero' && b.visible)?.media ?? [];
+    const heroBlock = blocks?.find((b) => b.section === 'hero' && b.visible);
+    const heroCopy = heroBlock?.[lang];
+    const gallery = heroBlock?.media ?? [];
     const scenes = [
         {
             id: 'home',
-            eyebrow: t('Design & engineering studio'),
-            headline: home[lang].title,
-            summary: home[lang].summary,
+            eyebrow:
+                heroCopy?.marker ||
+                heroBlock?.en.marker ||
+                t('Design & engineering studio'),
+            headline:
+                heroCopy?.title || heroBlock?.en.title || home[lang].title,
+            summary: heroCopy?.text || heroBlock?.en.text || home[lang].summary,
             image: gallery[0]?.url || home.cover?.url || home.image,
             label: t('The studio'),
             icon: home.icon || 'home',
@@ -563,10 +583,19 @@ function Home({
                                         href={
                                             slide && !gallery.length
                                                 ? brief(current.id)
-                                                : root + 'contact/'
+                                                : (heroBlock &&
+                                                      pageHref(
+                                                          heroBlock.href,
+                                                          lang,
+                                                      )) ||
+                                                  root + 'contact/'
                                         }
                                     >
-                                        {t('Start a project')}
+                                        {slide && !gallery.length
+                                            ? t('Start a project')
+                                            : heroCopy?.action ||
+                                              heroBlock?.en.action ||
+                                              t('Start a project')}
                                     </a>
                                     <a
                                         className="fr-explore"
@@ -710,29 +739,60 @@ function Home({
                     </nav>
                 );
             case 'story':
+                if (
+                    storyUnavailable &&
+                    !content.some(
+                        (entry) =>
+                            entry.kind === 'story' &&
+                            entry.published?.[lang].title.trim(),
+                    )
+                )
+                    return null;
                 return (
                     <section {...attrs} className="wrap fr-story fr-section">
                         <div className="fr-statement">
-                            <p className="eyebrow">{story[lang].title}</p>
-                            <h2>{story[lang].summary}</h2>
-                            {hasRichMarkup(story[lang].body) ? (
+                            <p className="eyebrow">
+                                {marker || story[lang].title}
+                            </p>
+                            <h2>{title || story[lang].summary}</h2>
+                            {hasRichMarkup(
+                                block?.[lang].text ||
+                                    block?.en.text ||
+                                    story[lang].body,
+                            ) ? (
                                 <div
                                     className="ew-prose"
                                     dangerouslySetInnerHTML={{
-                                        __html: bodyHTML(story[lang].body),
+                                        __html: bodyHTML(
+                                            block?.[lang].text ||
+                                                block?.en.text ||
+                                                story[lang].body,
+                                        ),
                                     }}
                                 />
                             ) : (
                                 <div>
-                                    {story[lang].body
+                                    {(
+                                        block?.[lang].text ||
+                                        block?.en.text ||
+                                        story[lang].body
+                                    )
                                         .split('\n\n')
                                         .map((p, i) => (
                                             <p key={i}>{p}</p>
                                         ))}
                                 </div>
                             )}
-                            <a className="text-link" href={root + 'about/'}>
-                                {t('About Elcomware')}
+                            <a
+                                className="text-link"
+                                href={
+                                    (block && pageHref(block.href, lang)) ||
+                                    root + 'about/'
+                                }
+                            >
+                                {block?.[lang].action ||
+                                    block?.en.action ||
+                                    t('About Elcomware')}
                             </a>
                         </div>
                         <figure>

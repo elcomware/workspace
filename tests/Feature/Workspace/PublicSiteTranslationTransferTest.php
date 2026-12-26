@@ -148,7 +148,7 @@ REGEX, $source, $matches, PREG_SET_ORDER);
         }
     }
     $keys = array_values(array_unique($keys));
-    expect($keys)->toHaveCount(65);
+    expect($keys)->toHaveCount(66);
     foreach (['en', 'fr'] as $locale) {
         expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
     }
@@ -161,7 +161,7 @@ it('covers the public interior interface keys in both public languages', functio
 /\bt\(\s*(['"])((?:\\.|(?!\1).)*?)\1\s*,?\s*\)/s
 REGEX, $source, $matches, PREG_SET_ORDER);
     $keys = array_values(array_unique(array_column($matches, 2)));
-    expect($keys)->toHaveCount(111);
+    expect($keys)->toHaveCount(107);
     foreach (['en', 'fr'] as $locale) {
         expect(array_diff($keys, array_keys(PublicSiteTranslations::forLocale($locale))))->toBe([]);
     }

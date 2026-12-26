@@ -26,9 +26,16 @@ import { editorial } from '../lib/editorial';
 import { interiorPhoto } from '../lib/interiorPhoto';
 export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
     const entries = useEntries();
+    const { editorialState } = usePage<{ editorialState?: { story: string } }>()
+        .props;
+    const publishedStory = entries.find(
+        (entry) => entry.kind === 'story',
+    )?.published;
     const story =
-        entries.find((entry) => entry.kind === 'story')?.published ??
-        defaults.find((entry) => entry.kind === 'story')!.published!;
+        publishedStory ??
+        (editorialState?.story === 'unavailable'
+            ? undefined
+            : defaults.find((entry) => entry.kind === 'story')?.published);
 
     const { t } = useT();
     const href = (slug: string) => `/${lang}/${slug}/`;
@@ -74,8 +81,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
         technology: 'code',
         environment: 'armchair',
     };
-    const category = (item: (typeof work)[number]) =>
-        item.id === 'library' ? 'website' : item.service;
     const serviceMarkers = {
         identity: t('Communicate clearly'),
         technology: t('Improve daily work'),
@@ -245,20 +250,6 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
             ),
         },
     ];
-    const sectorNeeds = {
-        library: t(
-            'Make it simple to check opening hours, pick a session and reserve a place on a phone.',
-        ),
-        school: t(
-            'Help families find the right dates and documents, whether they visit the school office or read a message on a phone.',
-        ),
-        ngo: t(
-            'Let applicants follow a funding request while programme staff check documents and assign reviewers.',
-        ),
-        reception: t(
-            'Make it easy to greet a visitor, check a booking and exchange paperwork at a desk shared across shifts.',
-        ),
-    };
     const privacyNotes = [
         [
             t('Submitting a project brief'),
@@ -285,7 +276,14 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
             ),
         ],
     ];
-    const heading = headings[section];
+    const heading =
+        section === 'about' && publishedStory
+            ? [
+                  headings.about[0],
+                  publishedStory[lang].title,
+                  publishedStory[lang].summary,
+              ]
+            : headings[section];
     const headingIcons: Record<string, string> = {
         services: 'layers',
         work: 'briefcase',
@@ -365,6 +363,8 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
             entry?.cover?.url,
         );
     };
+    const storyAsset = asset('story');
+    const storyCopyOnly = Boolean(publishedStory && !storyAsset.src);
     return (
         <>
             <div
@@ -643,55 +643,85 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                 )}
 
                 {path === 'sectors' &&
-                    work.map((item, i) => (
-                        <section className="row">
-                            <div>
-                                <div className="eyebrow">
-                                    <span className="glyph">
-                                        <Glyph
-                                            name={filterIcons[category(item)]}
-                                            size={24}
-                                        />
-                                    </span>
-                                    <span className="sequence">
-                                        {number(i)}
-                                    </span>
-                                    {topics[category(item)]}
+                    records('work').map((entry, i) => {
+                        const copy = entry.published[lang];
+                        const kind = entryCategory(entry);
+                        const legacy = work.find(
+                            (item) => item.id === entry.id,
+                        );
+                        return (
+                            <section className="row" key={entry.id}>
+                                <div>
+                                    <div className="eyebrow">
+                                        <span className="glyph">
+                                            <Glyph
+                                                name={
+                                                    entry.published.icon ||
+                                                    'layers'
+                                                }
+                                                size={24}
+                                            />
+                                        </span>
+                                        <span className="sequence">
+                                            {number(i)}
+                                        </span>
+                                        {topics[kind] ?? topics.unsure}
+                                    </div>
+                                    <h2>{legacy?.sector || copy.title}</h2>
                                 </div>
-                                <h2>{item.sector}</h2>
-                            </div>
-                            <div>
-                                <p>{sectorNeeds[item.id]}</p>
-                                <a
-                                    className="go"
-                                    data-sector-work={item.id}
-                                    href={href('work/' + item.id)}
-                                >
-                                    {item.title} · {concept}
-                                </a>
-                            </div>
-                        </section>
-                    ))}
+                                <div>
+                                    <p>{copy.summary}</p>
+                                    <a className="go" href={entryLink(entry)}>
+                                        {copy.title}
+                                    </a>
+                                </div>
+                            </section>
+                        );
+                    })}
 
-                {path === 'about' && (
-                    <section className="row" data-story>
-                        <div className="story-title">
-                            <span className="glyph" data-glyph>
-                                <Glyph name={story.icon} size={32} />
-                            </span>
-                            <h2>{story[lang].title}</h2>
-                            <div className="frame">
-                                <img
-                                    {...asset('story')}
-                                    alt=""
-                                    width="1024"
-                                    height="1024"
-                                />
+                {path === 'about' && story && (
+                    <section
+                        className="row"
+                        data-story
+                        data-copy-only={storyCopyOnly || undefined}
+                    >
+                        {!storyCopyOnly && (
+                            <div className="story-title">
+                                {!publishedStory && (
+                                    <>
+                                        <span className="glyph" data-glyph>
+                                            <Glyph
+                                                name={story.icon}
+                                                size={32}
+                                            />
+                                        </span>
+                                        <h2>{story[lang].title}</h2>
+                                    </>
+                                )}
+                                {storyAsset.src && (
+                                    <div className="frame">
+                                        <img
+                                            {...storyAsset}
+                                            alt=""
+                                            width="1024"
+                                            height="1024"
+                                        />
+                                    </div>
+                                )}
                             </div>
-                        </div>
+                        )}
                         <div>
-                            <p>{story[lang].summary}</p>
-                            <p className="copy">{story[lang].body}</p>
+                            {!publishedStory && <p>{story[lang].summary}</p>}
+                            {hasRichMarkup(story[lang].body) ? (
+                                <div
+                                    className="copy ew-prose"
+                                    dangerouslySetInnerHTML={{
+                                        __html: bodyHTML(story[lang].body),
+                                    }}
+                                />
+                            ) : (
+                                <p className="copy">{story[lang].body}</p>
+                            )}
                         </div>
                     </section>
                 )}
@@ -709,7 +739,7 @@ export function Interior({ lang, path }: { lang: 'en' | 'fr'; path: string }) {
                 )}
                 {path === 'about' &&
                     stages.map((stage, i) => (
-                        <section className="row stage">
+                        <section className="row stage" key={stage.title}>
                             <div>
                                 <p className="eyebrow">
                                     <span className="glyph">

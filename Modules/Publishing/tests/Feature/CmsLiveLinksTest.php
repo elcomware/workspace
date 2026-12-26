@@ -60,14 +60,14 @@ it('links only direct enabled published CMS locales to the correct renderer', fu
     $urls = (array) $result['urls'];
     expect($urls[(string) $home->id])->toBe(['en' => '/en/', 'fr' => '/fr/'])
         ->and($urls[(string) $story->id])->toBe(['en' => '/en/about/'])
-        ->and($urls[(string) $article->id])->toBe(['en' => '/en/#item-brand-guide', 'fr' => '/fr/#item-brand-guide'])
+        ->and($urls[(string) $article->id])->toBe(['en' => '/en/insights/brand-guide/', 'fr' => '/fr/insights/brand-guide/'])
         ->and($result['proofHome'])->toBe(['en' => '/en/', 'fr' => '/fr/']);
 
     $frEnabled->update(['enabled' => false]);
     $result = app(CmsScreenData::class)->forOrganization($org, $member);
     $urls = (array) $result['urls'];
     expect($urls[(string) $home->id])->toBe(['en' => '/en/'])
-        ->and($urls[(string) $article->id])->toBe(['en' => '/en/#item-brand-guide'])
+        ->and($urls[(string) $article->id])->toBe(['en' => '/en/insights/brand-guide/'])
         ->and($result['proofHome'])->toBe(['en' => '/en/']);
 
     // Another organisation's CMS must not point to Elcomware's branded frontend.

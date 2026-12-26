@@ -10,6 +10,7 @@ use App\Contracts\People\PublicVacancy;
 use App\Contracts\People\VacancyApplicant;
 use App\Contracts\Portal\ClientLanding;
 use App\Contracts\Portal\ClientPortalHighlights;
+use App\Contracts\Publishing\PublishedEditorialState;
 use App\Contracts\Publishing\PublishedEntry;
 use App\Contracts\Publishing\PublishedOffers;
 use App\Contracts\Publishing\PublishedPage;
@@ -134,9 +135,12 @@ final class WebsiteController
 
         $id = (int) Organization::where('slug', $this->organizationSlug())->value('id');
 
+        $states = app(PublishedEditorialState::class)->forOrganization($id);
         $page = Inertia::render('welcome', $this->props($lang, '') + [
             'homepage' => fn () => $id ? app(PublishedWebsite::class)->page($id, $lang, '') : null,
-        ])->withViewData('publicSeo', PublicSiteSeo::page($lang, '', $request->has('layout-preview')));
+            'editorialState' => ['home' => $states['home'][$lang], 'story' => $states['story'][$lang]],
+            'previewRequest' => $request->has('layout-preview'),
+        ])->withViewData('publicSeo', PublicSiteSeo::page($lang, '', $request->has('layout-preview'), $this->availableEditorialLanguages($states['home'])));
         if (! $apex) {
             return $page;
         }
@@ -227,7 +231,7 @@ final class WebsiteController
         }
 
         if (PublicEditorialRoute::recognizes($section, $slug)) {
-            $canonical = $section === 'journal' ? 'insights/'.$slug : $path;
+            $canonical = in_array($section, ['journal', 'articles'], true) ? 'insights/'.$slug : $path;
             $entries = $this->feed()['entries'];
             $index = PublicEditorialRoute::index($entries);
             $current = PublicEditorialRoute::find($index, $lang, $canonical);
@@ -249,6 +253,15 @@ final class WebsiteController
                 || ! in_array($slug, PublicSiteRoutes::DETAILS[$section] ?? [], true)) {
                 return $this->missing($lang, $entries);
             }
+        }
+
+        if ($path === 'about') {
+            $id = (int) Organization::where('slug', $this->organizationSlug())->value('id');
+            $states = app(PublishedEditorialState::class)->forOrganization($id);
+
+            return Inertia::render('site/interior', $this->props($lang, $path) + [
+                'editorialState' => ['home' => $states['home'][$lang], 'story' => $states['story'][$lang]],
+            ])->withViewData('publicSeo', PublicSiteSeo::page($lang, $path, $request->has('layout-preview'), $this->availableEditorialLanguages($states['story'])));
         }
 
         if (in_array($path, PublicSiteRoutes::INTERIOR, true)
@@ -393,9 +406,14 @@ final class WebsiteController
             }
         }
 
+        $states = app(PublishedEditorialState::class)->forOrganization($organizationId);
         $urls = [];
         foreach ($paths as $path) {
-            foreach (PublicSiteSeo::LANGUAGES as $language) {
+            $kind = match ($path) {
+                '' => 'home', 'about' => 'story', default => null
+            };
+            $languages = $kind === null ? PublicSiteSeo::LANGUAGES : $this->availableEditorialLanguages($states[$kind]);
+            foreach ($languages as $language) {
                 $urls[] = $origin.PublicSiteSeo::path($language, $path);
             }
         }
@@ -567,6 +585,15 @@ final class WebsiteController
             'signedIn' => auth()->check(),
             'entries' => fn () => $this->entriesForLanguage($this->feed()['entries'], $lang),
         ];
+    }
+
+    /**
+     * @param  array<string,string>  $states
+     * @return list<string>
+     */
+    private function availableEditorialLanguages(array $states): array
+    {
+        return array_values(array_filter(PublicSiteSeo::LANGUAGES, static fn (string $language): bool => ($states[$language] ?? 'unavailable') !== 'unavailable'));
     }
 
     /**

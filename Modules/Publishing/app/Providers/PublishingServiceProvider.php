@@ -2,6 +2,7 @@
 
 namespace Modules\Publishing\Providers;
 
+use App\Contracts\Publishing\PublishedEditorialState;
 use App\Contracts\Publishing\PublishedMenuIcons;
 use App\Contracts\Publishing\PublishedSiteMenu;
 use App\Contracts\Publishing\PublishedWebsite;
@@ -13,6 +14,7 @@ use Modules\Publishing\Models\ContentBlock;
 use Modules\Publishing\Models\PageVersion;
 use Modules\Publishing\Models\ResourceItem;
 use Modules\Publishing\Models\Site;
+use Modules\Publishing\Services\Contracts\LiveEditorialState;
 use Modules\Publishing\Services\Contracts\LiveSiteMenu;
 use Modules\Publishing\Services\Contracts\LiveWebsite;
 use Modules\Publishing\Services\Contracts\PublishingMediaSpace;
@@ -28,6 +30,7 @@ class PublishingServiceProvider extends ModuleServiceProvider
     /** @var array<class-string, class-string> */
     public array $bindings = [
         PublishedWebsite::class => LiveWebsite::class,
+        PublishedEditorialState::class => LiveEditorialState::class,
         PublishedMenuIcons::class => LiveWebsite::class,
         PublishedSiteMenu::class => LiveSiteMenu::class,
         SiteContent::class => PublishingSiteContent::class,
