@@ -28,7 +28,7 @@ use Modules\Learning\Models\LearningRegistration;
 
 final readonly class PaidLearningSeats implements TrainingPaymentAcceptance, TrainingSeatReservations
 {
-    public function __construct(private AcceptedOrders $orders, private BuyerOrderAccess $buyers, private OrderSettlementAuthority $settlements, private OrderAccessHolds $holds, private AuditTrail $audit, private CurriculumAuthority $authority, private VerifiedTrainingCheckoutConsents $consents, private TrainingPaymentEvidence $trainingPayments) {}
+    public function __construct(private AcceptedOrders $orders, private BuyerOrderAccess $buyers, private OrderSettlementAuthority $settlements, private OrderAccessHolds $holds, private AuditTrail $audit, private CurriculumAuthority $authority, private VerifiedTrainingCheckoutConsents $consents, private TrainingPaymentEvidence $trainingPayments, private LearningRegistrationNotifier $notifications) {}
 
     /** @return array{reference:string,token:?string,expiresAt:?string,state:string}|null */
     public function reserve(User $buyer, string $offeringKey, int $orderId, #[\SensitiveParameter] string $participantEmail): ?array
@@ -252,6 +252,8 @@ final readonly class PaidLearningSeats implements TrainingPaymentAcceptance, Tra
         DB::table('learning_paid_seats')->where('id', $seatId)->update(['state' => 'claimed', 'participant_user_id' => $participant->id, 'grant_id' => $grant->id, 'settlement_digest' => $settlement->evidenceDigest, 'settlement_revision' => $settlement->revision, 'updated_at' => now()]);
         $this->audit->record($org, null, 'learning.paid_seat_claimed', 'learning_paid_seat', $seatId, ['grant_id' => $grant->id, 'order_id' => $order->orderId]);
 
+        $this->notifications->notify($registration);
+
         return ['state' => 'claimed', 'grantId' => $grant->id];
     }
 
@@ -336,8 +338,16 @@ final readonly class PaidLearningSeats implements TrainingPaymentAcceptance, Tra
 
     private function space(LearningOffering $offering, ?int $except = null): bool
     {
+        $remaining = $this->remainingSeats($offering, $except);
+
+        return $remaining === null || $remaining > 0;
+    }
+
+    /** Advisory read: allocation transactions still recheck capacity under their locks. */
+    public function remainingSeats(LearningOffering $offering, ?int $except = null): ?int
+    {
         if ($offering->capacity === null) {
-            return true;
+            return null;
         }
         $confirmed = LearningRegistration::query()->where('organization_id', $offering->organization_id)->where('offering_id', $offering->id)->where('state', 'approved')->count();
         $holds = DB::table('learning_paid_seats')->where('organization_id', $offering->organization_id)->where('offering_id', $offering->id)->where(fn ($q) => $q->where('state', 'paid')->orWhere(fn ($held) => $held->where('state', 'held')->where('expires_at', '>', now())));
@@ -345,7 +355,7 @@ final readonly class PaidLearningSeats implements TrainingPaymentAcceptance, Tra
             $holds->where('id', '!=', $except);
         }
 
-        return $confirmed + $holds->count() < $offering->capacity;
+        return max(0, $offering->capacity - $confirmed - $holds->count());
     }
 
     private function matches(AcceptedOrderSnapshot $order, \stdClass $policy): bool

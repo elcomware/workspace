@@ -7,9 +7,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Modules\Learning\Models\LearningOffering;
 use Modules\Learning\Models\LearningRegistration;
+use Modules\Learning\Services\LearningRegistrationNotifier;
 
-final class RequestLearningRegistration
+final readonly class RequestLearningRegistration
 {
+    public function __construct(private LearningRegistrationNotifier $notifications) {}
+
     public function handle(User $user, string $key): LearningRegistration
     {
         return DB::transaction(function () use ($user, $key): LearningRegistration {
@@ -23,7 +26,12 @@ final class RequestLearningRegistration
                 throw ValidationException::withMessages(['offering' => __('This offering requires a verified training purchase.')]);
             }
 
-            return LearningRegistration::query()->firstOrCreate(['organization_id' => $offering->organization_id, 'offering_id' => $offering->id, 'user_id' => $verified->id], ['state' => 'requested']);
+            $registration = LearningRegistration::query()->firstOrCreate(['organization_id' => $offering->organization_id, 'offering_id' => $offering->id, 'user_id' => $verified->id], ['state' => 'requested']);
+            if ($registration->wasRecentlyCreated) {
+                $this->notifications->notify($registration);
+            }
+
+            return $registration;
         });
     }
 }

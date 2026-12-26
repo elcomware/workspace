@@ -9,6 +9,7 @@ import {
     ChevronLeft,
     ChevronRight,
     GraduationCap,
+    Layers3,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Metrics } from '@/components/design-system/OperationsKit';
@@ -114,9 +115,21 @@ export default function Certificates({
                     </span>
                 }
                 actions={
-                    <Link className="learning-link" href={base + '/records'}>
-                        {t('Learner records')}
-                    </Link>
+                    <span className="learning-certificate-heading">
+                        <Link
+                            className="learning-link"
+                            href={base + '/records'}
+                        >
+                            {t('Learner records')}
+                        </Link>
+                        <Link
+                            className="v-button v-secondary v-size-sm"
+                            href={base + '/certificates/templates'}
+                        >
+                            <Layers3 size={16} />
+                            {t('Template studio')}
+                        </Link>
+                    </span>
                 }
             >
                 <Metrics
@@ -281,6 +294,15 @@ export default function Certificates({
                                     <dd>{row.issuer}</dd>
                                     <dt>{t('Language')}</dt>
                                     <dd>{row.locale.toUpperCase()}</dd>
+                                    {row.credential?.design && (
+                                        <>
+                                            <dt>{t('Certificate design')}</dt>
+                                            <dd>
+                                                {row.credential.design.label} ·
+                                                v{row.credential.design.version}
+                                            </dd>
+                                        </>
+                                    )}
                                     <dt>{t('Completion record')}</dt>
                                     <dd>{f.date(row.recordedAt)}</dd>
                                     <dt>{t('Reference')}</dt>

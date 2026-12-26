@@ -1,5 +1,6 @@
 <?php
 
+use App\Contracts\Learning\ClientLearningResults;
 use App\Contracts\Portal\ClientDocumentCursor;
 use App\Contracts\Portal\ClientDocumentKind;
 use App\Models\Membership;
@@ -42,6 +43,7 @@ use Modules\Learning\Services\CertificateDesk;
 use Modules\Learning\Services\CertificatePdf;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\CredentialDirectory;
+use Modules\Learning\Services\LearnerDesk;
 use Modules\Learning\Services\LearningDocumentIndex;
 use Modules\Learning\Services\LearningPlayer;
 use Modules\Learning\Services\LearningRegister;
@@ -292,11 +294,26 @@ final class LearningAssessmentAttemptTest extends TestCase
         $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'review_required');
         expect(fn () => app(ReissueLearningCredential::class)->handle($org, $actor, $award->id, $credential->id, 'Review'))->toThrow(ValidationException::class);
         $correction->handle($org, $actor, $attempt->id, 2, ['essay' => ['reason' => 8000]], 'Reviewed', 'Reviewed evidence');
+        $templatePath = "/work/{$org->slug}/learning/certificates/templates";
+        $this->actingAs($owner)->get($templatePath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/certificate-templates')->where('studio.current.version', 0));
+        $this->get($templatePath.'/preview/teal?locale=fr')->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('Cache-Control', 'no-store, private');
+        $this->post($templatePath, ['label' => 'Synthetic future design', 'palette' => 'teal', 'expectedVersion' => 0])->assertRedirect();
+        $this->getJson($templatePath)->assertOk()->assertJsonPath('current.version', 1)->assertJsonPath('current.palette', 'teal');
+        $this->postJson($templatePath, ['label' => 'Stale change', 'palette' => 'navy', 'expectedVersion' => 0])->assertUnprocessable();
+        $this->actingAs($learner)->get($templatePath)->assertNotFound();
+        expect(hash('sha256', Storage::disk('local')->get($credential->storage_key)))->toBe($credential->checksum);
         $replacement = app(ReissueLearningCredential::class)->handle($org, $actor, $award->id, $credential->id, 'Evidence corrected');
+        expect($replacement->template)->toBe('elcomware-landscape-v3')->and($replacement->snapshot['design']['version'])->toBe(1)->and($replacement->snapshot['design']['palette'])->toBe('teal');
+
         app()->call([new BuildLearningCredential($replacement->id), 'handle']);
         $replacement->refresh();
         expect($replacement->state)->toBe('ready')->and($replacement->revision)->toBe(2)->and($replacement->reference)->not->toBe($credential->reference);
         $this->getJson($verificationPath)->assertOk()->assertJsonPath('status', 'superseded');
+        $this->actingAs($owner)->post($templatePath, ['label' => 'Second future design', 'palette' => 'navy', 'expectedVersion' => 1])->assertRedirect();
+        $this->getJson($templatePath)->assertOk()->assertJsonPath('current.version', 2)->assertJsonCount(2, 'rows');
+        expect($replacement->fresh()->snapshot['design']['palette'])->toBe('teal')
+            ->and(hash('sha256', Storage::disk('local')->get($replacement->storage_key)))->toBe($replacement->checksum)
+            ->and(app(IssueLearningCredential::class)->handle($org, $actor, $award->id)->id)->toBe($replacement->id);
         $replacementPath = '/en/verify/certificate/'.$replacement->reference;
         $this->getJson($replacementPath)->assertOk()->assertJsonPath('status', 'valid');
         app(WithdrawLearningCredential::class)->handle($org, $actor, $award->id, $replacement->id, 'Further moderation');
@@ -328,11 +345,32 @@ final class LearningAssessmentAttemptTest extends TestCase
         expect(count($documentIndex->entries($learner, ClientDocumentKind::Certificate, '', null, 20)))->toBe(2);
         $this->getJson($transcriptPath)->assertOk()->assertJsonPath('total', 3)->assertJsonPath('rows.1.score', 9000)->assertJsonPath('rows.2.score', null);
         $this->get($transcriptPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-transcript')->where('transcript.total', 3));
+        $resultsPath = '/portal/learning/results?grant='.$grant->id;
+        $this->get($resultsPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-results')->where('results.selected.grantId', $grant->id)->where('results.transcript.total', 3));
+        $this->getJson($resultsPath)->assertOk()->assertJsonPath('selected.grantId', $grant->id)->assertJsonPath('transcript.rows.1.score', 9000)->assertJsonPath('transcript.rows.2.score', null)
+            ->assertJsonMissingPath('transcript.rows.1.answers')->assertJsonMissingPath('document.credentials.0.storage_key');
+        $this->getJson($resultsPath.'&tab=certificates')->assertOk()->assertJsonPath('transcript', null)->assertJsonPath('document.id', $award->id);
+        $this->getJson('/portal/learning/results?search=no-such-synthetic-course')->assertOk()->assertJsonPath('selected', null)->assertJsonPath('courseTotal', 0);
+
+        $this->actingAs($otherLearner)->getJson($resultsPath)->assertNotFound();
+        $this->actingAs($learner);
+
         $staffTranscript = "/work/{$org->slug}/learning/completions/".$grant->id.'/transcript';
         $this->actingAs($owner)->get($staffTranscript)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/transcript')->where('transcript.total', 3));
         $registerPath = "/work/{$org->slug}/learning/records";
         $this->get($registerPath)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/records')->where('register.stats.total', 2)->where('register.stats.completed', 1)->where('register.total', 2));
         $this->getJson($registerPath.'?state=suspended')->assertOk()->assertJsonPath('total', 1)->assertJsonPath('rows.0.id', $grant->id)->assertJsonMissingPath('rows.0.email')->assertJsonMissingPath('rows.0.answers');
+        $this->getJson($registerPath.'?view=learners&learner='.$learner->id.'&grant='.$grant->id)->assertOk()
+            ->assertJsonPath('stats.total', 2)->assertJsonPath('total', 2)
+            ->assertJsonPath('selected.id', $learner->id)->assertJsonPath('selected.enrolments.0.id', $grant->id)
+            ->assertJsonPath('selected.grant.state', 'suspended')->assertJsonPath('selected.grant.canResume', true)
+            ->assertJsonPath('selected.history.0.to', 'suspended')->assertJsonMissingPath('selected.grant.answers');
+        $this->getJson($registerPath.'?view=learners&learner='.$learner->id.'&grant='.$otherGrant->id)->assertNotFound();
+        $this->getJson($registerPath.'?view=learners&learner='.$learner->id.'&grant='.$grant->id.'&tab=results')->assertOk()
+            ->assertJsonPath('selected.results.grantId', $grant->id)->assertJsonPath('selected.results.rows.1.score', 9000);
+        $this->getJson($registerPath.'?view=learners&learner='.$learner->id.'&grant='.$grant->id.'&tab=documents')->assertOk()
+            ->assertJsonPath('selected.documents.reference', $award->reference)->assertJsonMissingPath('selected.documents.credentials.0.storage_key');
+
         $this->actingAs($foreignOwner)->getJson("/work/{$foreign->slug}/learning/records")->assertOk()->assertJsonPath('total', 0);
         $certificateDesk = "/work/{$org->slug}/learning/certificates";
         $this->actingAs($owner)->get($certificateDesk.'?grant='.$grant->id)->assertOk()->assertInertia(fn (Assert $page) => $page->component('learning/certificates')->where('desk.stats.recorded', 1)->where('desk.total', 1)->where('desk.rows.0.grantId', $grant->id)->where('desk.rows.0.state', 'withdrawn')->where('desk.selected.credential.status', 'withdrawn')->where('desk.selected.credential.id', $replacement->id)->missing('desk.selected.credential.storage_key')->missing('desk.selected.answers'));
@@ -344,6 +382,18 @@ final class LearningAssessmentAttemptTest extends TestCase
         DB::flushQueryLog();
         $register->load($org, '', 'all', 1, 20);
         $smallQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        $resultsDirectory = app(ClientLearningResults::class);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $resultsDirectory->read($learner, $grant->id, '', 1, 1, 'results');
+        $smallResultsQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        $learnerDesk = app(LearnerDesk::class);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $learnerDesk->load($org, $actor, $learner->name, 'all', 1, 20, $learner->id, $grant->id, 'enrolments', 1);
+        $smallLearnerQueries = count(DB::getQueryLog());
         DB::disableQueryLog();
         $certificateRegister = app(CertificateDesk::class);
         DB::enableQueryLog();
@@ -378,6 +428,18 @@ final class LearningAssessmentAttemptTest extends TestCase
         $documentQueriesAfterGrowth = count(DB::getQueryLog());
         DB::disableQueryLog();
         expect($documentQueriesAfterGrowth)->toBe($documentQueries)->and(count($afterGrowth))->toBe(count($documents));
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $learnerDesk->load($org, $actor, $learner->name, 'all', 1, 20, $learner->id, $grant->id, 'enrolments', 1);
+        $bigLearnerQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($bigLearnerQueries)->toBe($smallLearnerQueries);
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $resultsDirectory->read($learner, $grant->id, '', 1, 1, 'results');
+        $bigResultsQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        expect($bigResultsQueries)->toBe($smallResultsQueries);
         expect($bigCertificateQueries)->toBe($smallCertificateQueries)->and($bigCertificateRegister['total'])->toBe(31)->and(count($bigCertificateRegister['rows']))->toBe(20);
         expect(count($certificateRegister->load($org, '', 'unissued', 2, null)['rows']))->toBe(10);
         expect($smallQueries)->toBe(3)->and($bigQueries)->toBe(3)->and($big['total'])->toBe(32)->and(count($big['rows']))->toBe(20);

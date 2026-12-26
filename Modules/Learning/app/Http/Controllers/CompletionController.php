@@ -18,9 +18,11 @@ use Modules\Learning\Actions\WithdrawLearningCredential;
 use Modules\Learning\Models\LearningCompletionRecord;
 use Modules\Learning\Models\LearningGrant;
 use Modules\Learning\Models\LearningOffering;
+use Modules\Learning\Services\CertificateDesigns;
 use Modules\Learning\Services\CertificateDesk;
 use Modules\Learning\Services\CompletionEvidence;
 use Modules\Learning\Services\CredentialDirectory;
+use Modules\Learning\Services\LearnerDesk;
 use Modules\Learning\Services\LearningRegister;
 use Modules\Learning\Services\LearningTranscript;
 use Symfony\Component\HttpFoundation\Response;
@@ -29,11 +31,17 @@ final readonly class CompletionController
 {
     public function __construct(private AccessControl $access) {}
 
-    public function index(Request $request, Organization $organization, LearningRegister $register): Response
+    public function index(Request $request, Organization $organization, LearningRegister $register, LearnerDesk $desk): Response
     {
-        $this->actor($request, $organization);
-        $valid = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'state' => ['nullable', 'in:all,active,suspended,revoked,expired,not_started'], 'page' => ['nullable', 'integer', 'min:1', 'max:1000'], 'perPage' => ['nullable', 'integer', 'in:10,20,50']]);
-        $rows = $register->load($organization, trim($valid['search'] ?? ''), $valid['state'] ?? 'all', (int) ($valid['page'] ?? 1), (int) ($valid['perPage'] ?? 20));
+        $actor = $this->actor($request, $organization);
+        $valid = $request->validate(['view' => ['nullable', 'in:learners,enrolments'], 'search' => ['nullable', 'string', 'max:100'], 'state' => ['nullable', 'in:all,active,suspended,revoked,expired,not_started'], 'page' => ['nullable', 'integer', 'min:1', 'max:1000'], 'perPage' => ['nullable', 'integer', 'in:10,20,50'], 'learner' => ['nullable', 'integer', 'min:1'], 'grant' => ['nullable', 'integer', 'min:1'], 'tab' => ['nullable', 'in:enrolments,results,documents,history'], 'detailPage' => ['nullable', 'integer', 'min:1', 'max:1000'], 'tabPage' => ['nullable', 'integer', 'min:1', 'max:1000']]);
+        $search = trim($valid['search'] ?? '');
+        $state = $valid['state'] ?? 'all';
+        $page = (int) ($valid['page'] ?? 1);
+        $perPage = (int) ($valid['perPage'] ?? 20);
+        $rows = $request->expectsJson() && ($valid['view'] ?? 'enrolments') === 'enrolments'
+            ? $register->load($organization, $search, $state, $page, $perPage)
+            : $desk->load($organization, $actor, $search, $state, $page, $perPage, isset($valid['learner']) ? (int) $valid['learner'] : null, isset($valid['grant']) ? (int) $valid['grant'] : null, $valid['tab'] ?? 'enrolments', (int) ($valid['detailPage'] ?? 1), (int) ($valid['tabPage'] ?? 1));
         $headers = ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex'];
         if ($request->expectsJson()) {
             return response()->json($rows)->withHeaders($headers);
@@ -42,6 +50,40 @@ final readonly class CompletionController
         $response->headers->add($headers);
 
         return $response;
+    }
+
+    public function designs(Request $request, Organization $organization, CertificateDesigns $designs): Response
+    {
+        $this->actor($request, $organization);
+        $data = $designs->studio($organization, max(1, min(1000, $request->integer('page', 1))));
+        $headers = ['Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex'];
+        if ($request->expectsJson()) {
+            return response()->json($data)->withHeaders($headers);
+        }
+
+        $response = Inertia::render('learning/certificate-templates', ['organization' => ['id' => $organization->id, 'slug' => $organization->slug, 'name' => $organization->name], 'studio' => $data])->toResponse($request);
+        $response->headers->add($headers);
+
+        return $response;
+    }
+
+    public function publishDesign(Request $request, Organization $organization, CertificateDesigns $designs): RedirectResponse
+    {
+        $actor = $this->actor($request, $organization);
+        $valid = $request->validate(['label' => ['required', 'string', 'max:100'], 'palette' => ['required', 'in:classic,teal,navy,plum'], 'expectedVersion' => ['required', 'integer', 'min:0']]);
+        $designs->publish($organization, $actor, $valid['label'], $valid['palette'], (int) $valid['expectedVersion']);
+
+        return to_route('learning.certificate-templates.index', ['organization' => $organization->slug]);
+    }
+
+    public function designPreview(Request $request, Organization $organization, string $palette, CertificateDesigns $designs): Response
+    {
+        $this->actor($request, $organization);
+        $valid = $request->validate(['locale' => ['nullable', 'in:en,fr']]);
+        $image = $designs->preview($organization, $palette, $valid['locale'] ?? 'en');
+        abort_if($image === null, 404);
+
+        return response($image, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex', 'X-Content-Type-Options' => 'nosniff', 'Referrer-Policy' => 'no-referrer']);
     }
 
     public function certificates(Request $request, Organization $organization, CertificateDesk $desk): Response

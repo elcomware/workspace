@@ -338,19 +338,6 @@
     }
 }
 
-@media (min-width: 769px) {
-    .learning-records.op .op-metrics {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        max-width: 60rem;
-        width: 100%;
-        align-items: stretch;
-    }
-    .learning-records.op .op-metrics > div {
-        min-width: 0;
-        padding: 0.55rem 0.65rem;
-    }
-}
-
 .learning-paid-review-grid {
     display: grid;
     grid-template-columns: minmax(15rem, 2fr) minmax(0, 3fr);

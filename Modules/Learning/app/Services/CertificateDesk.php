@@ -36,7 +36,7 @@ final readonly class CertificateDesk
         $record = $grant === null ? null : LearningCompletionRecord::query()->where('organization_id', $organization->id)->where('grant_id', $grant)->firstOrFail();
         $selected = null;
         if ($record !== null) {
-            $issued = $this->credentials->forRecord($record);
+            $issued = $this->credentials->forRecord($record, true);
             $selected = ['grantId' => $record->grant_id, 'learner' => $record->learner_name, 'course' => $record->course_title, 'issuer' => $record->issuer_name, 'locale' => $record->locale, 'reference' => $record->reference, 'recordedAt' => $record->recorded_at->toIso8601String(), 'evidence' => $record->evidence, 'reviewNeeded' => $this->evidence->reviewNeeded($record), 'credential' => $issued[0] ?? null];
         }
 

@@ -5,6 +5,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -19,6 +20,7 @@ use Modules\Learning\Actions\RequestLearningRegistration;
 use Modules\Learning\Actions\ReviewCurriculumTranslation;
 use Modules\Learning\Actions\SaveCurriculumTranslation;
 use Modules\Learning\Models\CurriculumRelease;
+use Modules\Learning\Notifications\LearningRegistrationUpdate;
 use Modules\Learning\Services\LearnerAccess;
 use Tests\TestCase;
 
@@ -83,7 +85,7 @@ final class LearningOfferingTest extends TestCase
         app(OpenLearningOffering::class)->handle($org, $manager, $offering->id);
         $url = '/portal/learning/register/'.$offering->public_key;
         $learner = User::factory()->create();
-        $this->actingAs($learner)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-registration')->where('offering.title', 'course')->where('offering.registrationState', null));
+        $this->actingAs($learner)->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->component('portal/learning-registration')->where('offering.title', 'course')->where('offering.registrationState', null)->where('offering.remainingSeats', null)->where('offering.lessonCount', $offering->lesson_count)->where('buyerName', $learner->name)->has('buyerVerifiedAt'));
         $this->post($url)->assertRedirect();
         $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->where('offering.registrationState', 'requested'));
         $other = User::factory()->create();
@@ -108,6 +110,50 @@ final class LearningOfferingTest extends TestCase
         $this->post($path.'/registrations/'.$registration->id.'/decision', ['decision' => 'approve'])->assertRedirect();
         expect(DB::table('learning_grants')->where('user_id', $learner->id)->count())->toBe(1);
         $this->get($path.'?offering='.$foreignOffering->id)->assertNotFound();
+    }
+
+    public function test_registration_status_mail_is_opt_in_current_identity_scoped_and_only_for_real_transitions(): void
+    {
+        Notification::fake();
+        config(['learning.registration_notifications_enabled' => true]);
+        [$org, $manager, $release] = $this->fixture('learning-registration-mail');
+        $offering = app(CreateLearningOffering::class)->handle($org, $manager, $release->id, $release->root_node_id, 'en', 'self_paced', null, null, null);
+        app(OpenLearningOffering::class)->handle($org, $manager, $offering->id);
+        $learner = User::factory()->create(['locale' => 'fr-FR']);
+        $request = app(RequestLearningRegistration::class);
+        $registration = $request->handle($learner, $offering->public_key);
+        $request->handle($learner, $offering->public_key);
+        Notification::assertSentToTimes($learner, LearningRegistrationUpdate::class, 1);
+        $pending = Notification::sent($learner, LearningRegistrationUpdate::class)->first();
+        expect($pending->queue)->toBe('mail')->and($pending->afterCommit)->toBeTrue()
+            ->and($pending->shouldSend($learner, 'mail'))->toBeTrue()
+            ->and($pending->shouldSend(User::factory()->create(), 'mail'))->toBeFalse();
+        $verifiedAt = $learner->email_verified_at;
+        $learner->forceFill(['email_verified_at' => null])->save();
+        expect($pending->shouldSend($learner, 'mail'))->toBeFalse();
+        $learner->forceFill(['email_verified_at' => $verifiedAt])->save();
+        $decide = app(DecideLearningRegistration::class);
+        $decide->handle($org, $manager, $registration->id, 'approve', null);
+        $decide->handle($org, $manager, $registration->id, 'approve', null);
+        Notification::assertSentToTimes($learner, LearningRegistrationUpdate::class, 2);
+        $approved = Notification::sent($learner, LearningRegistrationUpdate::class)->last();
+        expect($pending->shouldSend($learner, 'mail'))->toBeFalse()
+            ->and($approved->shouldSend($learner, 'mail'))->toBeTrue();
+        expect($approved->toMail($learner)->subject)->toBe('Inscription confirmée')
+            ->and($approved->toMail($learner)->actionUrl)->toBe(route('portal.learning.registration.show', ['key' => $offering->public_key]));
+        $learner->forceFill(['email' => 'changed@example.test'])->save();
+        expect($approved->shouldSend($learner, 'mail'))->toBeFalse();
+        $rejectedLearner = User::factory()->create();
+        $rejectedRegistration = $request->handle($rejectedLearner, $offering->public_key);
+        $decide->handle($org, $manager, $rejectedRegistration->id, 'reject', 'Private reason');
+        $rejection = Notification::sent($rejectedLearner, LearningRegistrationUpdate::class)->last();
+        expect($rejection->shouldSend($rejectedLearner, 'mail'))->toBeTrue()
+            ->and(implode(' ', $rejection->toMail($rejectedLearner)->introLines))->not->toContain('Private reason');
+        config(['learning.registration_notifications_enabled' => false]);
+        expect($approved->shouldSend($learner, 'mail'))->toBeFalse();
+        $other = User::factory()->create();
+        $request->handle($other, $offering->public_key);
+        Notification::assertNotSentTo($other, LearningRegistrationUpdate::class);
     }
 
     /** @return array{Organization, Membership, CurriculumRelease} */
