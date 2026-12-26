@@ -30,13 +30,14 @@ final class RoleController
             'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
             'register' => $directory->forOrganization($organization, isset($data['role']) ? (int) $data['role'] : null, trim((string) ($data['search'] ?? '')), (int) ($data['page'] ?? 1), $canViewAssignments),
             'canViewAssignments' => $canViewAssignments,
+            'canCreateRole' => Gate::allows('createRoles', $organization),
             'canManageLegacyRoles' => Gate::allows('manageRoles', $organization),
         ]);
     }
 
     public function store(Request $request, Organization $organization, CreateRole $action): RedirectResponse
     {
-        Gate::authorize('manageRoles', $organization);
+        Gate::authorize('createRoles', $organization);
 
         $request->validate([
             'code' => [
@@ -47,16 +48,21 @@ final class RoleController
                 Rule::unique('roles', 'code')->where('organization_id', $organization->id),
             ],
             'title' => ['required', 'string', 'max:120'],
+            'directory' => ['sometimes', 'boolean'],
         ]);
 
         /** @var Membership $actor */
         $actor = $request->attributes->get('active_membership');
-        $action->handle($organization, $actor, [
+        $role = $action->handle($organization, $actor, [
             'code' => $request->string('code')->toString(),
             'title' => $request->string('title')->toString(),
         ]);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Role created.']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Role created.')]);
+
+        if ($request->boolean('directory') && Gate::allows('viewRoles', $organization)) {
+            return to_route('access.roles.index', ['organization' => $organization, 'role' => $role->id]);
+        }
 
         return back();
     }

@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import {
     Check,
     ChevronLeft,
@@ -7,6 +7,8 @@ import {
     KeyRound,
     Layers3,
     Minus,
+    Plus,
+    X,
     Search,
     ShieldCheck,
     Square,
@@ -18,6 +20,9 @@ import { Combobox } from '@/components/design-system/Controls';
 import { Panel } from '@/components/design-system/Panel';
 import { TabList } from '@/components/design-system/TabList';
 import { HelpTip } from '@/components/design-system/HelpTip';
+import { NativeModalFrame } from '@/components/design-system/NativeModalFrame';
+import { Input } from '@/components/ui/input';
+import InputError from '@/components/input-error';
 import { useT } from '@/lib/i18n';
 import { useFormat } from '@/lib/format';
 import '@Modules/Access/resources/css/role-directory.css';
@@ -104,21 +109,134 @@ function StateIcon({ cell }: { cell?: Cell }) {
     );
 }
 
+function CreateRoleDialog({
+    path,
+    close,
+}: {
+    path: string;
+    close: () => void;
+}) {
+    const { t } = useT();
+    const form = useForm({ title: '', code: '', directory: true });
+    const [manualCode, setManualCode] = useState(false);
+    function titleChanged(title: string) {
+        const code = title
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 60);
+        form.setData({
+            ...form.data,
+            title,
+            code: manualCode ? form.data.code : code,
+        });
+    }
+    return (
+        <NativeModalFrame
+            className="access-role-modal"
+            onRequestClose={() => !form.processing && close()}
+            aria-labelledby="create-role-title"
+        >
+            <header className="access-role-modal-head">
+                <h2 id="create-role-title" className="ew-modal-title">
+                    <ShieldCheck size={18} />
+                    {t('Create role')}
+                </h2>
+                <Button
+                    variant="icon"
+                    size="sm"
+                    disabled={form.processing}
+                    onClick={close}
+                    aria-label={t('Close')}
+                >
+                    <X size={16} />
+                </Button>
+            </header>
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.post(path, { preserveScroll: true, onSuccess: close });
+                }}
+            >
+                <div className="access-role-modal-fields">
+                    <p>
+                        {t('This role starts with no permissions or members.')}
+                    </p>
+                    <label htmlFor="new-role-title">{t('Role title')}</label>
+                    <Input
+                        id="new-role-title"
+                        data-dialog-initial-focus
+                        value={form.data.title}
+                        required
+                        maxLength={120}
+                        onChange={(event) => titleChanged(event.target.value)}
+                        aria-invalid={Boolean(form.errors.title)}
+                    />
+                    <InputError message={form.errors.title} />
+                    <label htmlFor="new-role-code">
+                        {t('Role code')}{' '}
+                        <HelpTip label={t('Role code')}>
+                            {t(
+                                'Use lowercase letters, numbers and underscores.',
+                            )}
+                        </HelpTip>
+                    </label>
+                    <Input
+                        id="new-role-code"
+                        value={form.data.code}
+                        required
+                        pattern="[a-z0-9_]+"
+                        maxLength={60}
+                        onChange={(event) => {
+                            setManualCode(true);
+                            form.setData('code', event.target.value);
+                        }}
+                        aria-invalid={Boolean(form.errors.code)}
+                    />
+                    <InputError message={form.errors.code} />
+                </div>
+                <footer className="access-role-modal-foot">
+                    <Button onClick={close} disabled={form.processing}>
+                        {t('Cancel')}
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant="primary"
+                        loading={form.processing}
+                        disabled={
+                            !form.data.title.trim() ||
+                            !/^[a-z0-9_]+$/.test(form.data.code)
+                        }
+                    >
+                        <Plus size={16} />
+                        {t('Create role')}
+                    </Button>
+                </footer>
+            </form>
+        </NativeModalFrame>
+    );
+}
+
 export default function Roles({
     organization,
     register,
     canViewAssignments,
+    canCreateRole,
     canManageLegacyRoles,
 }: {
     organization: { slug: string; name: string };
     register: Register;
     canViewAssignments: boolean;
+    canCreateRole: boolean;
     canManageLegacyRoles: boolean;
 }) {
     const { t } = useT(),
         format = useFormat();
     const path = '/work/' + organization.slug + '/access/roles';
     const [roleSearch, setRoleSearch] = useState(register.search);
+    const [createOpen, setCreateOpen] = useState(false);
     const [resourceSearch, setResourceSearch] = useState('');
     const [domain, setDomain] = useState('all');
     const [selectedCode, setSelectedCode] = useState('');
@@ -186,20 +304,32 @@ export default function Roles({
                         'Review exact permissions granted to each role.',
                     )}
                     actions={
-                        canManageLegacyRoles ? (
-                            <Button
-                                size="sm"
-                                onClick={() =>
-                                    router.get(
-                                        '/work/' +
-                                            organization.slug +
-                                            '/access?tab=permissions',
-                                    )
-                                }
-                            >
-                                {t('Manage roles')}
-                            </Button>
-                        ) : undefined
+                        <div className="access-role-actions">
+                            {canManageLegacyRoles && (
+                                <Button
+                                    size="sm"
+                                    onClick={() =>
+                                        router.get(
+                                            '/work/' +
+                                                organization.slug +
+                                                '/access?tab=permissions',
+                                        )
+                                    }
+                                >
+                                    {t('Manage roles')}
+                                </Button>
+                            )}
+                            {canCreateRole && (
+                                <Button
+                                    size="sm"
+                                    variant="primary"
+                                    onClick={() => setCreateOpen(true)}
+                                >
+                                    <Plus size={16} />
+                                    {t('Create role')}
+                                </Button>
+                            )}
+                        </div>
                     }
                 />
                 <div className="access-role-grid">
@@ -707,6 +837,15 @@ export default function Roles({
                     </Panel>
                 </div>
             </div>
+            {createOpen && canCreateRole && (
+                <CreateRoleDialog
+                    path={path}
+                    close={() => {
+                        setCreateOpen(false);
+                        setRoleSearch(register.search);
+                    }}
+                />
+            )}
         </>
     );
 }
