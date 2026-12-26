@@ -20,7 +20,7 @@ it('separates proposal creation, revision, sharing, decline and acceptance autho
     $role = Role::create(['organization_id' => $org->id, 'code' => 'proposal_operator', 'title' => 'Proposal operator']);
     $user = User::factory()->create();
     $provision->addMember($org, $user, $user->name, $role->code, $actor);
-    $codes = ['sales.pipeline.view', 'sales.proposals.view', 'sales.proposals.create', 'sales.proposals.update', 'sales.proposals.share', 'sales.proposals.decline', 'sales.proposals.accept', 'sales.manage'];
+    $codes = ['sales.pipeline.view', 'sales.proposals.view', 'sales.proposals.create', 'sales.proposals.update', 'sales.proposals.share', 'sales.proposals.decline', 'sales.proposals.accept', 'access.client_accounts.view'];
     $permissions = Permission::where('organization_id', $org->id)->whereIn('code', $codes)->get()->keyBy('code');
     expect($permissions)->toHaveCount(count($codes));
     $assign = function (array $codes) use ($role, $permissions, $org): void {
@@ -29,7 +29,7 @@ it('separates proposal creation, revision, sharing, decline and acceptance autho
     $url = '/work/'.$org->slug.'/sales';
     $payload = ['title' => 'Synthetic proposal', 'expires_on' => now()->addDays(14)->toDateString(), 'terms' => 'Example terms', 'share' => false, 'lines' => [['description' => 'Synthetic service', 'quantity' => 1, 'unit_price' => 10000, 'tax_rate' => 0]]];
     $this->actingAs($user);
-    $assign(['sales.manage']);
+    $assign(['access.client_accounts.view']);
     $this->post($url.'/leads/e'.$enquiry->id.'/proposals', $payload)->assertForbidden();
     $assign(['sales.proposals.view', 'sales.proposals.create', 'sales.pipeline.view']);
     $this->post($url.'/leads/e'.$enquiry->id.'/proposals', array_replace($payload, ['share' => true]))->assertForbidden();

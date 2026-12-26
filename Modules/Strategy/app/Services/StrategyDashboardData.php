@@ -53,7 +53,7 @@ final class StrategyDashboardData
     public function fromSnapshot(Organization $organization, Membership $membership, array $state, array $permissions, array $unitList): array
     {
         $admin = in_array('strategy.manage', $permissions, true) || in_array('access.manage', $permissions, true);
-        $money = $admin || in_array('sales.manage', $permissions, true) || in_array('finance.manage', $permissions, true);
+        $money = $admin || $this->access->allowsPermissionCodes($permissions, 'sales.proposals.view') || in_array('finance.manage', $permissions, true);
 
         $unitNames = [];
         foreach ($unitList as $unit) {

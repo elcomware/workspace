@@ -8,7 +8,7 @@ namespace App\Contracts\Workspace;
  * Every {@see PrioritySource} receives the same context so that each module
  * can decide, from the member's effective permission codes, which of its
  * records belong on that member's list (for example Sales only contributes
- * follow-ups to members holding `sales.manage`, while Delivery always
+ * follow-ups to members holding the respective Sales resource read permission, while Delivery always
  * contributes the member's own tasks).
  */
 final readonly class PriorityContext

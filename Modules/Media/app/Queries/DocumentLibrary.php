@@ -126,7 +126,7 @@ final class DocumentLibrary
             return null;
         }
         $organization = Organization::query()->find($library->organization_id);
-        if (! $organization instanceof Organization || ! $this->access->hasPermission($actor, $organization, 'sales.manage')) {
+        if (! $organization instanceof Organization || ! $this->access->hasPermission($actor, $organization, 'sales.proposals.view')) {
             return null;
         }
 

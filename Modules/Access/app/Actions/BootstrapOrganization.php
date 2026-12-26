@@ -33,7 +33,6 @@ final class BootstrapOrganization
         'publishing.publish' => 'Publish and roll back localized page versions',
         'catalogue.manage' => 'Manage service groups, offers, prices and deliverables',
         'marketing.manage' => 'Manage marketing campaigns and lead attribution',
-        'sales.manage' => 'Manage accounts, contacts, enquiries, pipeline opportunities, proposals and contracts',
         'learning.manage' => 'Manage learning curriculum and its reviewed releases',
         'delivery.manage' => 'Manage projects, baselines, forecasts, boards, tasks, risks, change requests and deliverables',
         'portal.manage' => 'Grant and revoke client portal access to projects',
@@ -69,7 +68,6 @@ final class BootstrapOrganization
                 'publishing.publish',
                 'catalogue.manage',
                 'marketing.manage',
-                'sales.manage',
                 'delivery.manage',
                 'learning.manage',
                 'portal.manage',
@@ -89,7 +87,7 @@ final class BootstrapOrganization
         ],
         'operations_officer' => [
             'title' => 'Operations Officer',
-            'permissions' => ['units.manage', 'teams.manage', 'approvals.request', 'approvals.decide', 'audit.view', 'catalogue.manage', 'sales.manage', 'delivery.manage', 'portal.manage', 'support.manage', 'documents.manage', 'communications.manage', 'strategy.manage', 'operations.manage', 'integrations.manage', 'reporting.manage'],
+            'permissions' => ['units.manage', 'teams.manage', 'approvals.request', 'approvals.decide', 'audit.view', 'catalogue.manage', 'delivery.manage', 'portal.manage', 'support.manage', 'documents.manage', 'communications.manage', 'strategy.manage', 'operations.manage', 'integrations.manage', 'reporting.manage'],
         ],
         'people_officer' => [
             'title' => 'People Officer',
@@ -188,8 +186,8 @@ final class BootstrapOrganization
                 if (in_array('access.manage', $permissionCodes, true) || in_array('roles.manage', $permissionCodes, true)) {
                     $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => str_starts_with($permission, 'access.roles.') || str_starts_with($permission, 'access.role_assignments.') || str_starts_with($permission, 'access.individual_grants.')));
                 }
-                if (in_array('access.manage', $permissionCodes, true) || in_array('sales.manage', $permissionCodes, true)) {
-                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => str_starts_with($permission, 'sales.')));
+                if (in_array($code, ['executive_director', 'operations_officer'], true)) {
+                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => str_starts_with($permission, 'sales.') || str_starts_with($permission, 'access.client_purchase_claims.')));
                 }
                 if (in_array('access.manage', $permissionCodes, true)) {
                     $permissionCodes = array_merge($permissionCodes, ['access.staff_security.view', 'access.staff_security.request_reset', 'access.client_accounts.view', 'access.client_security.view', 'access.client_security.request_reset', 'access.client_projects.view', 'access.client_projects.revoke', 'access.client_learning.view', 'access.client_learning.suspend', 'access.client_learning.resume', 'access.client_learning.revoke', 'access.client_purchases.view', 'access.client_purchases.hold', 'access.client_purchases.release', 'access.client_purchases.revoke', 'access.client_invitations.view', 'access.client_invitations.issue', 'access.client_invitations.revoke']);

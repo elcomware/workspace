@@ -21,7 +21,7 @@ it('requires independent pipeline creation, activity, stage movement and closure
     $role = Role::create(['organization_id' => $org->id, 'code' => 'pipeline_operator', 'title' => 'Pipeline operator']);
     $user = User::factory()->create();
     $provision->addMember($org, $user, $user->name, $role->code, $actor);
-    $codes = ['sales.pipeline.view', 'sales.pipeline.create', 'sales.pipeline.move', 'sales.pipeline.close', 'sales.pipeline.log', 'sales.pipeline.update', 'sales.pipeline.import', 'sales.pipeline.follow_up', 'sales.manage'];
+    $codes = ['sales.pipeline.view', 'sales.pipeline.create', 'sales.pipeline.move', 'sales.pipeline.close', 'sales.pipeline.log', 'sales.pipeline.update', 'sales.pipeline.import', 'sales.pipeline.follow_up', 'access.client_accounts.view'];
     $permissions = Permission::where('organization_id', $org->id)->whereIn('code', $codes)->get()->keyBy('code');
     expect($permissions)->toHaveCount(count($codes));
     $assign = function (array $codes) use ($role, $permissions, $org): void {
@@ -30,7 +30,7 @@ it('requires independent pipeline creation, activity, stage movement and closure
     $url = '/work/'.$org->slug.'/sales';
     $brief = ['name' => 'Synthetic lead', 'organisation' => 'Synthetic org', 'preferred' => 'email', 'contact' => 'pipeline-synthetic@example.test', 'objective' => 'Example work', 'service' => 'identity', 'goal' => 'launch', 'timeframe' => 'soon', 'source' => 'Direct', 'owner_id' => $actor->id];
     $this->actingAs($user);
-    $assign(['sales.manage']);
+    $assign(['access.client_accounts.view']);
     $this->post($url.'/leads', $brief)->assertForbidden();
     $assign(['sales.pipeline.view', 'sales.pipeline.create']);
     $this->get($url)->assertInertia(fn (Assert $page) => $page->where('salesAccess.pipelineCreate', true)->where('salesAccess.pipelineMove', false)->where('salesAccess.pipelineImport', false));
