@@ -39,6 +39,7 @@ export type AccessPermission = {
     id: number;
     code: string;
     description: string;
+    can_delegate?: boolean;
 };
 
 export type AccessRole = {
@@ -46,6 +47,8 @@ export type AccessRole = {
     code: string;
     title: string;
     permission_ids: number[];
+    permission_revision: string;
+    editable: boolean;
 };
 
 export type AccessAssignment = {

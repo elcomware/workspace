@@ -109,6 +109,18 @@ final class AccessContext implements AccessControl
 
     public function lockGlobalPermission(Organization $organization, Membership $actor, string $permissionCode): Membership
     {
+        return $this->lockPermissionCandidates($organization, $actor, $this->permissionCandidates($permissionCode));
+    }
+
+    /** Require the exact grant rather than an inherited operation. */
+    public function lockExactGlobalPermission(Organization $organization, Membership $actor, string $permissionCode): Membership
+    {
+        return $this->lockPermissionCandidates($organization, $actor, [$permissionCode]);
+    }
+
+    /** @param list<string> $candidates */
+    private function lockPermissionCandidates(Organization $organization, Membership $actor, array $candidates): Membership
+    {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Permission witness requires an open transaction.');
         }
@@ -126,7 +138,7 @@ final class AccessContext implements AccessControl
             ->where('ra.starts', '<=', $time)
             // Exclusive end protects a transaction at the instant of revocation.
             ->where(fn ($query) => $query->whereNull('ra.ends')->orWhere('ra.ends', '>', $time))
-            ->whereIn('p.code', $this->permissionCandidates($permissionCode))
+            ->whereIn('p.code', $candidates)
             ->orderBy('ra.id')->orderBy('rp.id')
             ->lock(DB::getDriverName() === 'pgsql' ? 'for share of ra, rp, p' : true)
             ->first(['ra.id as assignment_id', 'rp.id as grant_id', 'p.id as permission_id']);
@@ -136,7 +148,7 @@ final class AccessContext implements AccessControl
                 ->where('g.organization_id', $organization->id)->where('g.member_id', $member->id)
                 ->whereNull('g.unit_id')->whereNull('g.team_id')->whereNull('g.revoked_at')
                 ->where('g.starts_at', '<=', $time)->where(fn ($query) => $query->whereNull('g.ends_at')->orWhere('g.ends_at', '>', $time))
-                ->whereIn('p.code', array_intersect($this->permissionCandidates($permissionCode), array_keys($this->resourcePermissions->definitions())))
+                ->whereIn('p.code', array_intersect($candidates, array_keys($this->resourcePermissions->definitions())))
                 ->orderBy('g.id')->lock(DB::getDriverName() === 'pgsql' ? 'for share of g, p' : true)->first(['g.id']);
             if ($grant === null) {
                 throw new AuthorizationException;

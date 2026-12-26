@@ -2,25 +2,27 @@
 
 namespace Modules\Access\Queries;
 
+use App\Models\Membership;
 use App\Models\Organization;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Modules\Access\Models\Role;
 use Modules\Access\Services\ResourcePermissionCatalog;
+use Modules\Access\Services\RolePermissionAuthority;
 
 final class RoleDirectory
 {
-    public function __construct(private readonly ResourcePermissionCatalog $catalog) {}
+    public function __construct(private readonly ResourcePermissionCatalog $catalog, private readonly RolePermissionAuthority $authority) {}
 
     /** @return array<string,mixed> */
-    public function forOrganization(Organization $organization, ?int $selectedId, string $search, int $page, bool $canViewAssignments): array
+    public function forOrganization(Organization $organization, ?int $selectedId, string $search, int $page, bool $canViewAssignments, Membership $actor, bool $canUpdateRole): array
     {
         $org = $organization->id;
         $roles = Role::query()->where('organization_id', $org)
             ->when($search !== '', fn ($query) => $query->where(fn ($filter) => $filter->whereLike('title', '%'.$search.'%')->orWhereLike('code', '%'.$search.'%')))
-            ->orderBy('title')->orderBy('id')->paginate(20, ['id', 'code', 'title'], 'page', $page);
+            ->orderBy('title')->orderBy('id')->paginate(20, ['id', 'organization_id', 'code', 'title'], 'page', $page);
         $selected = $selectedId !== null
-            ? Role::query()->where('organization_id', $org)->whereKey($selectedId)->firstOrFail(['id', 'code', 'title'])
+            ? Role::query()->where('organization_id', $org)->whereKey($selectedId)->firstOrFail(['id', 'organization_id', 'code', 'title'])
             : $roles->getCollection()->first();
         $counts = $canViewAssignments
             ? $this->activeAssignments($org)->whereIn('a.role_id', $roles->getCollection()->pluck('id')->push($selected?->id)->filter()->unique()->values())
@@ -33,10 +35,10 @@ final class RoleDirectory
         $detail = null;
         $domains = [];
         if ($selected !== null) {
-            $direct = DB::table('role_permissions as rp')
+            $direct = array_values(DB::table('role_permissions as rp')
                 ->join('permissions as p', fn ($join) => $join->on('p.organization_id', 'rp.organization_id')->on('p.id', 'rp.permission_id'))
                 ->where('rp.organization_id', $org)->where('rp.role_id', $selected->id)
-                ->orderBy('p.code')->pluck('p.code')->all();
+                ->orderBy('p.code')->pluck('p.code')->map(static fn (mixed $code): string => (string) $code)->all());
             $matrix = [];
             $legacy = [];
             foreach (DB::table('permissions')->where('organization_id', $org)->orderBy('code')->get(['code', 'description']) as $permission) {
@@ -48,6 +50,8 @@ final class RoleDirectory
                 $cell = [
                     'code' => $code,
                     'description' => (string) $permission->description,
+                    'canonical' => $this->catalog->registeredGrant($code),
+                    'includedBy' => array_values(array_diff($this->catalog->eligibleGrants($code), [$code])),
                     'state' => $granted ? 'granted' : (array_intersect($direct, $this->catalog->eligibleGrants($code)) !== [] ? 'inherited' : 'not_granted'),
                 ];
                 if ($this->catalog->registeredGrant($code)) {
@@ -67,7 +71,8 @@ final class RoleDirectory
             $detail = [
                 'id' => $selected->id, 'code' => $selected->code, 'title' => $selected->title,
                 'memberCount' => $canViewAssignments ? (int) ($counts[$selected->id] ?? 0) : null,
-                'directCodes' => $direct, 'matrix' => array_values($matrix), 'legacy' => $legacy,
+                'directCodes' => $direct, 'revision' => $this->authority->revision($direct),
+                'editable' => $canUpdateRole && $this->authority->editable($selected, $actor, $direct), 'matrix' => array_values($matrix), 'legacy' => $legacy,
                 'memberAssignments' => $members,
             ];
         }
