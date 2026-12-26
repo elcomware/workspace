@@ -349,6 +349,8 @@ final class SalesDashboardData
 
             'salesAccess' => ['pipeline' => $canPipeline, 'contacts' => $canContacts, 'accounts' => $canAccounts, 'proposals' => $canProposals,
                 'pipelineExport' => $canPipeline && $this->access->allowsPermissionCodes($permissions, 'sales.pipeline.export'),
+                'accountsCreate' => $canAccounts && $this->access->allowsPermissionCodes($permissions, 'sales.accounts.create'),
+                'contactsCreate' => $canContacts && $canAccounts && $this->access->allowsPermissionCodes($permissions, 'sales.contacts.create'),
                 'contactsExport' => $canContacts && $this->access->allowsPermissionCodes($permissions, 'sales.contacts.export'),
                 'proposalsExport' => $canProposals && $this->access->allowsPermissionCodes($permissions, 'sales.proposals.export')],
             'contactPage' => $contactPage,

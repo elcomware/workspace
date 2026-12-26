@@ -64,7 +64,7 @@ final class NumberingController
                 'slug' => $organization->slug,
             ],
             'canEdit' => Gate::allows('manageOrganisation', $organization),
-            'canManageClientCodes' => $request->user() instanceof User && $access->hasPermission($request->user(), $organization, 'sales.manage'),
+            'canManageClientCodes' => $request->user() instanceof User && $access->hasPermission($request->user(), $organization, 'sales.accounts.view') && $access->hasPermission($request->user(), $organization, 'sales.accounts.update'),
             'schemes' => $rows,
             'entities' => $entityRows,
         ]);

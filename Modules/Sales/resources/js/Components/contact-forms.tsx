@@ -468,7 +468,13 @@ export function AddContact({
         const controller = new AbortController();
         setAdvisory('checking');
         const timer = setTimeout(() => {
-            duplicateAdvisory(c.base, contacts, controller.signal)
+            duplicateAdvisory(
+                c.base,
+                contacts,
+                controller.signal,
+                undefined,
+                'contacts',
+            )
                 .then((matches) => {
                     if (!controller.signal.aborted)
                         setAdvisory(matches.length ? 'found' : 'none');
@@ -515,13 +521,15 @@ export function AddContact({
                     <h3>
                         {t('Account')}{' '}
                         <span className="contact-required">*</span>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setNewAccount(true)}
-                        >
-                            {t('Add account')}
-                        </Button>
+                        {c.salesAccess.accountsCreate && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setNewAccount(true)}
+                            >
+                                {t('Add account')}
+                            </Button>
+                        )}
                     </h3>
                     <AccountPicker
                         base={c.base}
@@ -603,7 +611,7 @@ export function AddContact({
                     )}
                 </section>
             </CreateFrame>
-            {newAccount && (
+            {newAccount && c.salesAccess.accountsCreate && (
                 <AddAccount
                     c={c}
                     close={() => setNewAccount(false)}

@@ -13,8 +13,8 @@ final class ResourcePermissionCatalog
     private const array OPERATIONS = [
         'access.roles' => ['view', 'create', 'update'],
         'sales.orders' => ['view', 'create', 'confirm', 'accept', 'cancel', 'export'],
-        'sales.contacts' => ['view', 'export'],
-        'sales.accounts' => ['view'],
+        'sales.contacts' => ['view', 'create', 'export'],
+        'sales.accounts' => ['view', 'create', 'update'],
         'sales.pipeline' => ['view', 'export'],
         'sales.proposals' => ['view', 'export'],
         'access.role_assignments' => ['view', 'create', 'revoke'],
@@ -37,6 +37,13 @@ final class ResourcePermissionCatalog
     public function definitions(): array
     {
         return [
+            'sales.contacts.create' => 'Create sales contacts',
+            'sales.contacts.manage' => 'View and create sales contacts',
+            'sales.contacts.*' => 'All registered contact operations',
+            'sales.accounts.create' => 'Create client accounts',
+            'sales.accounts.update' => 'Update client account short codes',
+            'sales.accounts.manage' => 'View, create and update client accounts',
+            'sales.accounts.*' => 'All registered sales account operations',
             'sales.contacts.view' => 'View sales contacts',
             'sales.contacts.export' => 'Export visible contact rows',
             'sales.accounts.view' => 'View client accounts',

@@ -179,6 +179,7 @@ export async function duplicateAdvisory(
     contacts: string[],
     signal: AbortSignal,
     brief?: string,
+    scope?: 'contacts',
 ): Promise<number[]> {
     const csrf = document.cookie
         .split('; ')
@@ -195,6 +196,7 @@ export async function duplicateAdvisory(
         body: JSON.stringify({
             contacts,
             ...(brief === undefined ? {} : { brief }),
+            ...(scope === undefined ? {} : { scope }),
         }),
     });
     if (!response.ok) throw Error('Duplicate advisory unavailable');
