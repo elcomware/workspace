@@ -14,6 +14,8 @@ use Modules\Access\Models\ApprovalStep;
 
 final class AccessContext implements AccessControl
 {
+    public function __construct(private readonly ResourcePermissionCatalog $resourcePermissions) {}
+
     public function activeMembership(User $user, Organization $organization): ?Membership
     {
         if (! $user->hasVerifiedEmail()) {
@@ -28,7 +30,7 @@ final class AccessContext implements AccessControl
     }
 
     /** @return array<int, string> */
-    public function effectivePermissionCodes(Membership $membership, ?int $unitId = null): array
+    public function effectivePermissionCodes(Membership $membership, ?int $unitId = null, ?int $teamId = null): array
     {
         if ($membership->status !== 'active') {
             return [];
@@ -36,7 +38,7 @@ final class AccessContext implements AccessControl
 
         $now = now();
 
-        return DB::table('role_assignments')
+        $roleGrants = DB::table('role_assignments')
             ->join('role_permissions', function ($join): void {
                 $join->on('role_permissions.role_id', '=', 'role_assignments.role_id')
                     ->on('role_permissions.organization_id', '=', 'role_assignments.organization_id');
@@ -50,7 +52,7 @@ final class AccessContext implements AccessControl
             ->where('role_assignments.starts', '<=', $now)
             ->where(function ($query) use ($now): void {
                 $query->whereNull('role_assignments.ends')
-                    ->orWhere('role_assignments.ends', '>=', $now);
+                    ->orWhere('role_assignments.ends', '>', $now);
             })
             ->where(function ($query) use ($unitId): void {
                 $query->whereNull('role_assignments.unit_id');
@@ -58,9 +60,37 @@ final class AccessContext implements AccessControl
                     $query->orWhere('role_assignments.unit_id', $unitId);
                 }
             })
-            ->distinct()
-            ->orderBy('permissions.code')
-            ->pluck('permissions.code')
+            ->select('permissions.code as code');
+
+        $directGrants = DB::table('member_permission_grants as g')
+            ->join('permissions as p', fn ($join) => $join->on('p.organization_id', 'g.organization_id')->on('p.id', 'g.permission_id'))
+            ->where('g.organization_id', $membership->organization_id)->where('g.member_id', $membership->id)
+            ->whereIn('p.code', array_keys($this->resourcePermissions->definitions()))
+            ->whereNull('g.revoked_at')->where('g.starts_at', '<=', $now)
+            ->where(fn ($query) => $query->whereNull('g.ends_at')->orWhere('g.ends_at', '>', $now))
+            ->where(function ($scope) use ($unitId, $teamId, $now): void {
+                $scope->where(fn ($global) => $global->whereNull('g.unit_id')->whereNull('g.team_id'));
+                if ($unitId !== null) {
+                    $scope->orWhere(fn ($unit) => $unit->where('g.unit_id', $unitId)->whereNull('g.team_id'));
+                }
+                if ($teamId !== null) {
+                    $scope->orWhere(function ($team) use ($teamId, $unitId, $now): void {
+                        $team->whereNull('g.unit_id')->where('g.team_id', $teamId)
+                            ->whereExists(function ($membership) use ($unitId, $now): void {
+                                $membership->selectRaw('1')->from('team_members as tm')
+                                    ->join('teams as t', fn ($join) => $join->on('t.organization_id', 'tm.organization_id')->on('t.id', 'tm.team_id'))
+                                    ->whereColumn('tm.organization_id', 'g.organization_id')->whereColumn('tm.team_id', 'g.team_id')->whereColumn('tm.member_id', 'g.member_id')
+                                    ->where('tm.starts', '<=', $now->toDateString())
+                                    ->where(fn ($window) => $window->whereNull('tm.ends')->orWhere('tm.ends', '>=', $now->toDateString()));
+                                if ($unitId !== null) {
+                                    $membership->where('t.unit_id', $unitId);
+                                }
+                            });
+                    });
+                }
+            })->select('p.code as code');
+
+        return $roleGrants->union($directGrants)->orderBy('code')->pluck('code')
             ->map(fn (mixed $code): string => (string) $code)
             ->all();
     }
@@ -84,27 +114,51 @@ final class AccessContext implements AccessControl
             ->where('ra.starts', '<=', $time)
             // Exclusive end protects a transaction at the instant of revocation.
             ->where(fn ($query) => $query->whereNull('ra.ends')->orWhere('ra.ends', '>', $time))
-            ->whereIn('p.code', [$permissionCode, 'access.manage'])
+            ->whereIn('p.code', $this->permissionCandidates($permissionCode))
             ->orderBy('ra.id')->orderBy('rp.id')
             ->lock(DB::getDriverName() === 'pgsql' ? 'for share of ra, rp, p' : true)
             ->first(['ra.id as assignment_id', 'rp.id as grant_id', 'p.id as permission_id']);
         if ($grant === null) {
-            throw new AuthorizationException;
+            $grant = DB::table('member_permission_grants as g')
+                ->join('permissions as p', fn ($join) => $join->on('p.organization_id', 'g.organization_id')->on('p.id', 'g.permission_id'))
+                ->where('g.organization_id', $organization->id)->where('g.member_id', $member->id)
+                ->whereNull('g.unit_id')->whereNull('g.team_id')->whereNull('g.revoked_at')
+                ->where('g.starts_at', '<=', $time)->where(fn ($query) => $query->whereNull('g.ends_at')->orWhere('g.ends_at', '>', $time))
+                ->whereIn('p.code', array_intersect($this->permissionCandidates($permissionCode), array_keys($this->resourcePermissions->definitions())))
+                ->orderBy('g.id')->lock(DB::getDriverName() === 'pgsql' ? 'for share of g, p' : true)->first(['g.id']);
+            if ($grant === null) {
+                throw new AuthorizationException;
+            }
         }
 
         return $member;
     }
 
-    public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null): bool
+    public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null, ?int $teamId = null): bool
     {
         $membership = $this->activeMembership($user, $organization);
         if (! $membership) {
             return false;
         }
 
-        $codes = $this->effectivePermissionCodes($membership, $unitId);
+        $codes = $this->effectivePermissionCodes($membership, $unitId, $teamId);
 
-        return in_array($permissionCode, $codes, true) || in_array('access.manage', $codes, true);
+        return array_intersect($this->permissionCandidates($permissionCode), $codes) !== [];
+    }
+
+    /**
+     * Old module-wide codes remain compatible until their route families migrate.
+     * Canonical resource requirements use only the registered same-resource grants.
+     *
+     * @return list<string>
+     */
+    private function permissionCandidates(string $code): array
+    {
+        if (substr_count($code, '.') === 1) {
+            return [$code, 'access.manage'];
+        }
+
+        return $this->resourcePermissions->eligibleGrants($code);
     }
 
     public function canDecideApprovalStep(Membership $actor, ApprovalRequest $request, ApprovalStep $step): bool

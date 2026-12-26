@@ -26,7 +26,7 @@ final class NullAccessControl implements AccessControl
             ->first();
     }
 
-    public function effectivePermissionCodes(Membership $membership, ?int $unitId = null): array
+    public function effectivePermissionCodes(Membership $membership, ?int $unitId = null, ?int $teamId = null): array
     {
         return [];
     }
@@ -36,7 +36,7 @@ final class NullAccessControl implements AccessControl
         throw new AuthorizationException;
     }
 
-    public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null): bool
+    public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null, ?int $teamId = null): bool
     {
         return false;
     }

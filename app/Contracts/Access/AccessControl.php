@@ -20,7 +20,7 @@ interface AccessControl
     public function activeMembership(User $user, Organization $organization): ?Membership;
 
     /** @return array<int, string> */
-    public function effectivePermissionCodes(Membership $membership, ?int $unitId = null): array;
+    public function effectivePermissionCodes(Membership $membership, ?int $unitId = null, ?int $teamId = null): array;
 
     /**
      * Transactional positive global permission witness for durable sensitive actions.
@@ -28,6 +28,10 @@ interface AccessControl
      */
     public function lockGlobalPermission(Organization $organization, Membership $actor, string $permissionCode): Membership;
 
-    /** True when the user holds the permission (or "access.manage"). */
-    public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null): bool;
+    /**
+     * True when a current, scoped grant authorizes the required operation.
+     * Canonical requirements are registered module.resource.action codes;
+     * legacy module-wide permissions retain their migration-era behavior.
+     */
+    public function hasPermission(User $user, Organization $organization, string $permissionCode, ?int $unitId = null, ?int $teamId = null): bool;
 }
