@@ -14,7 +14,7 @@ final class AccessHistory
         $actions = match ($entity) {
             'role' => ['role.created', 'role.permissions_synced', 'role.canonical_permissions_updated'],
             'role_assignment' => ['role.assigned', 'role.revoked'],
-            'membership' => ['member.status_updated'],
+            'membership' => ['member.status_updated', 'member.password_reset_requested', 'member.password_reset_sent'],
             default => throw new \InvalidArgumentException('Unsupported access history.'),
         };
         $events = AuditEvent::query()->where('audit_events.organization_id', $organization->id)
@@ -27,7 +27,7 @@ final class AccessHistory
         return [
             'events' => $events->getCollection()->map(static function (AuditEvent $event): array {
                 $changes = $event->changes ?? [];
-                $reason = in_array($event->action, ['role.canonical_permissions_updated', 'member.status_updated'], true) && is_string($changes['reason'] ?? null) ? $changes['reason'] : null;
+                $reason = in_array($event->action, ['role.canonical_permissions_updated', 'member.status_updated', 'member.password_reset_requested'], true) && is_string($changes['reason'] ?? null) ? $changes['reason'] : null;
 
                 return [
                     'id' => $event->id, 'action' => $event->action,

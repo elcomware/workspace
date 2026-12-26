@@ -14,6 +14,7 @@ final class ResourcePermissionCatalog
         'access.roles' => ['view', 'create', 'update'],
         'access.role_assignments' => ['view', 'create', 'revoke'],
         'access.individual_grants' => ['view', 'create', 'revoke'],
+        'access.staff_security' => ['view', 'request_reset'],
         'access.staff_accounts' => ['view', 'suspend', 'reactivate'],
         'access.staff_invitations' => ['view', 'create', 'revoke'],
     ];
@@ -30,6 +31,8 @@ final class ResourcePermissionCatalog
             'access.staff_invitations.revoke' => 'Revoke pending staff invitations',
             'access.staff_invitations.manage' => 'View and create staff invitations',
             'access.staff_invitations.*' => 'All registered staff invitation operations',
+            'access.staff_security.view' => 'View staff security controls',
+            'access.staff_security.request_reset' => 'Request password reset instructions for an active staff account',
             'access.staff_accounts.view' => 'View staff accounts',
             'access.staff_accounts.suspend' => 'Suspend staff organisation memberships',
             'access.staff_accounts.reactivate' => 'Reactivate suspended staff memberships',
