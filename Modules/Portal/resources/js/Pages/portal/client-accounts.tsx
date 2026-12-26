@@ -27,7 +27,33 @@ import '@styles/design-system/access-register.css';
 
 type Source = 'projects' | 'purchases' | 'learning';
 type Filter = 'all' | Source;
-type Detail = 'account' | 'projects';
+type Detail = 'account' | 'projects' | 'learning';
+type LearningAccess = {
+    rows: {
+        id: number;
+        title: string;
+        mode: string;
+        locale: string;
+        state: string;
+        grantId: number | null;
+        startsAt: string | null;
+        endsAt: string | null;
+    }[];
+    total: number;
+    page: number;
+    perPage: number;
+};
+const learningStates: Record<string, string> = {
+    requested: 'Requested',
+    rejected: 'Declined',
+    active: 'Access available',
+    suspended: 'Suspended',
+    revoked: 'Access revoked',
+    expired: 'Access expired',
+    not_started: 'Not started',
+    payment_check: 'Payment-dependent access',
+    unavailable: 'Access unavailable',
+};
 type ProjectAccess = {
     rows: {
         id: number;
@@ -188,6 +214,8 @@ export default function ClientAccounts({
     canViewProjects,
     canRevokeProjects,
     projectAccess,
+    canViewLearning,
+    learningAccess,
 }: {
     organization: { slug: string; name: string };
     register: Register;
@@ -195,6 +223,8 @@ export default function ClientAccounts({
     canViewProjects: boolean;
     canRevokeProjects: boolean;
     projectAccess: ProjectAccess | null;
+    canViewLearning: boolean;
+    learningAccess: LearningAccess | null;
 }) {
     const { t } = useT(),
         format = useFormat();
@@ -471,6 +501,15 @@ export default function ClientAccounts({
                                               },
                                           ]
                                         : []),
+                                    ...(canViewLearning
+                                        ? [
+                                              {
+                                                  id: 'learning' as const,
+                                                  label: t('Learning'),
+                                                  icon: GraduationCap,
+                                              },
+                                          ]
+                                        : []),
                                 ]}
                                 value={detail}
                                 onChange={(next) =>
@@ -609,6 +648,132 @@ export default function ClientAccounts({
                                                         detail: 'projects',
                                                         detail_page:
                                                             projectAccess.page +
+                                                            1,
+                                                    })
+                                                }
+                                            >
+                                                <ChevronRight size={16} />
+                                            </Button>
+                                        </div>
+                                    </Panel>
+                                </div>
+                            ) : detail === 'learning' && learningAccess ? (
+                                <div className="access-role-inspector-body">
+                                    <Panel
+                                        title={
+                                            <span className="access-role-title-label">
+                                                {t('Learning access records')}
+                                                <HelpTip
+                                                    label={t(
+                                                        'Learning access records',
+                                                    )}
+                                                >
+                                                    {t(
+                                                        'Paid course access is verified at entry against the current settlement and restrictions.',
+                                                    )}
+                                                </HelpTip>
+                                            </span>
+                                        }
+                                    >
+                                        <div className="access-role-members">
+                                            {learningAccess.rows.map(
+                                                (record) => (
+                                                    <div key={record.id}>
+                                                        <GraduationCap
+                                                            size={18}
+                                                        />
+                                                        <span>
+                                                            <strong>
+                                                                {record.title}
+                                                            </strong>
+                                                            <small>
+                                                                {t(
+                                                                    learningStates[
+                                                                        record
+                                                                            .state
+                                                                    ] ??
+                                                                        'Access unavailable',
+                                                                )}
+                                                            </small>
+                                                            {record.startsAt && (
+                                                                <small>
+                                                                    {t(
+                                                                        'Starts',
+                                                                    )}
+                                                                    :{' '}
+                                                                    {format.date(
+                                                                        record.startsAt,
+                                                                    )}
+                                                                </small>
+                                                            )}
+                                                            {record.endsAt && (
+                                                                <small>
+                                                                    {t('Ends')}:{' '}
+                                                                    {format.date(
+                                                                        record.endsAt,
+                                                                    )}
+                                                                </small>
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                ),
+                                            )}
+                                            {!learningAccess.rows.length && (
+                                                <p className="access-role-note">
+                                                    {t(
+                                                        'No learning access records',
+                                                    )}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div className="access-role-pager">
+                                            <Button
+                                                size="sm"
+                                                disabled={
+                                                    learningAccess.page <= 1
+                                                }
+                                                aria-label={t('Previous page')}
+                                                onClick={() =>
+                                                    visit({
+                                                        client: selected.id,
+                                                        detail: 'learning',
+                                                        detail_page:
+                                                            learningAccess.page -
+                                                            1,
+                                                    })
+                                                }
+                                            >
+                                                <ChevronLeft size={16} />
+                                            </Button>
+                                            <span>
+                                                {format.number(
+                                                    learningAccess.page,
+                                                )}{' '}
+                                                /{' '}
+                                                {format.number(
+                                                    Math.max(
+                                                        1,
+                                                        Math.ceil(
+                                                            learningAccess.total /
+                                                                learningAccess.perPage,
+                                                        ),
+                                                    ),
+                                                )}
+                                            </span>
+                                            <Button
+                                                size="sm"
+                                                disabled={
+                                                    learningAccess.page *
+                                                        learningAccess.perPage >=
+                                                    learningAccess.total
+                                                }
+                                                aria-label={t('Next page')}
+                                                onClick={() =>
+                                                    visit({
+                                                        client: selected.id,
+                                                        detail: 'learning',
+                                                        detail_page:
+                                                            learningAccess.page +
                                                             1,
                                                     })
                                                 }

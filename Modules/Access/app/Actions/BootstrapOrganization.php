@@ -186,10 +186,10 @@ final class BootstrapOrganization
                 $attach = [];
                 $permissionCodes = $definition['permissions'];
                 if (in_array('access.manage', $permissionCodes, true) || in_array('roles.manage', $permissionCodes, true)) {
-                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => ! str_starts_with($permission, 'access.staff_accounts.') && ! str_starts_with($permission, 'access.staff_invitations.') && ! str_starts_with($permission, 'access.staff_security.') && ! str_starts_with($permission, 'access.client_accounts.') && ! str_starts_with($permission, 'access.client_projects.')));
+                    $permissionCodes = array_merge($permissionCodes, array_filter((new ResourcePermissionCatalog)->concreteRequirements(), fn (string $permission): bool => ! str_starts_with($permission, 'access.staff_accounts.') && ! str_starts_with($permission, 'access.staff_invitations.') && ! str_starts_with($permission, 'access.staff_security.') && ! str_starts_with($permission, 'access.client_accounts.') && ! str_starts_with($permission, 'access.client_projects.') && ! str_starts_with($permission, 'access.client_learning.')));
                 }
                 if (in_array('access.manage', $permissionCodes, true)) {
-                    $permissionCodes = array_merge($permissionCodes, ['access.staff_security.view', 'access.staff_security.request_reset', 'access.client_accounts.view', 'access.client_projects.view', 'access.client_projects.revoke']);
+                    $permissionCodes = array_merge($permissionCodes, ['access.staff_security.view', 'access.staff_security.request_reset', 'access.client_accounts.view', 'access.client_projects.view', 'access.client_projects.revoke', 'access.client_learning.view']);
                 }
                 if (in_array('access.manage', $permissionCodes, true) || in_array('members.manage', $permissionCodes, true)) {
                     $permissionCodes = array_merge($permissionCodes, ['access.staff_accounts.view', 'access.staff_accounts.suspend', 'access.staff_accounts.reactivate']);
