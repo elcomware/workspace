@@ -256,7 +256,7 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                 c.salesAccess.pipeline
                     ? (r) => {
                           if (r.contactOnly)
-                              return c.canManage
+                              return c.salesAccess.pipelineCreate
                                   ? [
                                         {
                                             icon: actionIcons.add,
@@ -318,7 +318,8 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                                         },
                                     ]
                                   : []),
-                              ...(c.canManage && r.stage === 'New'
+                              ...(c.salesAccess.pipelineMove &&
+                              r.stage === 'New'
                                   ? [
                                         {
                                             icon: actionIcons.start,
@@ -327,7 +328,8 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                                         },
                                     ]
                                   : []),
-                              ...(c.canManage && r.stage === 'Lost'
+                              ...(c.salesAccess.pipelineMove &&
+                              r.stage === 'Lost'
                                   ? [
                                         {
                                             icon: actionIcons.reopen,
@@ -341,18 +343,30 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                     : undefined
             }
             bulk={
-                c.canManage
+                c.salesAccess.pipelineUpdate || c.salesAccess.pipelineFollowUp
                     ? [
-                          {
-                              icon: actionIcons.assign,
-                              label: t('Assign open enquiries to me'),
-                              run: (rows) => assign(rows, false),
-                          },
-                          {
-                              icon: actionIcons.followUp,
-                              label: t('Follow up open enquiries tomorrow'),
-                              run: (rows) => assign(rows, true),
-                          },
+                          ...(c.salesAccess.pipelineUpdate
+                              ? [
+                                    {
+                                        icon: actionIcons.assign,
+                                        label: t('Assign open enquiries to me'),
+                                        run: (rows: Row[]) =>
+                                            assign(rows, false),
+                                    },
+                                ]
+                              : []),
+                          ...(c.salesAccess.pipelineFollowUp
+                              ? [
+                                    {
+                                        icon: actionIcons.followUp,
+                                        label: t(
+                                            'Follow up open enquiries tomorrow',
+                                        ),
+                                        run: (rows: Row[]) =>
+                                            assign(rows, true),
+                                    },
+                                ]
+                              : []),
                       ]
                     : undefined
             }
@@ -376,7 +390,7 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                 openAccount={() => setAccountView(true)}
                 openLead={openLead}
                 addEnquiry={
-                    c.canManage && row?.contactOnly
+                    c.salesAccess.pipelineCreate && row?.contactOnly
                         ? () => newEnquiry(row)
                         : undefined
                 }
@@ -461,7 +475,7 @@ export function ContactWorkbench({ c }: { c: Ctx }) {
                                     {t('Add contact')}
                                 </Button>
                             )}
-                            {c.canManage && (
+                            {c.salesAccess.pipelineImport && (
                                 <Button onClick={() => setImporting(true)}>
                                     <Upload />
                                     {t('Import prospects')}

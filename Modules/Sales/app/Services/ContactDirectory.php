@@ -46,7 +46,7 @@ final class ContactDirectory
      * @param  list<string>  $keys
      * @return list<\stdClass>
      */
-    public static function duplicateCandidates(int $orgId, array $keys, bool $includeBrief, int $limit, bool $includeLeads = true): array
+    public static function duplicateCandidates(int $orgId, array $keys, bool $includeBrief, int $limit, bool $includeLeads = true, bool $includeContacts = true): array
     {
         $postgres = DB::getDriverName() === 'pgsql';
         $char = $postgres ? 'chr' : 'char';
@@ -63,7 +63,7 @@ final class ContactDirectory
             ->selectRaw("phone as about, '' as objective");
         if ($includeLeads) {
             $candidates = DB::query()->fromSub(self::leads($orgId, [], []), 'directory_leads')->select(['about', 'objective']);
-            if (! $includeBrief) {
+            if (! $includeBrief && $includeContacts) {
                 $candidates->unionAll($contactEmail)->unionAll($contactPhone);
             }
         } else {

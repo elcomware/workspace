@@ -31,7 +31,8 @@ final class RequestOrderFromFixedRequest
             // Same authorization and organisation lock order as canonical RequestOrder.
             $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.orders.view');
             $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.orders.create');
-            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.manage');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.pipeline.view');
+            $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.accounts.view');
             Organization::query()->whereKey($organization->id)->lockForUpdate()->firstOrFail(['id']);
             $enquiry = Enquiry::query()->where('organization_id', $organization->id)->whereKey($enquiryId)->lockForUpdate()->firstOrFail();
             $raw = DB::table('enquiry_fixed_requests')->where('organization_id', $organization->id)->where('enquiry_id', $enquiryId)

@@ -10,12 +10,12 @@ final class ContactDuplicateAdvisory
     /** @param list<string> $contacts
      * @return list<int>|null Null means an incomplete search.
      */
-    public function matches(int $organizationId, array $contacts, ?string $brief, bool $includeLeads = true): ?array
+    public function matches(int $organizationId, array $contacts, ?string $brief, bool $includeLeads = true, bool $includeContacts = true): ?array
     {
         $keys = array_map(self::key(...), $contacts);
         $briefKey = $brief === null ? null : self::fold($brief);
         $known = [];
-        $rows = ContactDirectory::duplicateCandidates($organizationId, array_values(array_unique($keys)), $brief !== null, self::CANDIDATE_LIMIT + 1, $includeLeads);
+        $rows = ContactDirectory::duplicateCandidates($organizationId, array_values(array_unique($keys)), $brief !== null, self::CANDIDATE_LIMIT + 1, $includeLeads, $includeContacts);
         foreach ($rows as $row) {
             $key = self::key((string) $row->about);
             if ($briefKey === null || self::fold((string) $row->objective) === $briefKey) {

@@ -2,6 +2,7 @@
 
 namespace Modules\Sales\Actions;
 
+use App\Contracts\Access\AccessControl;
 use App\Contracts\Access\AuditTrail;
 use App\Contracts\Marketing\CampaignDirectory;
 use App\Contracts\Marketing\CampaignSummary;
@@ -21,6 +22,7 @@ final class CaptureEnquiry
 {
     public function __construct(
         private readonly AuditTrail $audit,
+        private readonly AccessControl $access,
         private readonly SiteContent $siteContent,
         private readonly CampaignDirectory $campaigns,
     ) {}
@@ -90,6 +92,13 @@ final class CaptureEnquiry
         }
 
         return DB::transaction(function () use ($organization, $actor, $data, $ownerId): Enquiry {
+            if ($actor !== null) {
+                $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.pipeline.view');
+                $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.pipeline.create');
+                if ($data['contact_id'] !== null) {
+                    $actor = $this->access->lockGlobalPermission($organization, $actor, 'sales.contacts.view');
+                }
+            }
             $attributes = [
                 'organization_id' => $organization->id,
                 'site_id' => $data['site_id'],
