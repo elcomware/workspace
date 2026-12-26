@@ -25,7 +25,14 @@ use Modules\Publishing\Models\Site;
  */
 final class MenuTree
 {
-    public const PLACEMENTS = ['header', 'footer', 'cta'];
+    public const SHORTCUTS = ['utility', 'rail'];
+
+    public const PLACEMENTS = ['header', 'footer', 'cta', ...self::SHORTCUTS];
+
+    public static function flat(string $placement): bool
+    {
+        return $placement === 'cta' || in_array($placement, self::SHORTCUTS, true);
+    }
 
     public const CONTACT_KEYS = ['organisation', 'address', 'phone', 'email', 'linkedin', 'github', 'whatsapp', 'facebook', 'instagram', 'youtube', 'x'];
 
@@ -59,7 +66,9 @@ final class MenuTree
      *   header: list<array<string, mixed>>,
      *   footer: list<array<string, mixed>>,
      *   tagline: array<string, string>,
-     *   cta: array<string, mixed>
+     *   cta: array<string, mixed>,
+     *   utility?: list<array<string, mixed>>,
+     *   rail?: list<array<string, mixed>>
      * }
      */
     public function published(Site $site, string $organizationSlug): array
@@ -132,7 +141,7 @@ final class MenuTree
                 return $entry;
             };
 
-            return array_values($own->whereNull('parent_id')->map(fn (MenuItem $root): array => $node($root, $placement === 'cta' ? 2 : 0))->all());
+            return array_values($own->whereNull('parent_id')->map(fn (MenuItem $root): array => $node($root, self::flat($placement) ? 2 : 0))->all());
         };
 
         $cta = $tree('cta')[0] ?? [
@@ -148,13 +157,20 @@ final class MenuTree
             }
         }
 
-        return [
+        $result = [
             'contact' => $this->contact($site),
             'header' => $tree('header'),
             'footer' => $tree('footer'),
             'tagline' => $tagline,
             'cta' => $cta,
         ];
+        foreach (self::SHORTCUTS as $placement) {
+            if ($menus->contains('placement', $placement)) {
+                $result[$placement] = $tree($placement);
+            }
+        }
+
+        return $result;
     }
 
     /** @return array<string, string> */

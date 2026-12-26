@@ -79,7 +79,7 @@ final class LocalesScreenData
         };
 
         $menuDoc = $this->menus->published($site, $organization->slug);
-        foreach ([...$menuDoc['header'], ...$menuDoc['footer'], $menuDoc['cta']] as $group) {
+        foreach ([...$menuDoc['header'], ...$menuDoc['footer'], ...($menuDoc['utility'] ?? []), ...($menuDoc['rail'] ?? []), $menuDoc['cta']] as $group) {
             foreach ((array) ($group['label'] ?? []) as $v) {
                 $add($v);
             }

@@ -1,4 +1,5 @@
 import { useT } from '@/lib/i18n';
+import { CmsLocalePicker } from '@/components/design-system/CmsLocalePicker';
 import { MediaField } from '@/components/design-system/MediaPicker';
 import { router, usePage } from '@inertiajs/react';
 import {
@@ -40,8 +41,23 @@ import {
 } from './contact-fields';
 import { brandMark } from '@/lib/media-slots';
 
-type Zone = 'header' | 'footer';
+const zones = ['header', 'footer', 'utility', 'rail'] as const;
+type Zone = (typeof zones)[number];
+const flatZone = (zone: Zone) => zone === 'utility' || zone === 'rail';
 type MenuLang = { id: number; tag: string; label: string };
+function localeLabel(locale: MenuLang): string {
+    if (locale.label !== locale.tag) return locale.label;
+    try {
+        const name = new Intl.DisplayNames([locale.tag], {
+            type: 'language',
+        }).of(locale.tag);
+        return name
+            ? name[0].toLocaleUpperCase(locale.tag) + name.slice(1)
+            : locale.tag;
+    } catch {
+        return locale.tag;
+    }
+}
 type MenuNode = {
     id: string;
     label: Record<string, string>;
@@ -59,9 +75,12 @@ type MenuDocument = {
     contact: PublicContact;
     header: MenuNode[];
     footer: MenuNode[];
+    utility?: MenuNode[];
+    rail?: MenuNode[];
     tagline: Record<string, string>;
     cta: MenuNode;
 };
+const itemsOf = (doc: MenuDocument, zone: Zone) => doc[zone] ?? [];
 type PageChoice = { href: string; en: string; fr: string; path: string };
 type MenuBuilderProp = {
     siteId: number | null;
@@ -103,8 +122,9 @@ function titleOf(item: MenuNode, tag: string, tags: string[]): string {
 
 function outline(menu: MenuDocument, zone: Zone): Row[] {
     const rows: Row[] = [];
-    for (const group of menu[zone]) {
-        rows.push({ item: group, group, peers: menu[zone] });
+    for (const group of itemsOf(menu, zone)) {
+        rows.push({ item: group, group, peers: itemsOf(menu, zone) });
+        if (flatZone(zone)) continue;
         for (const column of group.columns ?? []) {
             if (!concise(zone, group))
                 rows.push({
@@ -196,7 +216,7 @@ function MenuPreview({
 }) {
     const { t } = useT();
     const [tab, setTab] = useState('');
-    const groups = draft[zone].filter((g) => !g.hidden);
+    const groups = itemsOf(draft, zone).filter((g) => !g.hidden);
     const active = groups.find((g) => g.id === tab) ?? groups[0];
     const footer = zone === 'footer';
     const labelOf = (n: MenuNode) => titleOf(n, tag, tags);
@@ -226,6 +246,33 @@ function MenuPreview({
                     )}
                 </span>
             </button>
+        );
+    }
+
+    if (flatZone(zone)) {
+        return (
+            <div
+                className="cms-panel mn-preview"
+                aria-label={t('Menu preview')}
+                role="region"
+            >
+                <div className="mn-caption">
+                    <Eye size={17} /> {t('Draft preview')} · {tag}
+                </div>
+                {draft[zone] === undefined ? (
+                    <p>
+                        {t(
+                            'Links follow the published header and footer until you customise this location.',
+                        )}
+                    </p>
+                ) : groups.length ? (
+                    <div className="mn-shortcut-preview">
+                        {groups.map(link)}
+                    </div>
+                ) : (
+                    <p>{t('No links will appear when published.')}</p>
+                )}
+            </div>
         );
     }
 
@@ -420,14 +467,7 @@ function Builder({
 }) {
     const { t } = useT();
     const key = 'ew-menu-v1:' + member;
-    const editorLangs = useMemo(() => {
-        const list = data.languages.filter(
-            (l) =>
-                l.tag.toLowerCase().startsWith('en') ||
-                l.tag.toLowerCase().startsWith('fr'),
-        );
-        return list.length > 0 ? list : data.languages.slice(0, 2);
-    }, [data.languages]);
+    const editorLangs = data.languages;
     const allTags = useMemo(
         () => data.languages.map((l) => l.tag),
         [data.languages],
@@ -466,6 +506,7 @@ function Builder({
     const currentGroup = row?.group;
     const position = item ? row.peers.indexOf(item) : -1;
     const isHeader = zone === 'header';
+    const isFlat = flatZone(zone);
     const isCta = item === draft.cta;
     const isGroup = !!item && 'columns' in item;
     const isColumn = !!item && 'links' in item;
@@ -585,13 +626,14 @@ function Builder({
     const blankMap = (en: string, fr: string) => {
         const map: Record<string, string> = {};
         for (const t of allTags) {
-            map[t] = t.toLowerCase().startsWith('fr') ? fr : en;
+            const lang = publicLang(t);
+            map[t] = lang === 'fr' ? fr : lang === 'en' ? en : '';
         }
         return map;
     };
 
     function add(kind: 'menu' | 'column' | 'link', parent?: string) {
-        if (kind === 'menu' && draft[zone].length >= 16) {
+        if (kind === 'menu' && itemsOf(draft, zone).length >= 16) {
             setProblem(t('Each location can hold up to 16 menus.'));
             return;
         }
@@ -617,7 +659,14 @@ function Builder({
         };
         edit((copy) => {
             if (kind === 'menu') {
-                const workspace = copy[zone].findIndex(
+                if (isFlat) {
+                    (copy[zone] ??= []).push({
+                        ...baseNode,
+                        label: blankMap('New link', 'Nouveau lien'),
+                    });
+                    return;
+                }
+                const workspace = itemsOf(copy, zone).findIndex(
                     (g) => g.id === 'workspace',
                 );
                 const group: MenuNode = {
@@ -626,14 +675,16 @@ function Builder({
                     label: blankMap('New menu', 'Nouveau menu'),
                     columns: [],
                 };
-                copy[zone].splice(
-                    workspace === -1 ? copy[zone].length : workspace,
+                itemsOf(copy, zone).splice(
+                    workspace === -1 ? itemsOf(copy, zone).length : workspace,
                     0,
                     group,
                 );
                 return;
             }
-            const group = copy[zone].find((g) => g.id === currentGroup?.id);
+            const group = itemsOf(copy, zone).find(
+                (g) => g.id === currentGroup?.id,
+            );
             if (!group) return;
             group.columns ??= [];
             if (kind === 'column') {
@@ -697,7 +748,7 @@ function Builder({
 
     const limitFor = (level: number, group?: MenuNode, column?: MenuNode) =>
         level === 0
-            ? draft[zone].length >= 16
+            ? itemsOf(draft, zone).length >= 16
                 ? t('Each location can hold up to 16 menus.')
                 : ''
             : level === 1 && group && !concise(zone, group)
@@ -808,7 +859,12 @@ function Builder({
     }
 
     function canShift(entry: Row | undefined, direction: 1 | -1) {
-        if (!entry || entry.item === draft.cta || entry.item.id === 'workspace')
+        if (
+            isFlat ||
+            !entry ||
+            entry.item === draft.cta ||
+            entry.item.id === 'workspace'
+        )
             return false;
         const level = levelOf(entry, zone);
         if (direction === -1) return level > 0;
@@ -888,8 +944,10 @@ function Builder({
                 const group = entry.group!;
                 entry.peers.splice(index, 1);
                 if (concise(zone, group)) {
-                    const at2 = copy[zone].findIndex((g) => g.id === group.id);
-                    copy[zone].splice(at2 + 1, 0, {
+                    const at2 = itemsOf(copy, zone).findIndex(
+                        (g) => g.id === group.id,
+                    );
+                    itemsOf(copy, zone).splice(at2 + 1, 0, {
                         ...plain(node),
                         columns: [],
                     });
@@ -905,15 +963,17 @@ function Builder({
                 // Column -> menu of its own.
                 const group = entry.group!;
                 entry.peers.splice(index, 1);
-                const at2 = copy[zone].findIndex((g) => g.id === group.id);
-                const workspace = copy[zone].findIndex(
+                const at2 = itemsOf(copy, zone).findIndex(
+                    (g) => g.id === group.id,
+                );
+                const workspace = itemsOf(copy, zone).findIndex(
                     (g) => g.id === 'workspace',
                 );
                 const place = Math.min(
                     at2 + 1,
                     workspace === -1 ? Infinity : workspace,
                 );
-                copy[zone].splice(place, 0, {
+                itemsOf(copy, zone).splice(place, 0, {
                     ...plain(node),
                     columns: [
                         { ...plain(node), id: uid(), links: node.links ?? [] },
@@ -978,7 +1038,7 @@ function Builder({
             setProblem(cProblem);
             return;
         }
-        for (const location of ['header', 'footer'] as const) {
+        for (const location of zones) {
             for (const { item: node } of outline(draft, location)) {
                 const resolved = resolveHref(
                     node.href,
@@ -1049,9 +1109,9 @@ function Builder({
                         <div
                             role="group"
                             aria-label={t('Menu location')}
-                            className="cms-versions"
+                            className="cms-versions mn-locations"
                         >
-                            {(['header', 'footer'] as const).map((value) => (
+                            {zones.map((value) => (
                                 <button
                                     type="button"
                                     key={value}
@@ -1065,37 +1125,40 @@ function Builder({
                                 >
                                     {value === 'header' ? (
                                         <LayoutPanelTop size={16} />
-                                    ) : (
+                                    ) : value === 'footer' ? (
                                         <PanelBottom size={16} />
+                                    ) : (
+                                        <Mark
+                                            name={
+                                                value === 'utility'
+                                                    ? 'link'
+                                                    : 'layers'
+                                            }
+                                            size={16}
+                                        />
                                     )}
                                     {t(
-                                        value === 'header'
-                                            ? 'Header'
-                                            : 'Footer',
+                                        (
+                                            {
+                                                header: 'Header',
+                                                footer: 'Footer',
+                                                utility: 'Utility links',
+                                                rail: 'Quick links',
+                                            } as const
+                                        )[value],
                                     )}
                                 </button>
                             ))}
                         </div>
-                        <div
-                            className="cms-versions"
-                            role="group"
-                            aria-label={t('Editing language')}
-                        >
-                            {editorLangs.map((l) => (
-                                <button
-                                    type="button"
-                                    key={l.tag}
-                                    aria-pressed={langTag === l.tag}
-                                    aria-label={l.label}
-                                    onClick={() => setLangTag(l.tag)}
-                                >
-                                    <span>{l.label}</span>
-                                    <span className="mn-language-code">
-                                        {l.tag.split('-')[0].toUpperCase()}
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
+                        <CmsLocalePicker
+                            value={langTag}
+                            label={t('Editing language')}
+                            locales={editorLangs.map((locale) => ({
+                                code: locale.tag,
+                                label: localeLabel(locale),
+                            }))}
+                            onChange={setLangTag}
+                        />
                     </div>
                     <div className="cms-actions mn-review">
                         <button
@@ -1114,15 +1177,17 @@ function Builder({
                             )}
                             {t(preview ? 'Edit menus' : 'Preview')}
                         </button>
-                        <a
-                            className="cms-button"
-                            href={`/${publicLang(langTag)}/`}
-                            target="_blank"
-                            rel="noreferrer"
-                        >
-                            <ExternalLink size={16} />
-                            {t('View site')}
-                        </a>
+                        {['en', 'fr'].includes(publicLang(langTag)) && (
+                            <a
+                                className="cms-button"
+                                href={`/${publicLang(langTag)}/`}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                <ExternalLink size={16} />
+                                {t('View site')}
+                            </a>
+                        )}
                     </div>
                     {!preview && (
                         <details className="mn-contact cms-panel">
@@ -1165,9 +1230,16 @@ function Builder({
                         <div className="cms-panel mn-structure">
                             <div className="mn-top">
                                 <h2>
-                                    {isHeader
-                                        ? t('Main navigation')
-                                        : t('Footer navigation')}
+                                    {t(
+                                        (
+                                            {
+                                                header: 'Main navigation',
+                                                footer: 'Footer navigation',
+                                                utility: 'Utility links',
+                                                rail: 'Quick links',
+                                            } as const
+                                        )[zone],
+                                    )}
                                 </h2>
                                 <button
                                     type="button"
@@ -1175,18 +1247,47 @@ function Builder({
                                     onClick={() => add('menu')}
                                 >
                                     <Plus size={16} />
-                                    {t('Add menu')}
+                                    {t(isFlat ? 'Add link' : 'Add menu')}
                                 </button>
                             </div>
+                            {isFlat && draft[zone] === undefined && (
+                                <div className="mn-shortcut-notice">
+                                    <p>
+                                        {t(
+                                            'Links follow the published header and footer until you customise this location.',
+                                        )}
+                                    </p>
+                                    <button
+                                        type="button"
+                                        className="cms-button"
+                                        onClick={() =>
+                                            edit((copy) => {
+                                                copy[zone] = [];
+                                            })
+                                        }
+                                    >
+                                        {t('Use custom links')}
+                                    </button>
+                                </div>
+                            )}
+                            {isFlat && draft[zone]?.length === 0 && (
+                                <p className="mn-shortcut-notice">
+                                    {t('No links will appear when published.')}
+                                </p>
+                            )}
                             <div className="mn-treebar">
-                                <TreeToolbar
-                                    state={tree}
-                                    label={t('Menu structure')}
-                                />
+                                {!isFlat && (
+                                    <TreeToolbar
+                                        state={tree}
+                                        label={t('Menu structure')}
+                                    />
+                                )}
                                 <HelpTip label={t('Arranging menus')}>
-                                    {t(
-                                        'Drag a row beside another to reorder it, or onto a menu or column to move it inside. With the keyboard: arrows move around, Left and Right close and open, Alt+Up and Alt+Down reorder, Alt+Shift+Left and Alt+Shift+Right outdent and indent.',
-                                    )}
+                                    {isFlat
+                                        ? t('Drag links to reorder them.')
+                                        : t(
+                                              'Drag a row beside another to reorder it, or onto a menu or column to move it inside. With the keyboard: arrows move around, Left and Right close and open, Alt+Up and Alt+Down reorder, Alt+Shift+Left and Alt+Shift+Right outdent and indent.',
+                                          )}
                                 </HelpTip>
                             </div>
                             <Tree
@@ -1291,7 +1392,11 @@ function Builder({
                                             }
                                             onSelect={() => choose(node.id)}
                                             onMove={(d) => move(d, node.id)}
-                                            onIndent={(d) => shift(node.id, d)}
+                                            onIndent={
+                                                isFlat
+                                                    ? undefined
+                                                    : (d) => shift(node.id, d)
+                                            }
                                             drag={{
                                                 draggable: movable,
                                                 over: here,
@@ -1361,7 +1466,13 @@ function Builder({
                             ref={inspector}
                         >
                             {!item ? (
-                                <p>{t('Add a menu to get started.')}</p>
+                                <p>
+                                    {t(
+                                        isFlat
+                                            ? 'Add a link to get started.'
+                                            : 'Add a menu to get started.',
+                                    )}
+                                </p>
                             ) : (
                                 <>
                                     <div className="mn-top">
@@ -1416,59 +1527,68 @@ function Builder({
                                                                 size={16}
                                                             />
                                                         </button>
-                                                        <button
-                                                            type="button"
-                                                            title={t(
-                                                                'Outdent (Alt+Shift+Left)',
-                                                            )}
-                                                            aria-label={t(
-                                                                'Outdent',
-                                                            )}
-                                                            disabled={
-                                                                !canShift(
-                                                                    row,
-                                                                    -1,
-                                                                )
-                                                            }
-                                                            onClick={() =>
-                                                                shift(
-                                                                    item.id,
-                                                                    -1,
-                                                                )
-                                                            }
-                                                        >
-                                                            <IndentDecrease
-                                                                size={16}
-                                                            />
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            title={t(
-                                                                'Indent (Alt+Shift+Right)',
-                                                            )}
-                                                            aria-label={t(
-                                                                'Indent',
-                                                            )}
-                                                            disabled={
-                                                                !canShift(
-                                                                    row,
-                                                                    1,
-                                                                )
-                                                            }
-                                                            onClick={() =>
-                                                                shift(
-                                                                    item.id,
-                                                                    1,
-                                                                )
-                                                            }
-                                                        >
-                                                            <IndentIncrease
-                                                                size={16}
-                                                            />
-                                                        </button>
+                                                        {!isFlat && (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    title={t(
+                                                                        'Outdent (Alt+Shift+Left)',
+                                                                    )}
+                                                                    aria-label={t(
+                                                                        'Outdent',
+                                                                    )}
+                                                                    disabled={
+                                                                        !canShift(
+                                                                            row,
+                                                                            -1,
+                                                                        )
+                                                                    }
+                                                                    onClick={() =>
+                                                                        shift(
+                                                                            item.id,
+                                                                            -1,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <IndentDecrease
+                                                                        size={
+                                                                            16
+                                                                        }
+                                                                    />
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    title={t(
+                                                                        'Indent (Alt+Shift+Right)',
+                                                                    )}
+                                                                    aria-label={t(
+                                                                        'Indent',
+                                                                    )}
+                                                                    disabled={
+                                                                        !canShift(
+                                                                            row,
+                                                                            1,
+                                                                        )
+                                                                    }
+                                                                    onClick={() =>
+                                                                        shift(
+                                                                            item.id,
+                                                                            1,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <IndentIncrease
+                                                                        size={
+                                                                            16
+                                                                        }
+                                                                    />
+                                                                </button>
+                                                            </>
+                                                        )}
                                                     </div>
                                                 )}
-                                            {!isGroup &&
+                                            {!isFlat &&
+                                                !isGroup &&
                                                 !isCta &&
                                                 currentGroup && (
                                                     <button
@@ -1516,13 +1636,17 @@ function Builder({
                                                 ) : (
                                                     <Eye size={16} />
                                                 )}
-                                                {item.hidden
-                                                    ? 'Hidden'
-                                                    : 'Visible'}
+                                                {t(
+                                                    item.hidden
+                                                        ? 'Hidden'
+                                                        : 'Visible',
+                                                )}
                                             </button>
                                         </div>
                                     </div>
-                                    {row.group?.hidden && !isGroup ? (
+                                    {!isFlat &&
+                                    row.group?.hidden &&
+                                    !isGroup ? (
                                         <small>
                                             {t('The parent menu is hidden.')}
                                         </small>
@@ -1750,33 +1874,34 @@ function Builder({
                                     </div>
                                     {currentGroup && (
                                         <div className="mn-edit-commands">
-                                            {isGroup &&
-                                            !concise(zone, currentGroup) ? (
-                                                <button
-                                                    type="button"
-                                                    className="cms-button"
-                                                    onClick={() =>
-                                                        add('column')
-                                                    }
-                                                >
-                                                    <Plus size={16} />
-                                                    {t('Add column')}
-                                                </button>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    className="cms-button"
-                                                    onClick={() =>
-                                                        add(
-                                                            'link',
-                                                            row.column?.id,
-                                                        )
-                                                    }
-                                                >
-                                                    <Plus size={16} />
-                                                    {t('Add link')}
-                                                </button>
-                                            )}
+                                            {!isFlat &&
+                                                (isGroup &&
+                                                !concise(zone, currentGroup) ? (
+                                                    <button
+                                                        type="button"
+                                                        className="cms-button"
+                                                        onClick={() =>
+                                                            add('column')
+                                                        }
+                                                    >
+                                                        <Plus size={16} />
+                                                        {t('Add column')}
+                                                    </button>
+                                                ) : (
+                                                    <button
+                                                        type="button"
+                                                        className="cms-button"
+                                                        onClick={() =>
+                                                            add(
+                                                                'link',
+                                                                row.column?.id,
+                                                            )
+                                                        }
+                                                    >
+                                                        <Plus size={16} />
+                                                        {t('Add link')}
+                                                    </button>
+                                                ))}
                                             {item.id !== 'workspace' && (
                                                 <button
                                                     className="cms-link"
@@ -1786,12 +1911,9 @@ function Builder({
                                                     }
                                                 >
                                                     <Trash2 size={15} />
-                                                    {t('Delete')}{' '}
-                                                    {isGroup
-                                                        ? 'menu'
-                                                        : isColumn
-                                                          ? 'column'
-                                                          : 'link'}
+                                                    {isFlat
+                                                        ? t('Delete link')
+                                                        : t('Delete')}
                                                 </button>
                                             )}
                                         </div>
