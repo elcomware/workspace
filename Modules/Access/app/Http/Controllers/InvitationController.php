@@ -10,11 +10,39 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
+use Inertia\Response;
 use Modules\Access\Actions\CreateInvitation;
+use Modules\Access\Actions\RevokeStaffInvitation;
 use Modules\Access\Notifications\StaffInvitation;
+use Modules\Access\Queries\StaffInvitationDirectory;
 
 final class InvitationController
 {
+    public function index(Request $request, Organization $organization, StaffInvitationDirectory $directory): Response
+    {
+        Gate::authorize('viewStaffInvitations', $organization);
+        $data = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'state' => ['nullable', 'in:all,pending,accepted,expired,revoked'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000'], 'invitation' => ['nullable', 'integer', 'min:1']]);
+
+        return Inertia::render('access/staff-invitations', [
+            'organization' => ['slug' => $organization->slug, 'name' => $organization->name],
+            'register' => $directory->read($organization, trim((string) ($data['search'] ?? '')), $data['state'] ?? 'all', (int) ($data['page'] ?? 1), isset($data['invitation']) ? (int) $data['invitation'] : null),
+            'canRevoke' => Gate::allows('revokeStaffInvitations', $organization),
+        ]);
+    }
+
+    public function revoke(Request $request, Organization $organization, int $invitation, RevokeStaffInvitation $action): RedirectResponse
+    {
+        Gate::authorize('viewStaffInvitations', $organization);
+        Gate::authorize('revokeStaffInvitations', $organization);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        /** @var Membership $actor */
+        $actor = $request->attributes->get('active_membership');
+        $action->handle($organization, $actor, $invitation, $data['reason']);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Invitation revoked.')]);
+
+        return back();
+    }
+
     public function store(Request $request, Organization $organization, CreateInvitation $action, InvitedIdentity $identities): RedirectResponse
     {
         Gate::authorize('manageInvitations', $organization);

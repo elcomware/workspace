@@ -30,7 +30,7 @@ final class CreateInvitation
 
             $email = Str::lower(trim($data['email']));
             Invitation::query()->where('organization_id', $organization->id)->where('email', $email)
-                ->whereNull('accepted_at')->where('expires_at', '>', now())->update(['expires_at' => now()->subSecond()]);
+                ->whereNull('accepted_at')->whereNull('revoked_at')->where('expires_at', '>', now())->update(['expires_at' => now()->subSecond()]);
 
             $plainToken = bin2hex(random_bytes(32));
             $expiresDays = max(1, min(30, $data['expires_days'] ?? 7));

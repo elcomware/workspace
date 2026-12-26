@@ -1,0 +1,53 @@
+<?php
+
+use App\Models\Membership;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia;
+use Modules\Access\Actions\BootstrapOrganization;
+use Modules\Access\Actions\CreateInvitation;
+use Modules\Access\Actions\GrantRoleAssignment;
+use Modules\Access\Models\AuditEvent;
+use Modules\Access\Models\Permission;
+use Modules\Access\Models\Role;
+use Modules\Access\Notifications\StaffInvitation;
+
+it('lists staff invitations without tokens and revokes a pending invitation only with separate authority', function (): void {
+    $this->withoutVite();
+    $owner = User::factory()->create();
+    $reader = User::factory()->create();
+    $recipient = User::factory()->create();
+    $other = User::factory()->create();
+    $org = app(BootstrapOrganization::class)->handle($owner, 'Invitation register', 'staff-invites-test', 'XOF');
+    $foreign = app(BootstrapOrganization::class)->handle($other, 'Other invites', 'other-invites-test', 'XOF');
+    $actor = Membership::query()->where('organization_id', $org->id)->sole();
+    $foreignActor = Membership::query()->where('organization_id', $foreign->id)->sole();
+    $member = Membership::create(['organization_id' => $org->id, 'user_id' => $reader->id, 'status' => 'active']);
+    $viewer = Role::create(['organization_id' => $org->id, 'code' => 'invitation_reader', 'title' => 'Invitation reader']);
+    $permission = Permission::query()->where('organization_id', $org->id)->where('code', 'access.staff_invitations.view')->sole();
+    $viewer->permissions()->attach([$permission->id => ['organization_id' => $org->id]]);
+    app(GrantRoleAssignment::class)->handle($org, $actor, ['member_id' => $member->id, 'role_id' => $viewer->id]);
+    $role = Role::query()->where('organization_id', $org->id)->where('code', 'member')->sole();
+    $otherRole = Role::query()->where('organization_id', $foreign->id)->where('code', 'member')->sole();
+    $created = app(CreateInvitation::class)->handle($org, $actor, ['email' => $recipient->email, 'role_id' => $role->id]);
+    $invitation = $created['invitation'];
+    $token = $created['plainToken'];
+    $expiry = $invitation->expires_at->toISOString();
+    $foreignInvite = app(CreateInvitation::class)->handle($foreign, $foreignActor, ['email' => 'other@example.test', 'role_id' => $otherRole->id]);
+    $path = '/work/'.$org->slug.'/access/staff-invitations';
+    $this->actingAs($reader)->get($path.'?invitation='.$invitation->id)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->component('access/staff-invitations')->where('workspace.navigation.canViewStaffInvitations', true)->where('register.selected.id', $invitation->id)->where('register.selected.state', 'pending')->where('canRevoke', false)->missing('register.selected.token_hash')->missing('register.selected.token'));
+    $this->delete($path.'/'.$invitation->id, ['reason' => 'Synthetic cancellation'])->assertForbidden();
+    $this->get($path.'?invitation='.$foreignInvite['invitation']->id)->assertNotFound();
+    $this->actingAs($other)->get($path)->assertNotFound();
+    $this->actingAs($owner)->delete($path.'/'.$invitation->id)->assertSessionHasErrors('reason');
+    $this->delete($path.'/'.$invitation->id, ['reason' => 'Synthetic cancellation'])->assertRedirect();
+    expect($invitation->fresh()->scheduled_expires_at->toISOString())->toBe($expiry)->and($invitation->fresh()->expires_at->isPast())->toBeTrue()->and($invitation->fresh()->revoked_at)->not->toBeNull();
+    $this->get($path.'?state=revoked')->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('register.stats.revoked', 1)->where('register.rows.0.state', 'revoked'));
+    $this->delete($path.'/'.$invitation->id, ['reason' => 'Repeat'])->assertSessionHasErrors('invitation');
+    expect((new StaffInvitation($invitation->id, $org->name, $token))->shouldSend($recipient, 'mail'))->toBeFalse();
+    $this->actingAs($recipient)->get('/invitations/'.$token)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('status', 'revoked')->where('token', '')->where('invitation', null));
+    $this->postJson('/invitations/'.$token.'/accept')->assertUnprocessable();
+    $this->assertDatabaseMissing('memberships', ['organization_id' => $org->id, 'user_id' => $recipient->id]);
+    $this->actingAs($reader)->get('/invitations/'.$token)->assertOk()->assertInertia(fn (AssertableInertia $p) => $p->where('status', 'invalid')->where('invitation', null));
+    $event = AuditEvent::query()->where('organization_id', $org->id)->where('action', 'invitation.revoked')->where('record_id', $invitation->id)->sole();
+    expect($event->changes)->toBe(['reason' => 'Synthetic cancellation']);
+});
