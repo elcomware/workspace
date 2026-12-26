@@ -47,10 +47,12 @@ function Pic({
         return (
             <img src={name} alt={alt} loading={priority ? 'eager' : 'lazy'} />
         );
-    if (['kit', 'console', 'atelier'].includes(name))
+    if (['kit', 'console', 'atelier'].includes(name)) {
+        const source = siteImage(name);
+        if (!source) return null;
         return (
             <img
-                src={siteImage(name)}
+                src={source}
                 width={name === 'atelier' ? 1942 : 2048}
                 height={name === 'atelier' ? 809 : 2048}
                 alt={alt}
@@ -58,7 +60,9 @@ function Pic({
                 fetchPriority={priority ? 'high' : 'auto'}
             />
         );
+    }
     const picture = siteImageSet(images.includes(name) ? name : 'studio', 1024);
+    if (!picture.src) return null;
     return (
         <img
             alt={alt}
@@ -319,7 +323,15 @@ function Home({
     const [playing, setPlaying] = useState(false);
     const [onScreen, setOnScreen] = useState(false);
     const [hoveringLink, setHoveringLink] = useState(false);
-    const film = style === 'film' && slide === 0;
+    const filmPoster = slotUrl('site.film.home.poster');
+    const filmSource = slotUrl('site.film.home');
+    const film =
+        style === 'film' &&
+        slide === 0 &&
+        Boolean(
+            filmSource ||
+            slot('site.film.home')?.sources.some((source) => source.url),
+        );
     const video = useRef<HTMLVideoElement>(null);
     const [blocked, setBlocked] = useState(false);
     const [failed, setFailed] = useState(false);
@@ -499,11 +511,13 @@ function Home({
                     >
                         {film ? (
                             <div aria-hidden="true" className="fr-film">
-                                <img
-                                    fetchPriority="high"
-                                    alt=""
-                                    src={slotUrl('site.film.home.poster')}
-                                />
+                                {filmPoster && (
+                                    <img
+                                        fetchPriority="high"
+                                        alt=""
+                                        src={filmPoster}
+                                    />
+                                )}
                                 {!failed && (
                                     <video
                                         ref={video}
@@ -511,15 +525,13 @@ function Home({
                                         muted
                                         playsInline
                                         loop
-                                        poster={slotUrl(
-                                            'site.film.home.poster',
-                                        )}
+                                        poster={filmPoster || undefined}
                                         preload="none"
                                         onError={() => setFailed(true)}
                                     >
                                         {[
                                             {
-                                                url: slotUrl('site.film.home'),
+                                                url: filmSource,
                                                 type: 'video/mp4',
                                             },
                                             ...(slot('site.film.home')

@@ -1426,3 +1426,10 @@ a.go:hover,
 .inside [data-story][data-copy-only] {
     grid-template-columns: minmax(0, 1fr);
 }
+
+.inside .paired[data-copy-only],
+.inside .reading:not(:has(> .frame)),
+.inside .single-match .tile:not([hidden]):not(:has(> .frame)) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+}

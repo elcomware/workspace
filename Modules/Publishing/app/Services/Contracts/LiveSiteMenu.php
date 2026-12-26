@@ -14,11 +14,14 @@ use Modules\Publishing\Models\PageRoute;
 use Modules\Publishing\Models\Site;
 use Modules\Publishing\Models\SiteLocale;
 use Modules\Publishing\Services\MenuTree;
+use Modules\Publishing\Services\PublicImageProjection;
 use Modules\Publishing\Support\PageBuilderBlocks;
 
 /** Public menu source: only relational published rows, scoped to site and enabled locale. */
 final class LiveSiteMenu implements PublishedSiteMenu
 {
+    public function __construct(private readonly PublicImageProjection $images) {}
+
     public function forSite(int $organizationId, string $organizationSlug, string $language): ?array
     {
         $site = Site::query()->where('organization_id', $organizationId)->orderBy('id')->first();
@@ -47,6 +50,7 @@ final class LiveSiteMenu implements PublishedSiteMenu
             ->whereHas('versions', fn ($query) => $query->where('organization_id', $organizationId)->where('status', 'published'))
             ->whereHas('page', fn ($query) => $query->where('organization_id', $organizationId)->where('site_id', $site->id))
             ->with(['page', 'locale'])->get()->keyBy('id');
+        $publishedImages = $this->images->resolve($organizationId, array_values($items->map(fn (MenuItem $item) => $item->getAttribute('icon_media'))->all()));
         $byMenu = $items->groupBy('menu_id');
         $enabledLanguages = $locales->map(fn (Locale $l): ?string => PageBuilderBlocks::language($l->tag))->filter()->unique()->values()->all();
         foreach (MenuTree::PLACEMENTS as $placement) {
@@ -55,7 +59,7 @@ final class LiveSiteMenu implements PublishedSiteMenu
                 continue;
             }
             $own = $byMenu->get($menu->id, collect());
-            $nodes = $this->tree($own, $routes, $locale, $organizationSlug, $language, $enabledLanguages, null, $placement === 'cta' ? 2 : 0);
+            $nodes = $this->tree($own, $routes, $locale, $organizationSlug, $language, $enabledLanguages, null, $placement === 'cta' ? 2 : 0, $publishedImages);
             if ($placement === 'cta') {
                 $result['cta'] = $nodes[0] ?? $result['cta'];
             } else {
@@ -79,9 +83,10 @@ final class LiveSiteMenu implements PublishedSiteMenu
      * @param  Collection<int, MenuItem>  $items
      * @param  Collection<int, PageRoute>  $routes
      * @param  array<int,string>  $enabled
+     * @param  array<int,array{id:int,asset_id:int,version_id:int,title:string,public_url:string,url:string}>  $publishedImages
      * @return list<array<string,mixed>>
      */
-    private function tree(Collection $items, Collection $routes, Locale $locale, string $slug, string $language, array $enabled, ?int $parent, int $depth): array
+    private function tree(Collection $items, Collection $routes, Locale $locale, string $slug, string $language, array $enabled, ?int $parent, int $depth, array $publishedImages): array
     {
         $nodes = [];
         foreach ($items->whereStrict('parent_id', $parent) as $item) {
@@ -94,8 +99,8 @@ final class LiveSiteMenu implements PublishedSiteMenu
             if ($href === null) {
                 continue;
             }
-            $icon = $item->getAttribute('icon_media');
-            $url = is_array($icon) && is_string($icon['public_url'] ?? null) ? $this->publicIcon($icon['public_url']) : null;
+            $icon = $this->images->reference($item->getAttribute('icon_media'), $publishedImages);
+            $url = $icon === null ? null : $this->publicIcon($icon['public_url']);
             $node = $this->text($item->label, $language) + [
                 'id' => $item->key ?? 'item-'.substr(hash('sha256', $item->id.':'.$item->menu_id), 0, 16),
                 'href' => $href, 'icon' => $item->icon ?? 'link', 'hidden' => false,
@@ -103,7 +108,7 @@ final class LiveSiteMenu implements PublishedSiteMenu
                 'iconMedia' => $url, 'resolved' => true,
             ];
             if ($depth < 2) {
-                $node[$depth === 0 ? 'columns' : 'links'] = $this->tree($items, $routes, $locale, $slug, $language, $enabled, $item->id, $depth + 1);
+                $node[$depth === 0 ? 'columns' : 'links'] = $this->tree($items, $routes, $locale, $slug, $language, $enabled, $item->id, $depth + 1, $publishedImages);
             }
             $nodes[] = $node;
         }
