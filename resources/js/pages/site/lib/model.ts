@@ -13,6 +13,11 @@ export type Copy = {
     title: string;
     summary: string;
     body: string;
+    promotionAction?: string;
+    promotionHeadline?: string;
+    promotionDescription?: string;
+    promotionExample?: string;
+    promotionCaption?: string;
     before?: string;
     deliverables?: string;
     after?: string;

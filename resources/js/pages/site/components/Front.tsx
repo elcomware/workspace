@@ -232,44 +232,6 @@ function Home({
         .slice(0, 4);
     const opened = content.find((e) => e.id === focus && e.published);
     const brief = (service = 'unsure') => root + 'contact/?service=' + service;
-    const paths: Record<
-        string,
-        {
-            action: string;
-            description: string;
-            headline: string;
-            example: string;
-            caption: string;
-        }
-    > = {
-        identity: {
-            action: t('Clarify our identity'),
-            description: t('Brand, templates and media'),
-            headline: t('Put purpose into words.'),
-            example: t('One introduction for a whole team'),
-            caption: t(
-                'An association describes its work differently in every grant application. We help its members write a shared introduction they can adapt for each funder.',
-            ),
-        },
-        technology: {
-            action: t('Build a digital workflow'),
-            description: t('Websites, portals and software'),
-            headline: t('Tools built to fit.'),
-            example: t('One place to track repairs'),
-            caption: t(
-                'Maintenance requests arrive by phone, email and paper. We build a shared register so staff can see who owns each repair and when it’s due.',
-            ),
-        },
-        environment: {
-            action: t('Plan a workspace or lab'),
-            description: t('Layouts, equipment and installation'),
-            headline: t('Spaces shaped around people.'),
-            example: t('A reception desk ready for visitors'),
-            caption: t(
-                'An example: test the height of a school reception desk with staff and families before deciding what to order.',
-            ),
-        },
-    };
     // A service can be unpublished or reordered while the carousel is open.
     const heroBlock = blocks?.find((b) => b.section === 'hero' && b.visible);
     const heroCopy = heroBlock?.[lang];
@@ -291,10 +253,10 @@ function Home({
         ...services.map(({ id, published: p }, i) => ({
             id,
             eyebrow: p![lang].title,
-            headline: paths[id].headline,
+            headline: p![lang].promotionHeadline || p![lang].title,
             summary: p![lang].summary,
             image: p!.cover?.url || p!.image,
-            label: paths[id].action,
+            label: p![lang].promotionAction || p![lang].title,
             icon: p!.icon || serviceIcons[i],
         })),
     ];
@@ -738,8 +700,15 @@ function Home({
                                         size={34}
                                     />
                                     <span>
-                                        <strong>{paths[id].action}</strong>
-                                        <small>{paths[id].description}</small>
+                                        <strong>
+                                            {published![lang].promotionAction ||
+                                                published![lang].title}
+                                        </strong>
+                                        <small>
+                                            {published![lang]
+                                                .promotionDescription ||
+                                                published![lang].summary}
+                                        </small>
                                     </span>
                                     <ArrowUpRight
                                         size={18}
@@ -883,39 +852,57 @@ function Home({
                                             key={illustratedService.id}
                                             name={
                                                 illustratedService.published
+                                                    .cover?.url ||
+                                                illustratedService.published
                                                     .image
                                             }
                                         />
-                                        <figcaption
-                                            aria-live="polite"
-                                            aria-atomic="true"
-                                        >
-                                            <Glyph
-                                                name={
-                                                    illustratedService.published
-                                                        .icon || 'building'
-                                                }
-                                                size={22}
-                                            />
-                                            <div>
-                                                <strong>
-                                                    {
-                                                        paths[
-                                                            illustratedService
-                                                                .id
-                                                        ].example
+                                        {(illustratedService.published[lang]
+                                            .promotionExample ||
+                                            illustratedService.published[lang]
+                                                .promotionCaption) && (
+                                            <figcaption
+                                                aria-live="polite"
+                                                aria-atomic="true"
+                                            >
+                                                <Glyph
+                                                    name={
+                                                        illustratedService
+                                                            .published.icon ||
+                                                        'building'
                                                     }
-                                                </strong>
-                                                <p>
-                                                    {
-                                                        paths[
-                                                            illustratedService
-                                                                .id
-                                                        ].caption
-                                                    }
-                                                </p>
-                                            </div>
-                                        </figcaption>
+                                                    size={22}
+                                                />
+                                                <div>
+                                                    {illustratedService
+                                                        .published[lang]
+                                                        .promotionExample && (
+                                                        <strong>
+                                                            {
+                                                                illustratedService
+                                                                    .published[
+                                                                    lang
+                                                                ]
+                                                                    .promotionExample
+                                                            }
+                                                        </strong>
+                                                    )}
+                                                    {illustratedService
+                                                        .published[lang]
+                                                        .promotionCaption && (
+                                                        <p>
+                                                            {
+                                                                illustratedService
+                                                                    .published[
+                                                                    lang
+                                                                ]
+                                                                    .promotionCaption
+                                                            }
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </figcaption>
+                                        )}
                                     </figure>
                                 )}
                                 <div>
