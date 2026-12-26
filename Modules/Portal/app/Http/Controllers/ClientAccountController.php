@@ -13,19 +13,24 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Modules\Portal\Actions\RevokeClientProjectAccess;
 use Modules\Portal\Queries\ClientAccountRegister;
+use Modules\Portal\Queries\ClientDigitalPurchaseAccessRegister;
 use Modules\Portal\Queries\ClientProjectAccessRegister;
 
 final class ClientAccountController
 {
-    public function index(Request $request, Organization $organization, ClientAccountRegister $register, ClientProjectAccessRegister $projects): Response
+    public function index(Request $request, Organization $organization, ClientAccountRegister $register, ClientProjectAccessRegister $projects, ClientDigitalPurchaseAccessRegister $purchases): Response
     {
         Gate::authorize('viewClientAccounts', $organization);
-        $data = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'source' => ['nullable', 'in:all,projects,purchases,learning'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000'], 'client' => ['nullable', 'integer', 'min:1'], 'detail' => ['nullable', 'in:account,projects,learning'], 'detail_page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
+        $data = $request->validate(['search' => ['nullable', 'string', 'max:100'], 'source' => ['nullable', 'in:all,projects,purchases,learning'], 'page' => ['nullable', 'integer', 'min:1', 'max:10000'], 'client' => ['nullable', 'integer', 'min:1'], 'detail' => ['nullable', 'in:account,projects,learning,purchases'], 'detail_page' => ['nullable', 'integer', 'min:1', 'max:10000']]);
 
         $detail = $data['detail'] ?? 'account';
         $canViewProjects = Gate::allows('viewClientProjects', $organization);
         if ($detail === 'projects') {
             Gate::authorize('viewClientProjects', $organization);
+        }
+        $canViewPurchases = Gate::allows('viewClientPurchases', $organization);
+        if ($detail === 'purchases') {
+            Gate::authorize('viewClientPurchases', $organization);
         }
         $hasLearning = app()->bound(ClientLearningAccessRecords::class);
         $canViewLearning = $hasLearning && Gate::allows('viewClientLearning', $organization);
@@ -42,6 +47,8 @@ final class ClientAccountController
             'register' => $records,
             'detail' => $detail,
             'canViewProjects' => $canViewProjects,
+            'canViewPurchases' => $canViewPurchases,
+            'purchaseAccess' => $detail === 'purchases' && $selected !== null ? $purchases->read($organization, (int) $selected['id'], (int) ($data['detail_page'] ?? 1)) : null,
             'canViewLearning' => $canViewLearning,
             'learningOperations' => [
                 'suspend' => $canChangeLearning && Gate::allows('suspendClientLearning', $organization),

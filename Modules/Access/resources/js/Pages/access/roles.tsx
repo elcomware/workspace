@@ -88,6 +88,7 @@ const resourceLabels: Record<string, string> = {
     'access.client_accounts': 'Client accounts',
     'access.client_projects': 'Project access records',
     'access.client_learning': 'Learning access records',
+    'access.client_purchases': 'Digital purchase access',
 };
 const domainLabels: Record<string, string> = {
     access: 'Access',

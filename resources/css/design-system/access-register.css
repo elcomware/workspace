@@ -731,3 +731,25 @@
         font-size: var(--fs-xs);
     }
 }
+
+/* The selected client can have four independent relationship controls.
+   Keep all their labels readable in a narrow attached inspector. */
+.access-client-inspector {
+    container: access-client-inspector / inline-size;
+}
+@container access-client-inspector (max-width: 450px) {
+    html
+        .ws-root
+        .ws-main
+        .access-client-inspector
+        .access-staff-inspector-tabs
+        > .ew-tab[role='tab'] {
+        padding-inline: var(--r-sm);
+        gap: 0.25rem;
+    }
+}
+@container access-client-inspector (max-width: 380px) {
+    .access-client-inspector .access-staff-inspector-tabs .ew-tab > svg {
+        display: none;
+    }
+}
