@@ -102,6 +102,8 @@ const stateLabels = {
 } as const;
 const resourceLabels: Record<string, string> = {
     'access.roles': 'Roles',
+    'communications.conversations': 'Inbox',
+    'communications.mail': 'Mail queue',
     'documents.entries': 'Documents',
     'documents.brands': 'Permission resource Brand profiles',
     'documents.templates': 'Permission resource Document templates',
@@ -126,6 +128,7 @@ const resourceLabels: Record<string, string> = {
 const domainLabels: Record<string, string> = {
     access: 'Access',
     documents: 'Documents',
+    communications: 'Communications',
     finance: 'Finance',
     sales: 'Sales',
     people: 'People',
@@ -187,6 +190,8 @@ const operationCaptions: Record<string, string> = {
 };
 const resourceIcons: Record<string, LucideIcon> = {
     'access.roles': ShieldCheck,
+    'communications.conversations': Mail,
+    'communications.mail': Mail,
     'documents.entries': FileText,
     'documents.brands': FileText,
     'documents.templates': FileText,
