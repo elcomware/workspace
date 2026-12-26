@@ -13,6 +13,7 @@ final class ResourcePermissionCatalog
     private const array OPERATIONS = [
         'access.roles' => ['view', 'create', 'update'],
         'access.role_assignments' => ['view', 'create', 'revoke'],
+        'access.individual_grants' => ['view', 'create', 'revoke'],
     ];
 
     /** @var list<string> */
@@ -32,6 +33,11 @@ final class ResourcePermissionCatalog
             'access.role_assignments.revoke' => 'End staff role assignments',
             'access.role_assignments.manage' => 'View and create staff role assignments',
             'access.role_assignments.*' => 'All registered staff role assignment operations',
+            'access.individual_grants.view' => 'View individual staff permission grants',
+            'access.individual_grants.create' => 'Grant a specific staff permission',
+            'access.individual_grants.revoke' => 'Revoke an individual staff permission grant',
+            'access.individual_grants.manage' => 'View and create individual staff permission grants',
+            'access.individual_grants.*' => 'All registered individual grant operations',
         ];
     }
 
